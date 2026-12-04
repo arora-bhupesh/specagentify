@@ -1,9 +1,9 @@
 ---
 name: agent-quality-gate
 description: >-
-  Pre-handoff checklist for specagentify: lint and test touched packages when
-  they exist, contract consistency, LESSONS updates. Use before claiming work
-  is complete.
+  Pre-handoff checklist for specagentify: lint, Prettier format:check, and test
+  touched packages when they exist, contract consistency, LESSONS updates. Use
+  before claiming work is complete.
 ---
 
 # Agent quality gate
@@ -39,7 +39,9 @@ Any change under the repository, including `.agents/` and `docs/agents/`.
 
 **When monorepo packages exist:** for each workspace package you modified:
 
-- Run that package’s lint script (`pnpm lint`, `turbo run lint --filter=...`).
+- Run that package’s lint script (`pnpm turbo run lint --filter=...`).
+- Run **Prettier check** after lint: `pnpm format:check` (fix with `pnpm format`
+  if it fails, then re-run lint on touched packages if unsure).
 - Run unit tests for that package if present.
 
 ### 3. Contract grep (when applicable)

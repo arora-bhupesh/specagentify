@@ -23,12 +23,12 @@ root `package.json` scripts, or **cross-app** dependencies.
 
 ## Package roles
 
-| Package | May import | Must not |
-|---------|------------|----------|
-| `apps/web` | `packages/shared`, npm deps for browser | `apps/api`, Nest modules, Prisma server |
-| `apps/api` | `packages/shared`, `packages/database`, Nest deps | `apps/web` |
-| `packages/shared` | Other shared libs only; no app code | `apps/*` |
-| `packages/database` | Prisma, shared types | Frontend-only APIs |
+| Package             | May import                                        | Must not                                |
+| ------------------- | ------------------------------------------------- | --------------------------------------- |
+| `apps/web`          | `packages/shared`, npm deps for browser           | `apps/api`, Nest modules, Prisma server |
+| `apps/api`          | `packages/shared`, `packages/database`, Nest deps | `apps/web`                              |
+| `packages/shared`   | Other shared libs only; no app code               | `apps/*`                                |
+| `packages/database` | Prisma, shared types                              | Frontend-only APIs                      |
 
 ## Dependency direction
 

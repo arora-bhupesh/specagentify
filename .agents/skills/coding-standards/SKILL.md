@@ -2,7 +2,8 @@
 name: coding-standards
 description: >-
   General coding discipline for specagentify: minimal diffs, match conventions,
-  meaningful tests. Use for any production code change under apps/ or packages/.
+  lint, Prettier, meaningful tests. Use for any production code change under apps/
+  or packages/.
 ---
 
 # Coding standards
@@ -35,6 +36,17 @@ How to change this codebase—not generic style guides for every language featur
 - Prefer self-explanatory code.
 - Comment non-obvious business rules, security constraints, or external API
   quirks—not what the code obviously does.
+
+## Lint and format (before handoff)
+
+1. Run **ESLint** for each workspace package you modified:
+   `pnpm turbo run lint --filter=<pkg>`.
+2. Run **Prettier** on the repo (or ensure CI would pass):
+   `pnpm format:check`; if it fails, `pnpm format` and re-run lint only if needed.
+
+Prettier config: root [`.prettierrc`](../../../.prettierrc). Do not hand-edit
+unrelated files for style only—formatting changes should be limited to files you
+touched unless the user asked for a repo-wide format.
 
 ## Tests
 

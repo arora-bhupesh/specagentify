@@ -4,7 +4,7 @@ description: >-
   Record a lesson in specagentify LESSONS.md and promote when appropriate.
   Use when the user invokes record-learning or asks to capture a gotcha.
 disable-model-invocation: true
-argument-hint: "[area: root|web|api|shared] [one-line summary]"
+argument-hint: '[area: root|web|api|shared] [one-line summary]'
 ---
 
 # Command: record-learning

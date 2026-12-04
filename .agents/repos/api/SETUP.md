@@ -1,17 +1,22 @@
 # API (`apps/api`) — setup
 
-**Status:** `apps/api` is **not in the repository yet**. Use this checklist when
-the NestJS app is scaffolded.
+Package: `@specagentify/api` — NestJS HTTP API, global prefix `/api`.
 
-## Planned package
+## Env
 
-`@specagentify/api` — NestJS HTTP API, global prefix `/api`.
+Copy `apps/api/env.example` → `apps/api/.env`. Required keys:
 
-## When the directory exists
+- `DATABASE_URL`, `DIRECT_URL`, `CORS_ORIGIN`
+- `DISABLE_AUTH=true` for local dev without Supabase (forbidden when `NODE_ENV=production`)
+- `SUPABASE_URL` when `DISABLE_AUTH` is false
+- S3: `AWS_REGION`, `S3_BUCKET`, optional `S3_ENDPOINT` for LocalStack (`http://localhost:14566`)
 
-- Env: `DATABASE_URL`, `PORT`, `CORS_ORIGIN` (document in `.env.example`).
-- Run alongside web for end-to-end dev.
-- Use `PrismaModule` from workspace `packages/database`.
+## Scripts
 
-See skills: `nestjs-standards`, `prisma-postgres`. Learnings:
-[`.agents/repos/api/LESSONS.md`](./LESSONS.md).
+```bash
+pnpm --filter @specagentify/api dev
+pnpm --filter @specagentify/api test
+pnpm --filter @specagentify/api build
+```
+
+Skills: `nestjs-standards`, `prisma-postgres`. Learnings: [`.agents/repos/api/LESSONS.md`](./LESSONS.md).

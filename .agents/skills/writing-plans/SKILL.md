@@ -40,12 +40,12 @@ Save to:
 
 ## Cross-package map
 
-| Layer | Paths | Responsibility |
-|-------|-------|----------------|
-| shared | packages/shared/... | types, Zod, shared enums |
-| api | apps/api/... | modules, guards, Prisma usage |
-| web | apps/web/... | UI, client auth state |
-| database | packages/database/ or apps/api prisma | schema, migrations |
+| Layer    | Paths                                 | Responsibility                |
+| -------- | ------------------------------------- | ----------------------------- |
+| shared   | packages/shared/...                   | types, Zod, shared enums      |
+| api      | apps/api/...                          | modules, guards, Prisma usage |
+| web      | apps/web/...                          | UI, client auth state         |
+| database | packages/database/ or apps/api prisma | schema, migrations            |
 
 ## Global constraints
 
@@ -68,10 +68,12 @@ Save to:
 ### Task 2: Shared auth contracts
 
 **Files:**
+
 - Create: `packages/shared/src/auth/roles.ts`
 - Modify: `packages/shared/src/index.ts`
 
 **Verification:**
+
 - Run: `pnpm turbo run lint test --filter=@specagentify/shared` (when available)
 ```
 

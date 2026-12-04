@@ -1,0 +1,11 @@
+node_modules
+dist
+.turbo
+.git
+.env
+.env.*
+**/.env
+**/.env.*
+*.log
+.DS_Store
+coverage

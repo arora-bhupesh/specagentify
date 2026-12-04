@@ -34,7 +34,7 @@ env configuration.
 - **Development:** `prisma migrate dev` with named migrations—commit migration
   SQL.
 - **Production:** `prisma migrate deploy` in release pipeline—never `migrate
-  dev` in prod.
+dev` in prod.
 - Do not hand-edit applied migration history; add a new migration to fix mistakes.
 
 ## Client usage

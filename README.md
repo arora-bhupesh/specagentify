@@ -1,23 +1,29 @@
 # specagentify
 
-Agent infrastructure and guidance for a planned **pnpm + Turborepo** product
-(React/Vite web, NestJS API, shared packages, PostgreSQL via Prisma). The
-application monorepo is **not scaffolded in this repository yet**; layout and
-boundaries are documented in [`.agents/STRUCTURE.md`](./.agents/STRUCTURE.md).
+pnpm + Turborepo monorepo: **React/Vite** web, **NestJS** API, **Prisma/PostgreSQL**, shared **Zod** contracts, **Supabase** JWT auth (optional local auth bypass), **S3** storage via LocalStack/AWS.
+
+## Quick start
+
+```bash
+pnpm install
+pnpm db:up
+cp packages/database/env.example packages/database/.env
+cp apps/api/env.example apps/api/.env
+cp apps/web/env.development.example apps/web/.env.development
+pnpm --filter @specagentify/database db:generate
+pnpm --filter @specagentify/database exec prisma migrate deploy
+pnpm dev
+```
+
+- Web: http://localhost:5173
+- API: http://localhost:3000/api/health
+
+See [`.agents/repos/root/SETUP.md`](./.agents/repos/root/SETUP.md) for ports, env, and CI commands.
 
 ## For AI agents
 
-Start with [`AGENTS.md`](./AGENTS.md). Shared skills live under
-[`.agents/skills/`](./.agents/skills/) (see
-[`.agents/skills/README.md`](./.agents/skills/README.md)). Design and
-implementation artifacts: [`docs/agents/`](./docs/agents/).
-
-Learnings: `.agents/repos/**/LESSONS.md` —
-see [`.agents/MAINTENANCE.md`](./.agents/MAINTENANCE.md).
-
-Supported agents: **Cursor**, **Claude Code**, **Gemini CLI** (see
-[`GEMINI.md`](./GEMINI.md), [`CLAUDE.md`](./CLAUDE.md)).
+Start with [`AGENTS.md`](./AGENTS.md). Design: [`docs/agents/specs/2026-12-04-monorepo-foundation-design.md`](./docs/agents/specs/2026-12-04-monorepo-foundation-design.md).
 
 ## License
 
-This project is licensed under the [MIT License](./LICENSE).
+[MIT](./LICENSE)

@@ -1,17 +1,21 @@
 # Web (`apps/web`) — setup
 
-**Status:** `apps/web` is **not in the repository yet**. Use this checklist when
-the Vite + React app is scaffolded.
+Package: `@specagentify/web` — React 19 + Vite SPA.
 
-## Planned package
+## Env
 
-`@specagentify/web` — React/Vite SPA.
+Copy `apps/web/env.development.example` → `apps/web/.env.development` for local dev without Supabase (`VITE_DISABLE_AUTH=true`). Production `vite build` intentionally rejects that flag if present in production env files.
 
-## When the directory exists
+When using real auth, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.development` or `.env.production` as appropriate.
 
-- Dev: package `dev` script (expected port **5173**).
-- Proxy `/api` to the Nest API in development (`vite-spa` skill).
-- Import `@specagentify/shared` only; no database or Nest imports.
+## Scripts
 
-See skills: `react-standards`, `vite-spa`. Learnings:
-[`.agents/repos/web/LESSONS.md`](./LESSONS.md).
+```bash
+pnpm --filter @specagentify/web dev
+pnpm --filter @specagentify/web test
+pnpm --filter @specagentify/web build
+```
+
+Dev server: **5173**. Proxy `/api` → `http://localhost:3000`.
+
+Skills: `react-standards`, `vite-spa`. Learnings: [`.agents/repos/web/LESSONS.md`](./LESSONS.md).

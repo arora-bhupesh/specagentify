@@ -3,9 +3,9 @@
 Human- and agent-readable outputs from **workflow skills** in
 [`.agents/skills/`](../../.agents/skills/).
 
-| Directory | Purpose | Produced by |
-|-----------|---------|-------------|
-| [`specs/`](./specs/) | Approved design before code | `brainstorming` |
+| Directory            | Purpose                                        | Produced by     |
+| -------------------- | ---------------------------------------------- | --------------- |
+| [`specs/`](./specs/) | Approved design before code                    | `brainstorming` |
 | [`plans/`](./plans/) | Implementation plans with file paths and tasks | `writing-plans` |
 
 ## Naming

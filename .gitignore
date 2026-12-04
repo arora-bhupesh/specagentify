@@ -3,5 +3,10 @@ dist
 .turbo
 .env
 .env.local
+!.env.example
 *.log
 .DS_Store
+coverage
+apps/api/dist
+apps/web/dist
+packages/database/prisma/generated

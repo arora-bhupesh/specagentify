@@ -28,11 +28,11 @@ every skill.
 2. **Stack** — skills listed under “Stack” in `skills/README.md` for paths you edit.
 3. **Learnings** — `record-learning` after non-obvious fixes.
 
-| User intent | Load first |
-|-------------|------------|
-| Build or change product behavior | `brainstorming` → `writing-plans` → `executing-plans` |
-| Fix bug / test failure | `systematic-debugging` |
-| Say “done” or open PR | `verification-before-completion`, `agent-quality-gate`, then `finishing-development-branch` |
+| User intent                      | Load first                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
+| Build or change product behavior | `brainstorming` → `writing-plans` → `executing-plans`                                       |
+| Fix bug / test failure           | `systematic-debugging`                                                                      |
+| Say “done” or open PR            | `verification-before-completion`, `agent-quality-gate`, then `finishing-development-branch` |
 
 ## Always-load docs (repository root)
 

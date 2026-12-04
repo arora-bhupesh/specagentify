@@ -20,15 +20,15 @@ After a non-obvious fix, convention choice, or production-adjacent gotcha:
 
 When the same issue appears twice or the lesson is rule-shaped:
 
-| Content type | Target home |
-|--------------|-------------|
+| Content type                     | Target home                                                             |
+| -------------------------------- | ----------------------------------------------------------------------- |
 | Stack rule (React, Nest, Prisma) | Expand matching `.agents/skills/**/SKILL.md` or `references/<topic>.md` |
-| Monorepo boundary | `skills/turborepo-monorepo/` |
-| Cross-cutting TS | `skills/typescript-standards/` |
-| Delivery / process tweak | Workflow skills in `skills/` (see THIRD-PARTY-NOTICES if adapted) |
-| Design or plan artifact | `docs/agents/specs/` or `docs/agents/plans/` |
-| Setup / env step | `.agents/repos/<area>/SETUP.md` |
-| Long incident narrative | `.agents/repos/<area>/POSTMORTEMS.md` *(create when needed)* |
+| Monorepo boundary                | `skills/turborepo-monorepo/`                                            |
+| Cross-cutting TS                 | `skills/typescript-standards/`                                          |
+| Delivery / process tweak         | Workflow skills in `skills/` (see THIRD-PARTY-NOTICES if adapted)       |
+| Design or plan artifact          | `docs/agents/specs/` or `docs/agents/plans/`                            |
+| Setup / env step                 | `.agents/repos/<area>/SETUP.md`                                         |
+| Long incident narrative          | `.agents/repos/<area>/POSTMORTEMS.md` _(create when needed)_            |
 
 Leave a breadcrumb in `LESSONS.md` pointing at the canonical home.
 

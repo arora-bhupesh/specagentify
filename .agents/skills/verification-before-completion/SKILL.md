@@ -32,23 +32,23 @@ If you have not run the proving command in this turn, do not claim success.
 
 ## specagentify commands (update when scaffold exists)
 
-| Claim | Typical command (placeholder) |
-|-------|----------------------------------|
-| Package lint clean | `pnpm turbo run lint --filter=<pkg>` |
-| Package tests pass | `pnpm turbo run test --filter=<pkg>` |
-| Package builds | `pnpm turbo run build --filter=<pkg>` |
-| Monorepo check | `pnpm turbo run lint test build` |
+| Claim              | Typical command                                                     |
+| ------------------ | ------------------------------------------------------------------- |
+| Package lint clean | `pnpm turbo run lint --filter=<pkg>`                                |
+| Formatting clean   | `pnpm format:check`                                                 |
+| Package tests pass | `pnpm turbo run test --filter=<pkg>`                                |
+| Package builds     | `pnpm turbo run build --filter=<pkg>`                               |
+| Monorepo check     | `pnpm format:check` then `pnpm turbo run typecheck lint test build` |
 
-Until `apps/` and root workspace scripts exist, verify docs/skills changes
-(link check, consistency with `STRUCTURE.md`) and state what the user should
-run when the monorepo lands.
+For docs/skills-only edits, still run `pnpm format:check` when you changed
+formatted files (Markdown, JSON, YAML).
 
 ## Common failures
 
-| Claim | Not sufficient |
-|-------|----------------|
-| Tests pass | Earlier run, “should pass”, linter only |
-| Bug fixed | Code changed without repro check |
+| Claim        | Not sufficient                           |
+| ------------ | ---------------------------------------- |
+| Tests pass   | Earlier run, “should pass”, linter only  |
+| Bug fixed    | Code changed without repro check         |
 | Feature done | Plan tasks checked without running tests |
 
 ## Pair with quality gate

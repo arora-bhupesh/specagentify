@@ -1,19 +1,24 @@
 # Shared packages (`packages/**`) — setup
 
-**Status:** `packages/` is **not in the repository yet**.
+## Packages
 
-## Planned packages
+| Package                  | Role                                     |
+| ------------------------ | ---------------------------------------- |
+| `@specagentify/shared`   | Zod schemas, types, `DEV_AUTH_USER`      |
+| `@specagentify/database` | Prisma schema, migrations, client export |
 
-| Package | Role |
-|---------|------|
-| `@specagentify/shared` | Types, Zod schemas, constants for web and API |
-| `@specagentify/database` | Prisma schema, migrations, client re-export |
+## Database env
 
-## When the directory exists
+Copy `packages/database/env.example` → `packages/database/.env` (Postgres on host port **55432** by default).
+
+```bash
+pnpm --filter @specagentify/database db:generate
+pnpm --filter @specagentify/database exec prisma migrate deploy
+```
+
+## Rules
 
 - Web must **not** import `@specagentify/database`.
-- API may import both shared and database packages.
-- Contract changes require coordinated updates to web and API (see
-  [`.agents/repos/shared/LESSONS.md`](./LESSONS.md)).
+- Contract changes require coordinated updates to web and API.
 
-See skills: `typescript-standards`, `prisma-postgres`, `turborepo-monorepo`.
+Skills: `typescript-standards`, `prisma-postgres`, `turborepo-monorepo`.
