@@ -1,22 +1,22 @@
 # specagentify
 
-> Work in progress — this repository is newly initialized and under active setup.
+Agent infrastructure and guidance for a planned **pnpm + Turborepo** product
+(React/Vite web, NestJS API, shared packages, PostgreSQL via Prisma). The
+application monorepo is **not scaffolded in this repository yet**; layout and
+boundaries are documented in [`.agents/STRUCTURE.md`](./.agents/STRUCTURE.md).
 
-## Overview
+## For AI agents
 
-`specagentify` is a project by [arora-bhupesh](https://github.com/arora-bhupesh). Documentation, usage instructions, and source code will be added here as development progresses.
+Start with [`AGENTS.md`](./AGENTS.md). Shared skills live under
+[`.agents/skills/`](./.agents/skills/) (see
+[`.agents/skills/README.md`](./.agents/skills/README.md)). Design and
+implementation artifacts: [`docs/agents/`](./docs/agents/).
 
-## Repository Contents
+Learnings: `.agents/repos/**/LESSONS.md` —
+see [`.agents/MAINTENANCE.md`](./.agents/MAINTENANCE.md).
 
-- [`README.md`](./README.md) — Project overview and documentation
-- [`LICENSE`](./LICENSE) — MIT License
-
-## Getting Started
-
-```bash
-git clone https://github.com/arora-bhupesh/specagentify.git
-cd specagentify
-```
+Supported agents: **Cursor**, **Claude Code**, **Gemini CLI** (see
+[`GEMINI.md`](./GEMINI.md), [`CLAUDE.md`](./CLAUDE.md)).
 
 ## License
 
