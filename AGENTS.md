@@ -73,6 +73,14 @@ Artifact guide: [`docs/agents/README.md`](docs/agents/README.md).
 
 Copy `env.example` files under `packages/database`, `apps/api`, and `apps/web` to `.env` before dev.
 
+## GitHub CLI (`gh`)
+
+This repo uses a project-local git credential store (`.git/.git-credentials`). When running `gh` commands (PRs, checks, reviews), pass `GH_TOKEN` from `git credential fill` so `gh` authenticates as the repo's account without changing the global `gh` login (never print or log the token):
+
+```bash
+GH_TOKEN="$(printf 'protocol=https\nhost=github.com\n' | git credential fill | awk -F= '/^password=/{print $2}')" gh <command>
+```
+
 ## Handoff
 
 Before claiming work is complete:
