@@ -10,7 +10,7 @@ export type AuditTarget = { type: string; id: string };
 
 export type AuditRecordInput = {
   action: AuditAction;
-  /** Defaults to the principal of the current request. */
+  /** Default to the principal / active workspace of the current request. */
   principal?: Principal | null;
   workspaceId?: string | null;
   target?: AuditTarget;
@@ -40,7 +40,10 @@ export class AuditService {
 
     await (tx ?? this.prisma).auditEvent.create({
       data: {
-        workspaceId: input.workspaceId ?? null,
+        workspaceId:
+          input.workspaceId === undefined
+            ? (context?.workspaceId ?? null)
+            : input.workspaceId,
         actorType: actor.actorType,
         actorId: actor.actorId,
         action: input.action,

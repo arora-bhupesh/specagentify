@@ -58,11 +58,16 @@ If the work surfaced a non-obvious gotcha or new convention, append
 
 ### 5. Secrets and generated files
 
-- No secrets in diff.
+- No secrets in diff (the security gate below covers secrets in depth).
 - Generated artifacts updated via codegen, not hand-edited, when applicable.
+
+### 6. Security gate
+
+Run [`.agents/skills/security-gate/SKILL.md`](../security-gate/SKILL.md) and
+include its report. `BLOCKED` means the work is not complete.
 
 ## Reporting
 
-State what you ran (commands + outcome). If the monorepo is not scaffolded,
-state what was verified for docs/skills and what remains for the user when code
-lands.
+State what you ran (commands + outcome). Include the security gate report. If
+the monorepo is not scaffolded, state what was verified for docs/skills and
+what remains for the user when code lands.

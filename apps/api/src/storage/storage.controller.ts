@@ -1,10 +1,10 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import {
-  type AuthUser,
   type PresignUploadResponse,
   presignUploadRequestSchema,
 } from '@specagentify/shared';
-import { CurrentUser } from '../auth/current-user.decorator';
+import { RequirePermission } from '../authz/authz.decorators';
+import { ActiveWorkspace, type WorkspaceContext } from '../authz/workspace-context';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { StorageService } from './storage.service';
 
@@ -12,14 +12,16 @@ import { StorageService } from './storage.service';
 export class StorageController {
   constructor(private readonly storageService: StorageService) {}
 
+  // Spec uploads feed imports (S05).
+  @RequirePermission('import:run')
   @Post('presign-upload')
   async presignUpload(
-    @CurrentUser() user: AuthUser,
+    @ActiveWorkspace() workspace: WorkspaceContext,
     @Body(new ZodValidationPipe(presignUploadRequestSchema))
     body: { filename: string; contentType: string },
   ): Promise<PresignUploadResponse> {
     return this.storageService.createPresignedUpload(
-      user.id,
+      workspace.workspaceId,
       body.filename,
       body.contentType,
     );

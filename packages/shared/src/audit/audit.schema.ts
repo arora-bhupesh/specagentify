@@ -6,6 +6,18 @@ export type AuditActorType = (typeof auditActorTypes)[number];
  * Every audited action, as `<resource>.<past-tense verb>`. Feature stories
  * append their actions here so the audit UI and API filters stay typed.
  */
-export const auditActions = ['user.provisioned'] as const;
+export const auditActions = [
+  'user.provisioned',
+  'workspace.created',
+  'workspace.updated',
+  'project.created',
+  'project.updated',
+  'project.deleted',
+  'project.restored',
+  'project.slug_changed',
+  'environment.created',
+  'environment.updated',
+  'environment.deleted',
+] as const;
 
 export type AuditAction = (typeof auditActions)[number];

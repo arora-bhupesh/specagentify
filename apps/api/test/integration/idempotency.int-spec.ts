@@ -3,12 +3,14 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { Idempotent } from '../../src/common/idempotency/idempotent.decorator';
 import { AppException } from '../../src/common/errors/app-exception';
+import { Authenticated } from '../../src/authz/authz.decorators';
 import { createTestApp } from './test-app';
 
 let calls = 0;
 let failNext = false;
 let slowNext = false;
 
+@Authenticated()
 @Controller('test-idempotency')
 class IdempotencyTestController {
   @Idempotent()

@@ -22,7 +22,7 @@ describe('Audit trail', () => {
       .get('/api/auth/me')
       .set('User-Agent', 'integration-test/1.0')
       .expect(200);
-    expect(first.body.email).toBe(DEV_AUTH_USER.email);
+    expect(first.body.user.email).toBe(DEV_AUTH_USER.email);
 
     await request(app.getHttpServer()).get('/api/auth/me').expect(200);
 

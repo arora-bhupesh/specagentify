@@ -5,7 +5,7 @@ import {
   type NestInterceptor,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
-import type { AuthenticatedRequest } from '../../auth/principal';
+import type { WorkspaceScopedRequest } from '../../authz/workspace-context';
 import { RequestContext, type RequestContextData } from './request-context';
 
 const MAX_USER_AGENT_LENGTH = 512;
@@ -21,7 +21,7 @@ export class RequestContextInterceptor implements NestInterceptor {
     if (context.getType() !== 'http') {
       return next.handle();
     }
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const request = context.switchToHttp().getRequest<WorkspaceScopedRequest>();
     const userAgent = request.headers['user-agent'];
     const data: RequestContextData = {
       requestId: typeof request.id === 'string' ? request.id : 'unknown',
@@ -31,6 +31,7 @@ export class RequestContextInterceptor implements NestInterceptor {
           ? userAgent.slice(0, MAX_USER_AGENT_LENGTH)
           : null,
       principal: request.principal ?? null,
+      workspaceId: request.workspace?.workspaceId ?? null,
     };
     return new Observable((subscriber) =>
       RequestContext.run(data, () => next.handle().subscribe(subscriber)),

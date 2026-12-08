@@ -1,4 +1,8 @@
-import { apiErrorSchema, type ApiErrorBody } from '@specagentify/shared';
+import {
+  apiErrorSchema,
+  type ApiErrorBody,
+  WORKSPACE_HEADER,
+} from '@specagentify/shared';
 import { webEnv } from '@/config/env';
 import { getSupabaseClient } from '@/lib/supabase';
 
@@ -13,9 +17,30 @@ export class ApiClientError extends Error {
     return this.body.code;
   }
 
+  get status(): number {
+    return this.body.statusCode;
+  }
+
   get requestId(): string {
     return this.body.requestId;
   }
+
+  get hint(): string | undefined {
+    return this.body.hint;
+  }
+
+  /** `details.fieldErrors` of a validation/conflict error, keyed by dotted path. */
+  get fieldErrors(): Record<string, string[]> {
+    const details = this.body.details as { fieldErrors?: unknown } | undefined;
+    const fieldErrors = details?.fieldErrors;
+    return fieldErrors && typeof fieldErrors === 'object'
+      ? (fieldErrors as Record<string, string[]>)
+      : {};
+  }
+}
+
+export function isApiError(error: unknown, code?: string): error is ApiClientError {
+  return error instanceof ApiClientError && (code === undefined || error.code === code);
 }
 
 function parseJson(text: string): unknown {
@@ -26,30 +51,42 @@ function parseJson(text: string): unknown {
   }
 }
 
-async function authHeaders(): Promise<HeadersInit> {
+async function authHeaders(): Promise<Record<string, string>> {
   if (webEnv.VITE_DISABLE_AUTH) {
     return {};
   }
   const supabase = getSupabaseClient();
-  const { data } = await supabase!.auth.getSession();
+  const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
   const token = data.session?.access_token;
-  if (!token) {
-    return {};
-  }
-  return { Authorization: `Bearer ${token}` };
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export type ApiRequestInit = Omit<RequestInit, 'body'> & {
+  /** Serialised as JSON. */
+  body?: unknown;
+  /**
+   * Workspace the request acts in. Passed per call (never global state) so a
+   * request started before a workspace switch can't land in the wrong one.
+   */
+  workspaceId?: string | null;
+};
+
+export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
+  const { body, workspaceId, ...rest } = init;
   const base = webEnv.VITE_API_BASE_URL.replace(/\/$/, '');
   const url = `${base}${path.startsWith('/') ? path : `/${path}`}`;
-  const headers = new Headers(init?.headers);
-  const auth = await authHeaders();
-  Object.entries(auth).forEach(([key, value]) => headers.set(key, value));
-  if (init?.body && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
+  const headers = new Headers(rest.headers);
+  for (const [key, value] of Object.entries(await authHeaders()))
+    headers.set(key, value);
+  if (workspaceId) headers.set(WORKSPACE_HEADER, workspaceId);
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  headers.set('Accept', 'application/json');
 
-  const response = await fetch(url, { ...init, headers });
+  const response = await fetch(url, {
+    ...rest,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   const text = await response.text();
   const json = text ? parseJson(text) : null;
 
@@ -58,7 +95,12 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     if (parsed.success) {
       throw new ApiClientError(parsed.data);
     }
-    throw new Error(response.statusText || 'Request failed');
+    throw new ApiClientError({
+      statusCode: response.status,
+      code: response.status >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST',
+      message: response.statusText || 'Request failed',
+      requestId: response.headers.get('x-request-id') ?? 'unknown',
+    });
   }
 
   return json as T;

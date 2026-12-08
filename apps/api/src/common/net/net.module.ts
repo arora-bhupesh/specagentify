@@ -1,17 +1,17 @@
 import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AppEnv } from '../../config/env';
-import {
-  EGRESS_POLICY,
-  type EgressPolicy,
-  NoAdditionalEgressPolicy,
-} from './egress-policy';
+import { ProjectEgressPolicy } from '../../projects/project-egress.policy';
+import { EGRESS_POLICY, type EgressPolicy } from './egress-policy';
 import { SafeHttpClient } from './safe-http-client';
 
 @Global()
 @Module({
   providers: [
-    { provide: EGRESS_POLICY, useClass: NoAdditionalEgressPolicy },
+    // Per-project environment-host allowlist (D17). Exported by class too so
+    // the environments service can invalidate its cache.
+    ProjectEgressPolicy,
+    { provide: EGRESS_POLICY, useExisting: ProjectEgressPolicy },
     {
       provide: SafeHttpClient,
       inject: [ConfigService, EGRESS_POLICY],
@@ -34,7 +34,7 @@ import { SafeHttpClient } from './safe-http-client';
         ),
     },
   ],
-  exports: [SafeHttpClient, EGRESS_POLICY],
+  exports: [SafeHttpClient, EGRESS_POLICY, ProjectEgressPolicy],
 })
 export class NetModule implements OnApplicationShutdown {
   constructor(@Inject(SafeHttpClient) private readonly client: SafeHttpClient) {}

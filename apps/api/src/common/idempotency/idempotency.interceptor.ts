@@ -7,7 +7,8 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Response } from 'express';
 import { from, mergeMap, type Observable, of, catchError, throwError } from 'rxjs';
-import { type AuthenticatedRequest, principalActor } from '../../auth/principal';
+import { principalActor } from '../../auth/principal';
+import type { WorkspaceScopedRequest } from '../../authz/workspace-context';
 import { AppException } from '../errors/app-exception';
 import { hashRequest } from './canonical-json';
 import { IDEMPOTENT_METADATA, type IdempotentOptions } from './idempotent.decorator';
@@ -35,7 +36,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     }
 
     const http = context.switchToHttp();
-    const request = http.getRequest<AuthenticatedRequest>();
+    const request = http.getRequest<WorkspaceScopedRequest>();
     const response = http.getResponse<Response>();
 
     const key = request.headers[IDEMPOTENCY_HEADER];
@@ -60,7 +61,11 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const actor = principalActor(request.principal);
     const path = request.originalUrl;
     const result = await this.idempotency.begin({
-      principalKey: `${actor.actorType}:${actor.actorId}`,
+      // Scoped per workspace too: a key reused in another workspace must not
+      // replay a response that belongs to the first one.
+      principalKey: `${actor.actorType}:${actor.actorId}${
+        request.workspace ? `@${request.workspace.workspaceId}` : ''
+      }`,
       key,
       method: request.method,
       path,

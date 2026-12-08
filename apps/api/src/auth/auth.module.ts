@@ -2,8 +2,6 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createRemoteJWKSet } from 'jose';
 import type { AppEnv } from '../config/env';
-import { AuthController } from './auth.controller';
-import { AuthService } from './auth.service';
 import {
   JWT_VERIFICATION_CONFIG,
   type JwtVerificationConfig,
@@ -41,9 +39,7 @@ export function buildJwtVerificationConfig(env: {
 }
 
 @Module({
-  controllers: [AuthController],
   providers: [
-    AuthService,
     JwtVerifierService,
     {
       provide: JWT_VERIFICATION_CONFIG,

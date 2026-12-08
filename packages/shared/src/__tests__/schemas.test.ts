@@ -33,4 +33,13 @@ describe('shared schemas', () => {
     });
     expect(parsed.filename).toBe('doc.pdf');
   });
+
+  it('rejects unknown keys on presign request', () => {
+    const result = presignUploadRequestSchema.safeParse({
+      filename: 'doc.pdf',
+      contentType: 'application/pdf',
+      key: 'workspaces/other/uploads/x',
+    });
+    expect(result.success).toBe(false);
+  });
 });

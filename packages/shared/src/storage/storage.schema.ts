@@ -1,9 +1,11 @@
 import { z } from 'zod';
 
-export const presignUploadRequestSchema = z.object({
-  filename: z.string().min(1).max(255),
-  contentType: z.string().min(1).max(255),
-});
+export const presignUploadRequestSchema = z
+  .object({
+    filename: z.string().min(1).max(255),
+    contentType: z.string().min(1).max(255),
+  })
+  .strict();
 
 export type PresignUploadRequest = z.infer<typeof presignUploadRequestSchema>;
 

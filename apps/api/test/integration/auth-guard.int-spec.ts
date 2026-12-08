@@ -65,6 +65,6 @@ describe('Authentication guard (real verification, HS256 dev mode)', () => {
       .get('/api/auth/me')
       .set('Authorization', `Bearer ${await token()}`)
       .expect(200);
-    expect(res.body).toMatchObject({ id: USER_ID, email: 'grace@example.com' });
+    expect(res.body.user).toMatchObject({ id: USER_ID, email: 'grace@example.com' });
   });
 });
