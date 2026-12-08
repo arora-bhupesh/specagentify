@@ -33,19 +33,25 @@ export const projectSlugSchema = z
     message: 'This slug is reserved',
   });
 
+function trimDashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === '-') start += 1;
+  while (end > start && value[end - 1] === '-') end -= 1;
+  return value.slice(start, end);
+}
+
 /**
  * Suggested slug for a project name (live preview in the create dialog).
  * Never applied on rename: slugs change only via the explicit action.
  */
 export function slugify(name: string): string {
-  const slug = name
+  const normalized = name
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, PROJECT_SLUG_MAX)
-    .replace(/-+$/g, '');
+    .replace(/[^a-z0-9]+/g, '-');
+  const slug = trimDashes(trimDashes(normalized).slice(0, PROJECT_SLUG_MAX));
   if (slug.length < PROJECT_SLUG_MIN) return 'project';
   return (reservedProjectSlugs as readonly string[]).includes(slug)
     ? `${slug}-project`
