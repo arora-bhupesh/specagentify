@@ -1,52 +1,50 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
-import { randomUUID } from 'node:crypto';
+import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
+import { CryptoModule } from './common/crypto/crypto.module';
+import { IdempotencyInterceptor } from './common/idempotency/idempotency.interceptor';
+import { IdempotencyModule } from './common/idempotency/idempotency.module';
+import { buildLoggerParams } from './common/logging/logger.config';
+import { NetModule } from './common/net/net.module';
+import { RequestContextInterceptor } from './common/request-context/request-context.interceptor';
 import { AppConfigModule } from './config/config.module';
+import type { AppEnv } from './config/env';
 import { HealthModule } from './health/health.module';
+import { ObservabilityModule } from './observability/observability.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { StorageModule } from './storage/storage.module';
 
 @Module({
   imports: [
     AppConfigModule,
-    LoggerModule.forRoot({
-      pinoHttp: {
-        redact: ['req.headers.authorization', 'req.headers.cookie'],
-        genReqId: (req, res) => {
-          const existing = req.headers['x-request-id'];
-          const id =
-            typeof existing === 'string' && existing.length > 0
-              ? existing
-              : randomUUID();
-          res.setHeader('X-Request-Id', id);
-          return id;
-        },
-      },
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<AppEnv, true>) =>
+        buildLoggerParams({ level: config.get('LOG_LEVEL', { infer: true }) }),
     }),
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60_000,
-        limit: 120,
-      },
-    ]),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    ObservabilityModule,
     PrismaModule,
+    CryptoModule,
+    NetModule,
+    AuditModule,
+    IdempotencyModule,
     AuthModule,
     HealthModule,
     StorageModule,
   ],
   providers: [
-    {
-      provide: APP_GUARD,
-      useClass: ThrottlerGuard,
-    },
-    {
-      provide: APP_GUARD,
-      useClass: SupabaseAuthGuard,
-    },
+    // Guards run in order: rate limit first, then authentication.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: SupabaseAuthGuard },
+    // Interceptors: request context wraps everything, then idempotency.
+    { provide: APP_INTERCEPTOR, useClass: RequestContextInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
   ],
 })
 export class AppModule {}

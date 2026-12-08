@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   authUserSchema,
   DEV_AUTH_USER,
-  healthResponseSchema,
   loginSchema,
   presignUploadRequestSchema,
+  readinessResponseSchema,
 } from '../index';
 
 describe('shared schemas', () => {
@@ -17,13 +17,13 @@ describe('shared schemas', () => {
     expect(result.success).toBe(false);
   });
 
-  it('parses health response', () => {
-    const parsed = healthResponseSchema.parse({
-      status: 'ok',
-      db: 'up',
+  it('parses readiness response', () => {
+    const parsed = readinessResponseSchema.parse({
+      status: 'degraded',
+      checks: { db: { status: 'down', latencyMs: 12 } },
       timestamp: new Date().toISOString(),
     });
-    expect(parsed.status).toBe('ok');
+    expect(parsed.checks.db?.status).toBe('down');
   });
 
   it('parses presign request', () => {

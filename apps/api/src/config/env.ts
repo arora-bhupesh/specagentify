@@ -1,50 +1,250 @@
 import { z } from 'zod';
 
+/** Treat blank env values (`FOO=`) as unset. */
+const blankToUndefined = (value: unknown): unknown =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+
+const optionalString = () => z.preprocess(blankToUndefined, z.string().optional());
+
+const optionalUrl = () => z.preprocess(blankToUndefined, z.url().optional());
+
+const flag = (defaultValue = false) =>
+  z
+    .preprocess(blankToUndefined, z.enum(['true', 'false', '1', '0']).optional())
+    .transform((value) =>
+      value === undefined ? defaultValue : value === 'true' || value === '1',
+    );
+
+const positiveInt = (defaultValue: number) =>
+  z.preprocess(
+    blankToUndefined,
+    z.coerce.number().int().positive().default(defaultValue),
+  );
+
+const KID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
+
+/**
+ * `SECRETS_ENCRYPTION_KEYS`: JSON object of key id → base64 32-byte key, e.g.
+ * `{"k2026a":"<openssl rand -base64 32>"}`.
+ */
+const encryptionKeysSchema = z
+  .preprocess(blankToUndefined, z.string().optional())
+  .transform((raw, ctx): Record<string, string> | undefined => {
+    if (raw === undefined) return undefined;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      ctx.addIssue({ code: 'custom', message: 'must be a JSON object' });
+      return z.NEVER;
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      ctx.addIssue({ code: 'custom', message: 'must be a JSON object' });
+      return z.NEVER;
+    }
+    const entries = Object.entries(parsed as Record<string, unknown>);
+    if (entries.length === 0) {
+      ctx.addIssue({ code: 'custom', message: 'must contain at least one key' });
+      return z.NEVER;
+    }
+    const keys: Record<string, string> = {};
+    for (const [kid, value] of entries) {
+      if (!KID_PATTERN.test(kid)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `key id "${kid}" must match ${KID_PATTERN.source}`,
+        });
+        continue;
+      }
+      if (typeof value !== 'string' || Buffer.from(value, 'base64').length !== 32) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `key "${kid}" must be base64 of exactly 32 bytes`,
+        });
+        continue;
+      }
+      keys[kid] = value;
+    }
+    return keys;
+  });
+
+/** Comma-separated list of allowed browser origins. */
+const corsOriginsSchema = z
+  .string()
+  .min(1)
+  .transform((raw) =>
+    raw
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter((origin) => origin.length > 0),
+  );
+
+/** Express `trust proxy`: unset/false, true, hop count, or subnet list. */
+const trustProxySchema = z
+  .preprocess(blankToUndefined, z.string().optional())
+  .transform((raw): boolean | number | string => {
+    if (raw === undefined || raw === 'false') return false;
+    if (raw === 'true') return true;
+    if (/^\d+$/.test(raw)) return Number(raw);
+    return raw;
+  });
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-    PORT: z.coerce.number().int().positive().default(3000),
+    PORT: positiveInt(3000),
+    APP_VERSION: optionalString().transform((v) => v ?? 'dev'),
+    LOG_LEVEL: z
+      .preprocess(
+        blankToUndefined,
+        z
+          .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+          .optional(),
+      )
+      .transform((v) => v ?? 'info'),
     DATABASE_URL: z.string().min(1),
     DIRECT_URL: z.string().min(1),
-    CORS_ORIGIN: z.string().min(1),
-    DISABLE_AUTH: z
-      .string()
-      .optional()
-      .transform((v) => v === 'true' || v === '1'),
-    SUPABASE_URL: z.string().url().optional(),
-    SUPABASE_JWT_SECRET: z.string().optional(),
+    CORS_ORIGIN: corsOriginsSchema,
+    TRUST_PROXY: trustProxySchema,
+
+    // Auth
+    DISABLE_AUTH: flag(false),
+    SUPABASE_URL: optionalUrl().transform((v) => v?.replace(/\/+$/, '')),
+    SUPABASE_JWT_AUDIENCE: optionalString().transform((v) => v ?? 'authenticated'),
+    /** Legacy HS256 shared secret. Local development only. */
+    SUPABASE_JWT_SECRET: optionalString(),
+
+    // Secrets at rest (SecretBox)
+    SECRETS_ENCRYPTION_KEYS: encryptionKeysSchema,
+    SECRETS_ACTIVE_KID: optionalString(),
+
+    // Outbound HTTP (SafeHttpClient)
+    OUTBOUND_ALLOW_PRIVATE: flag(false),
+    OUTBOUND_TIMEOUT_MS: positiveInt(10_000),
+    OUTBOUND_MAX_RESPONSE_BYTES: positiveInt(10 * 1024 * 1024),
+    OUTBOUND_MAX_REDIRECTS: z.preprocess(
+      blankToUndefined,
+      z.coerce.number().int().min(0).max(10).default(3),
+    ),
+
+    // Idempotency
+    IDEMPOTENCY_TTL_HOURS: positiveInt(24),
+
+    // Observability (all optional; disabled when unset)
+    OTEL_EXPORTER_OTLP_ENDPOINT: optionalUrl(),
+    OTEL_SERVICE_NAME: optionalString().transform((v) => v ?? 'specagentify-api'),
+    SENTRY_DSN: optionalUrl(),
+    SENTRY_ENVIRONMENT: optionalString(),
+
+    // Storage
     AWS_REGION: z.string().min(1),
     S3_BUCKET: z.string().min(1),
-    S3_ENDPOINT: z.string().url().optional(),
-    S3_FORCE_PATH_STYLE: z
-      .string()
-      .optional()
-      .transform((v) => v === 'true' || v === '1'),
-    AWS_ACCESS_KEY_ID: z.string().optional(),
-    AWS_SECRET_ACCESS_KEY: z.string().optional(),
+    S3_ENDPOINT: optionalUrl(),
+    S3_FORCE_PATH_STYLE: flag(false),
+    AWS_ACCESS_KEY_ID: optionalString(),
+    AWS_SECRET_ACCESS_KEY: optionalString(),
   })
-  .superRefine((data, ctx) => {
-    if (data.NODE_ENV === 'production' && data.DISABLE_AUTH) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'DISABLE_AUTH cannot be enabled when NODE_ENV=production',
-      });
+  .superRefine((env, ctx) => {
+    const isProduction = env.NODE_ENV === 'production';
+    const fail = (path: string, message: string): void => {
+      ctx.addIssue({ code: 'custom', path: [path], message });
+    };
+
+    // --- Auth -------------------------------------------------------------
+    if (isProduction && env.DISABLE_AUTH) {
+      fail('DISABLE_AUTH', 'cannot be enabled when NODE_ENV=production');
     }
-    if (!data.DISABLE_AUTH && !data.SUPABASE_URL) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'SUPABASE_URL is required when DISABLE_AUTH is false',
-        path: ['SUPABASE_URL'],
-      });
+    if (!env.DISABLE_AUTH) {
+      if (isProduction && !env.SUPABASE_URL) {
+        fail('SUPABASE_URL', 'is required in production (JWKS verification)');
+      }
+      if (!isProduction && !env.SUPABASE_URL && !env.SUPABASE_JWT_SECRET) {
+        fail(
+          'SUPABASE_URL',
+          'is required when DISABLE_AUTH is false (or SUPABASE_JWT_SECRET for local HS256)',
+        );
+      }
+    }
+    if (isProduction && env.SUPABASE_JWT_SECRET) {
+      fail(
+        'SUPABASE_JWT_SECRET',
+        'HS256 shared-secret verification is not allowed in production; use Supabase asymmetric signing keys (JWKS)',
+      );
+    }
+
+    // --- Secrets at rest ---------------------------------------------------
+    const keys = env.SECRETS_ENCRYPTION_KEYS;
+    if (isProduction && !keys) {
+      fail('SECRETS_ENCRYPTION_KEYS', 'is required in production');
+    }
+    if (keys) {
+      const kids = Object.keys(keys);
+      const activeKid =
+        env.SECRETS_ACTIVE_KID ?? (kids.length === 1 ? kids[0] : undefined);
+      if (!activeKid) {
+        fail('SECRETS_ACTIVE_KID', 'is required when more than one key is configured');
+      } else if (!(activeKid in keys)) {
+        fail('SECRETS_ACTIVE_KID', `"${activeKid}" is not in SECRETS_ENCRYPTION_KEYS`);
+      }
+    } else if (env.SECRETS_ACTIVE_KID) {
+      fail('SECRETS_ACTIVE_KID', 'is set but SECRETS_ENCRYPTION_KEYS is empty');
+    }
+
+    // --- Network ------------------------------------------------------------
+    if (isProduction && env.OUTBOUND_ALLOW_PRIVATE) {
+      fail('OUTBOUND_ALLOW_PRIVATE', 'cannot be enabled when NODE_ENV=production');
+    }
+    if (env.CORS_ORIGIN.length === 0) {
+      fail('CORS_ORIGIN', 'must list at least one origin');
+    }
+    for (const origin of env.CORS_ORIGIN) {
+      if (origin === '*') {
+        fail('CORS_ORIGIN', 'wildcard "*" is not allowed (credentials are enabled)');
+        continue;
+      }
+      let parsed: URL;
+      try {
+        parsed = new URL(origin);
+      } catch {
+        fail('CORS_ORIGIN', `"${origin}" is not a valid origin`);
+        continue;
+      }
+      if (parsed.origin !== origin) {
+        fail('CORS_ORIGIN', `"${origin}" must be a bare origin like ${parsed.origin}`);
+      }
     }
   });
 
-export type AppEnv = z.infer<typeof envSchema>;
+export type AppEnv = z.output<typeof envSchema>;
 
-export function parseEnv(config: Record<string, unknown>): AppEnv {
-  return envSchema.parse(config);
+export class EnvValidationError extends Error {
+  constructor(readonly problems: string[]) {
+    super(
+      `Invalid environment configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}`,
+    );
+    this.name = 'EnvValidationError';
+  }
 }
 
-export function loadEnv(): AppEnv {
-  return parseEnv(process.env as Record<string, unknown>);
+export function parseEnv(config: Record<string, unknown>): AppEnv {
+  const result = envSchema.safeParse(config);
+  if (!result.success) {
+    throw new EnvValidationError(
+      result.error.issues.map((issue) => {
+        const path = issue.path.map(String).join('.');
+        return path ? `${path}: ${issue.message}` : issue.message;
+      }),
+    );
+  }
+  return result.data;
+}
+
+/** Active SecretBox key id (explicit, or the only configured key). */
+export function resolveActiveKid(
+  env: Pick<AppEnv, 'SECRETS_ENCRYPTION_KEYS' | 'SECRETS_ACTIVE_KID'>,
+): string | undefined {
+  const keys = env.SECRETS_ENCRYPTION_KEYS;
+  if (!keys) return undefined;
+  const kids = Object.keys(keys);
+  return env.SECRETS_ACTIVE_KID ?? (kids.length === 1 ? kids[0] : undefined);
 }

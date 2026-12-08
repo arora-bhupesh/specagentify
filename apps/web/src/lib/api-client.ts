@@ -1,10 +1,28 @@
-import { apiErrorSchema, type ApiErrorResponse } from '@specagentify/shared';
+import { apiErrorSchema, type ApiErrorBody } from '@specagentify/shared';
 import { webEnv } from '@/config/env';
 import { getSupabaseClient } from '@/lib/supabase';
 
+/** An error response from the API, with its stable `code` and `requestId`. */
 export class ApiClientError extends Error {
-  constructor(public readonly body: ApiErrorResponse) {
-    super(typeof body.message === 'string' ? body.message : body.message.join(', '));
+  constructor(public readonly body: ApiErrorBody) {
+    super(body.message);
+    this.name = 'ApiClientError';
+  }
+
+  get code(): string {
+    return this.body.code;
+  }
+
+  get requestId(): string {
+    return this.body.requestId;
+  }
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
   }
 }
 
@@ -33,7 +51,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 
   const response = await fetch(url, { ...init, headers });
   const text = await response.text();
-  const json = text ? (JSON.parse(text) as unknown) : null;
+  const json = text ? parseJson(text) : null;
 
   if (!response.ok) {
     const parsed = apiErrorSchema.safeParse(json);

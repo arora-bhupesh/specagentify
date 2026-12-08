@@ -1,8 +1,8 @@
 import {
   type AuthUser,
-  type HealthResponse,
+  type ReadinessResponse,
   authUserSchema,
-  healthResponseSchema,
+  readinessResponseSchema,
 } from '@specagentify/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -23,11 +23,12 @@ export function DashboardPage() {
   });
 
   const healthQuery = useQuery({
-    queryKey: ['health'],
+    queryKey: ['health', 'ready'],
     queryFn: async () => {
-      const data = await apiFetch<HealthResponse>('/health');
-      return healthResponseSchema.parse(data);
+      const data = await apiFetch<ReadinessResponse>('/health/ready');
+      return readinessResponseSchema.parse(data);
     },
+    retry: false,
   });
 
   return (
@@ -57,10 +58,10 @@ export function DashboardPage() {
           <p>
             <span className="text-muted-foreground">Health:</span>{' '}
             {healthQuery.data
-              ? `${healthQuery.data.status} (db ${healthQuery.data.db})`
+              ? `${healthQuery.data.status} (db ${healthQuery.data.checks.db?.status ?? 'unknown'})`
               : healthQuery.isLoading
                 ? 'Loading…'
-                : '—'}
+                : 'degraded or unreachable'}
           </p>
         </CardContent>
       </Card>

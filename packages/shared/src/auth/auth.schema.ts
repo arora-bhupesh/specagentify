@@ -1,23 +1,28 @@
 import { z } from 'zod';
 
 export const authUserSchema = z.object({
-  id: z.string().uuid(),
-  email: z.string().email(),
-  displayName: z.string().nullable().optional(),
-  avatarUrl: z.union([z.string().url(), z.null()]).optional(),
+  id: z.uuid(),
+  email: z.email(),
+  displayName: z.string().max(120).nullable().optional(),
+  /** http(s) only: avatars are rendered in the web app. */
+  avatarUrl: z
+    .url({ protocol: /^https?$/ })
+    .max(2048)
+    .nullable()
+    .optional(),
 });
 
 export type AuthUser = z.infer<typeof authUserSchema>;
 
 export const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.email(),
   password: z.string().min(8),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
 export const signupSchema = z.object({
-  email: z.string().email(),
+  email: z.email(),
   password: z.string().min(8),
   displayName: z.string().min(1).max(120).optional(),
 });

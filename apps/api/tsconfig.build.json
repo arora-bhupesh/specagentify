@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "exclude": ["node_modules", "dist", "**/*.spec.ts"],
   "compilerOptions": {
-    "noEmit": false
+    "noEmit": false,
+    "incremental": false
   }
 }

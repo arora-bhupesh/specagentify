@@ -1,0 +1,168 @@
+import { randomBytes } from 'node:crypto';
+import { EnvValidationError, parseEnv, resolveActiveKid } from './env';
+
+const key = (): string => randomBytes(32).toString('base64');
+
+const devBase = {
+  NODE_ENV: 'development',
+  DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+  DIRECT_URL: 'postgresql://u:p@localhost:5432/db',
+  CORS_ORIGIN: 'http://localhost:5173',
+  DISABLE_AUTH: 'true',
+  AWS_REGION: 'us-east-1',
+  S3_BUCKET: 'bucket',
+};
+
+const prodBase = {
+  ...devBase,
+  NODE_ENV: 'production',
+  DISABLE_AUTH: 'false',
+  CORS_ORIGIN: 'https://app.example.com',
+  SUPABASE_URL: 'https://abc.supabase.co',
+  SECRETS_ENCRYPTION_KEYS: JSON.stringify({ k1: key() }),
+};
+
+function problemsOf(config: Record<string, unknown>): string[] {
+  try {
+    parseEnv(config);
+    return [];
+  } catch (error) {
+    if (error instanceof EnvValidationError) return error.problems;
+    throw error;
+  }
+}
+
+describe('parseEnv', () => {
+  it('accepts a minimal dev config and applies defaults', () => {
+    const env = parseEnv(devBase);
+    expect(env.PORT).toBe(3000);
+    expect(env.SUPABASE_JWT_AUDIENCE).toBe('authenticated');
+    expect(env.OUTBOUND_ALLOW_PRIVATE).toBe(false);
+    expect(env.CORS_ORIGIN).toEqual(['http://localhost:5173']);
+    expect(env.TRUST_PROXY).toBe(false);
+  });
+
+  it('treats blank values as unset', () => {
+    const env = parseEnv({ ...devBase, SUPABASE_URL: '', SENTRY_DSN: '  ' });
+    expect(env.SUPABASE_URL).toBeUndefined();
+    expect(env.SENTRY_DSN).toBeUndefined();
+  });
+
+  it('strips a trailing slash from SUPABASE_URL', () => {
+    const env = parseEnv({ ...devBase, SUPABASE_URL: 'https://abc.supabase.co/' });
+    expect(env.SUPABASE_URL).toBe('https://abc.supabase.co');
+  });
+
+  it('accepts a valid production config', () => {
+    expect(problemsOf(prodBase)).toEqual([]);
+  });
+
+  describe('refuses to boot in production with unsafe settings', () => {
+    it.each([
+      ['DISABLE_AUTH=true', { DISABLE_AUTH: 'true' }, 'DISABLE_AUTH'],
+      [
+        'missing encryption keys',
+        { SECRETS_ENCRYPTION_KEYS: '' },
+        'SECRETS_ENCRYPTION_KEYS',
+      ],
+      [
+        'OUTBOUND_ALLOW_PRIVATE=true',
+        { OUTBOUND_ALLOW_PRIVATE: 'true' },
+        'OUTBOUND_ALLOW_PRIVATE',
+      ],
+      [
+        'HS256-only auth',
+        { SUPABASE_URL: '', SUPABASE_JWT_SECRET: 'x'.repeat(40) },
+        'SUPABASE_URL',
+      ],
+      [
+        'any HS256 secret',
+        { SUPABASE_JWT_SECRET: 'x'.repeat(40) },
+        'SUPABASE_JWT_SECRET',
+      ],
+      ['wildcard CORS', { CORS_ORIGIN: '*' }, 'CORS_ORIGIN'],
+    ])('%s', (_label, override, expectedPath) => {
+      const problems = problemsOf({ ...prodBase, ...override });
+      expect(problems.some((p) => p.startsWith(`${expectedPath}:`))).toBe(true);
+    });
+  });
+
+  it('allows HS256 secret without SUPABASE_URL in development', () => {
+    expect(
+      problemsOf({
+        ...devBase,
+        DISABLE_AUTH: 'false',
+        SUPABASE_JWT_SECRET: 's'.repeat(40),
+      }),
+    ).toEqual([]);
+  });
+
+  it('requires some auth config in development when auth is enabled', () => {
+    expect(problemsOf({ ...devBase, DISABLE_AUTH: 'false' })).toEqual([
+      expect.stringContaining('SUPABASE_URL'),
+    ]);
+  });
+
+  describe('SECRETS_ENCRYPTION_KEYS', () => {
+    it('rejects keys that are not 32 bytes', () => {
+      const problems = problemsOf({
+        ...devBase,
+        SECRETS_ENCRYPTION_KEYS: JSON.stringify({
+          k1: Buffer.alloc(16).toString('base64'),
+        }),
+      });
+      expect(problems[0]).toContain('exactly 32 bytes');
+    });
+
+    it('rejects invalid JSON without echoing the value', () => {
+      const problems = problemsOf({
+        ...devBase,
+        SECRETS_ENCRYPTION_KEYS: 'not-json-secret',
+      });
+      expect(problems.join()).not.toContain('not-json-secret');
+    });
+
+    it('defaults the active kid to the only key', () => {
+      const env = parseEnv({
+        ...devBase,
+        SECRETS_ENCRYPTION_KEYS: JSON.stringify({ k1: key() }),
+      });
+      expect(resolveActiveKid(env)).toBe('k1');
+    });
+
+    it('requires SECRETS_ACTIVE_KID when several keys exist', () => {
+      const problems = problemsOf({
+        ...devBase,
+        SECRETS_ENCRYPTION_KEYS: JSON.stringify({ k1: key(), k2: key() }),
+      });
+      expect(problems[0]).toContain('SECRETS_ACTIVE_KID');
+    });
+
+    it('rejects an active kid that is not configured', () => {
+      const problems = problemsOf({
+        ...devBase,
+        SECRETS_ENCRYPTION_KEYS: JSON.stringify({ k1: key() }),
+        SECRETS_ACTIVE_KID: 'k9',
+      });
+      expect(problems[0]).toContain('"k9"');
+    });
+  });
+
+  it('parses CORS origin lists and rejects paths', () => {
+    expect(
+      parseEnv({ ...devBase, CORS_ORIGIN: 'http://a.test, https://b.test' })
+        .CORS_ORIGIN,
+    ).toEqual(['http://a.test', 'https://b.test']);
+    expect(problemsOf({ ...devBase, CORS_ORIGIN: 'https://a.test/app' })[0]).toContain(
+      'bare origin',
+    );
+  });
+
+  it('parses TRUST_PROXY variants', () => {
+    expect(parseEnv({ ...devBase, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+    expect(parseEnv({ ...devBase, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
+    expect(parseEnv({ ...devBase, TRUST_PROXY: 'loopback' }).TRUST_PROXY).toBe(
+      'loopback',
+    );
+  });
+});

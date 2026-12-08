@@ -1,5 +1,8 @@
 generator client {
   provider = "prisma-client-js"
+  // Generated inside this package (gitignored) so it ships with the package
+  // and production installs don't depend on pnpm's store layout.
+  output   = "./generated/client"
 }
 
 datasource db {
@@ -15,4 +18,53 @@ model User {
   avatarUrl   String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+/// Append-only security audit trail (S01). UI arrives in S18.
+/// UPDATE is blocked by a trigger; deletes are reserved for retention jobs.
+model AuditEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  /// Null for events before a workspace exists (e.g. first sign-in).
+  workspaceId String?  @db.Uuid
+  /// user | apiKey | oauthClient | system
+  actorType   String
+  actorId     String?
+  /// `<resource>.<past-tense verb>`, typed in @specagentify/shared.
+  action      String
+  targetType  String?
+  targetId    String?
+  ip          String?
+  userAgent   String?
+  requestId   String?
+  /// Summaries only; validated to contain no secrets.
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([targetType, targetId])
+  @@index([actorType, actorId, createdAt])
+}
+
+enum IdempotencyState {
+  IN_PROGRESS
+  COMPLETED
+}
+
+/// Stored outcome of a request sent with an Idempotency-Key (S01).
+model IdempotencyRecord {
+  id             String           @id @default(uuid()) @db.Uuid
+  /// `<actorType>:<actorId>` of the caller; keys are scoped per principal.
+  principalKey   String
+  key            String
+  method         String
+  path           String
+  requestHash    String
+  state          IdempotencyState
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime         @default(now())
+  expiresAt      DateTime
+
+  @@unique([principalKey, key])
+  @@index([expiresAt])
 }
