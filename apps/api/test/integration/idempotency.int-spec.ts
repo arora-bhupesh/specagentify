@@ -7,14 +7,18 @@ import { createTestApp } from './test-app';
 
 let calls = 0;
 let failNext = false;
+let slowNext = false;
 
 @Controller('test-idempotency')
 class IdempotencyTestController {
   @Idempotent()
   @Post('orders')
-  async create(@Body() body: { item: string; delayMs?: number }) {
+  async create(@Body() body: { item: string }) {
     calls += 1;
-    if (body.delayMs) await new Promise((resolve) => setTimeout(resolve, body.delayMs));
+    if (slowNext) {
+      slowNext = false;
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
     if (failNext) {
       failNext = false;
       throw new AppException('CONFLICT');
@@ -39,6 +43,7 @@ describe('Idempotency-Key', () => {
   beforeEach(() => {
     calls = 0;
     failNext = false;
+    slowNext = false;
   });
 
   afterAll(async () => {
@@ -66,8 +71,8 @@ describe('Idempotency-Key', () => {
   });
 
   it('treats key order in the body as the same request', async () => {
-    await post('key-order', { item: 'pen', delayMs: 0 }).expect(201);
-    await post('key-order', { delayMs: 0, item: 'pen' }).expect(201);
+    await post('key-order', { item: 'pen', qty: 1 }).expect(201);
+    await post('key-order', { qty: 1, item: 'pen' }).expect(201);
     expect(calls).toBe(1);
   });
 
@@ -86,10 +91,11 @@ describe('Idempotency-Key', () => {
   });
 
   it('answers 409 IN_PROGRESS to a concurrent duplicate', async () => {
+    slowNext = true;
     const [a, b] = await Promise.all([
-      post('key-concurrent', { item: 'slow', delayMs: 400 }),
+      post('key-concurrent', { item: 'slow' }),
       new Promise((resolve) => setTimeout(resolve, 100)).then(() =>
-        post('key-concurrent', { item: 'slow', delayMs: 400 }),
+        post('key-concurrent', { item: 'slow' }),
       ),
     ]);
     expect(a.status).toBe(201);

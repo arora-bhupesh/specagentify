@@ -22,7 +22,8 @@
     },
     "test:integration": {
       "dependsOn": ["^build"],
-      "cache": false
+      "cache": false,
+      "passThroughEnv": ["INTEGRATION_DATABASE_URL"]
     }
   }
 }
