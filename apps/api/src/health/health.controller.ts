@@ -1,29 +1,29 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Res } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
-import { type HealthResponse, healthResponseSchema } from '@specagentify/shared';
-import { PrismaService } from '../prisma/prisma.service';
+import type { LivenessResponse, ReadinessResponse } from '@specagentify/shared';
+import type { Response } from 'express';
 import { Public } from '../auth/public.decorator';
+import { HealthService } from './health.service';
 
+@Public()
 @SkipThrottle()
 @Controller('health')
 export class HealthController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly health: HealthService) {}
 
-  @Public()
-  @Get()
-  async getHealth(): Promise<HealthResponse> {
-    let db: HealthResponse['db'] = 'down';
-    try {
-      await this.prisma.$queryRaw`SELECT 1`;
-      db = 'up';
-    } catch {
-      db = 'down';
+  /** Process is up. For container/orchestrator liveness probes. */
+  @Get('live')
+  live(): LivenessResponse {
+    return { status: 'ok', timestamp: new Date().toISOString() };
+  }
+
+  /** Dependencies reachable. 503 when degraded, so load balancers drain us. */
+  @Get('ready')
+  async ready(@Res({ passthrough: true }) res: Response): Promise<ReadinessResponse> {
+    const result = await this.health.readiness();
+    if (result.status !== 'ok') {
+      res.status(503);
     }
-
-    return healthResponseSchema.parse({
-      status: db === 'up' ? 'ok' : 'degraded',
-      db,
-      timestamp: new Date().toISOString(),
-    });
+    return result;
   }
 }

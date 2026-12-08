@@ -1,27 +1,26 @@
+// Must stay the first import: instruments http/express/nest before they load.
+import './telemetry';
 import { Logger } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import helmet from 'helmet';
-import { Logger as PinoLogger } from 'nestjs-pino';
-import { AppModule } from './app.module';
-import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { AppEnv } from './config/env';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
-  app.useLogger(app.get(PinoLogger));
-  app.use(helmet());
-  app.setGlobalPrefix('api');
-  app.useGlobalFilters(new HttpExceptionFilter());
-
-  const config = app.get(ConfigService<AppEnv, true>);
-  const port = config.get('PORT', { infer: true });
-  const corsOrigin = config.get('CORS_ORIGIN', { infer: true });
-  app.enableCors({ origin: corsOrigin, credentials: true });
-  app.enableShutdownHooks();
-
+  // Imported lazily: env validation runs while AppModule loads, and its error
+  // must reach the handler below instead of crashing at require time.
+  const { AppModule } = await import('./app.module');
+  const { configureApp } = await import('./configure-app');
+  const app = configureApp(
+    await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true }),
+  );
+  const port = app.get(ConfigService<AppEnv, true>).get('PORT', { infer: true });
   await app.listen(port);
-  Logger.log(`API listening on http://localhost:${port}/api`, 'Bootstrap');
+  Logger.log(`API listening on port ${port} (prefix /api)`, 'Bootstrap');
 }
 
-void bootstrap();
+bootstrap().catch((error: unknown) => {
+  // Env validation errors list every problem; print them without a stack.
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

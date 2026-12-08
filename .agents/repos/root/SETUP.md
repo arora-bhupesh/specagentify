@@ -69,7 +69,27 @@ Full monorepo gate (matches CI):
 ```bash
 pnpm format:check
 pnpm turbo run typecheck lint test build
+pnpm test:integration   # needs `pnpm db:up`
 ```
+
+## CI (`.github/workflows/`)
+
+| Workflow / job           | What it enforces                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| `ci.yml` → `verify`      | format, typecheck, lint, unit tests, build                                             |
+| `ci.yml` → `integration` | API integration tests against a Postgres service                                       |
+| `ci.yml` → `security`    | gitleaks over full git history; `pnpm audit --prod --audit-level high`                 |
+| `ci.yml` → `images`      | builds API + web images, Trivy fails on fixable HIGH/CRITICAL, uploads CycloneDX SBOMs |
+| `codeql.yml`             | CodeQL (`security-extended`) for TypeScript and workflow files; weekly too             |
+
+All actions and images are pinned by commit SHA / digest; workflows default to
+`permissions: contents: read`. `renovate.json` keeps pins and dependencies
+current (install the Renovate GitHub app to activate it). Intentional fake
+secrets in tests carry an inline `gitleaks:allow` comment.
+
+Dependency overrides in the root `package.json` (`pnpm.overrides`) pin patched
+transitive versions flagged by `pnpm audit`; remove an entry once the parent
+package ships the fix.
 
 ## Design reference
 

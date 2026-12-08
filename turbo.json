@@ -4,7 +4,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "apps/api/dist/**", "apps/web/dist/**"]
+      "outputs": ["dist/**", "prisma/generated/**"]
     },
     "dev": {
       "cache": false,
@@ -18,6 +18,10 @@
       "dependsOn": ["^build"]
     },
     "db:generate": {
+      "cache": false
+    },
+    "test:integration": {
+      "dependsOn": ["^build"],
       "cache": false
     }
   }

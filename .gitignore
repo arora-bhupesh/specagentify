@@ -10,3 +10,6 @@ coverage
 apps/api/dist
 apps/web/dist
 packages/database/prisma/generated
+*.tsbuildinfo
+# Local-only agent plans (never committed)
+.claude/plans/
