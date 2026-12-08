@@ -1,6 +1,7 @@
 import { DANGEROUS_KEYS, LIMITS } from '../constants';
 import type { ArgBinding, JsonSchemaObject, ToolOperation } from '../types';
 import { isPlainObject } from '../util/json';
+import { trimChar } from '../util/text';
 import { transformSchema } from '../schema/clone';
 import type { DiagnosticSink } from '../schema/diagnostics';
 import type { ParamInfo } from '../schema/collect-params';
@@ -31,10 +32,10 @@ export interface BuildArgsInput {
 
 /** Argument names must match `^[A-Za-z0-9_.-]{1,64}$`. */
 export function sanitizeArgName(name: string): string {
-  const cleaned = name
-    .replace(/[^A-Za-z0-9_.-]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, LIMITS.maxArgNameLength);
+  const cleaned = trimChar(name.replace(/[^A-Za-z0-9_.-]+/g, '_'), '_').slice(
+    0,
+    LIMITS.maxArgNameLength,
+  );
   return cleaned.length > 0 && !DANGEROUS_KEYS.has(cleaned) ? cleaned : 'arg';
 }
 

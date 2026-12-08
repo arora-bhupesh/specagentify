@@ -37,3 +37,19 @@ export function sanitizeText(
 export function clean(input: unknown, max?: number): string {
   return typeof input === 'string' ? sanitizeText(input, max).text : '';
 }
+
+/** Strips leading and trailing occurrences of `char` in O(n) without regex backtracking. */
+export function trimChar(input: string, char: string): string {
+  let start = 0;
+  let end = input.length;
+  while (start < end && input[start] === char) start += 1;
+  while (end > start && input[end - 1] === char) end -= 1;
+  return input.slice(start, end);
+}
+
+/** Strips trailing occurrences of `char` in O(n) without regex backtracking. */
+export function trimCharEnd(input: string, char: string): string {
+  let end = input.length;
+  while (end > 0 && input[end - 1] === char) end -= 1;
+  return input.slice(0, end);
+}

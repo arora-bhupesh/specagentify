@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isDangerousKey, isPlainObject, sha256Hex, stableStringify } from './json';
-import { clean, sanitizeText } from './text';
+import { clean, sanitizeText, trimChar, trimCharEnd } from './text';
 
 describe('json utils', () => {
   it('stableStringify sorts keys deeply and drops undefined', () => {
@@ -47,5 +47,13 @@ describe('sanitizeText', () => {
     expect(clean(5)).toBe('');
     expect(clean(' x ')).toBe('x');
     expect(clean('abcdef', 2)).toBe('ab');
+  });
+
+  it('trimChar and trimCharEnd strip repeated characters in linear time', () => {
+    expect(trimChar('___foo_bar___', '_')).toBe('foo_bar');
+    expect(trimChar('____', '_')).toBe('');
+    expect(trimChar('...a.b..', '.')).toBe('a.b');
+    expect(trimCharEnd('https://example.com///', '/')).toBe('https://example.com');
+    expect(trimCharEnd('///', '/')).toBe('');
   });
 });

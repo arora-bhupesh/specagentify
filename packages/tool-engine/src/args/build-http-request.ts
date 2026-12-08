@@ -1,5 +1,6 @@
 import type { ArgBinding, HttpRequestPlan, RequestableTool } from '../types';
 import { isDangerousKey, isPlainObject } from '../util/json';
+import { trimCharEnd } from '../util/text';
 import { parsePointer, setByPointer } from './pointer';
 import { serializeQueryParam, serializeSimple } from './serialize';
 
@@ -91,7 +92,8 @@ export function buildHttpRequest(
     }
     path = path.split(`{${b.name}}`).join(encoded);
   }
-  if (/\{[^}]*\}/.test(path)) {
+  const openIdx = path.indexOf('{');
+  if (openIdx !== -1 && path.indexOf('}', openIdx + 1) !== -1) {
     throw new ToolArgumentError(
       'missing_required_arg',
       'Path template has unresolved parameters',
@@ -137,7 +139,7 @@ export function buildHttpRequest(
   }
 
   // ---- url ----
-  const base = baseUrl.trim().replace(/\/+$/, '');
+  const base = trimCharEnd(baseUrl.trim(), '/');
   if (/[?#]/.test(base)) {
     throw new ToolArgumentError(
       'invalid_base_url',

@@ -1,3 +1,4 @@
+import { trimChar } from '../util/text';
 import { toPlural } from './inflect';
 
 const PATH_PREFIX_SKIP = new Set(['api', 'graphql', 'internal', 'public', 'private']);
@@ -73,11 +74,13 @@ const NO_PLURAL = new Set([
 ]);
 
 export function dotSlugify(s: string): string {
-  return s
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '.')
-    .replace(/^\.+|\.+$/g, '');
+  return trimChar(
+    s
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '.'),
+    '.',
+  );
 }
 
 function isTemplate(seg: string): boolean {
