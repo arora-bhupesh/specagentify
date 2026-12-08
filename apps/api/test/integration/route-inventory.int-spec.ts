@@ -1,0 +1,96 @@
+import { Controller, Get } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import request from 'supertest';
+import { listRoutes, type RouteAccessKind } from '../../src/authz/route-inventory';
+import { createTestApp } from './test-app';
+
+function describeAccess(access: RouteAccessKind): string {
+  if (access === null) return 'UNGUARDED';
+  if (access === 'public') return 'public';
+  if (access.kind === 'authenticated') return 'authenticated';
+  return access.workspaceParam
+    ? `${access.permission} (workspace from :${access.workspaceParam})`
+    : access.permission;
+}
+
+@Controller('test-forgotten')
+class ForgottenController {
+  @Get()
+  oops() {
+    return { leaked: true };
+  }
+}
+
+describe('Route inventory', () => {
+  let app: NestExpressApplication;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('guards every route with @Public, @Authenticated or @RequirePermission', () => {
+    const offenders = listRoutes(app).filter((r) => r.access === null || r.conflicting);
+    expect(offenders).toEqual([]);
+  });
+
+  // Who may call what is a security decision. Adding or changing a route
+  // means updating this table on purpose (and the tenant-isolation registry).
+  it('matches the reviewed access table', () => {
+    expect(
+      listRoutes(app).map(
+        (r) => `${r.method.padEnd(6)} ${r.path} → ${describeAccess(r.access)}`,
+      ),
+    ).toEqual([
+      'GET    /auth/me → authenticated',
+      'GET    /health/live → public',
+      'GET    /health/ready → public',
+      'GET    /projects → workspace:read',
+      'POST   /projects → projects:write',
+      'DELETE /projects/:slug → projects:write',
+      'GET    /projects/:slug → workspace:read',
+      'PATCH  /projects/:slug → projects:write',
+      'POST   /projects/:slug/change-slug → projects:write',
+      'GET    /projects/:slug/environments → workspace:read',
+      'POST   /projects/:slug/environments → projects:write',
+      'DELETE /projects/:slug/environments/:environmentId → projects:write',
+      'PATCH  /projects/:slug/environments/:environmentId → projects:write',
+      'POST   /projects/:slug/restore → projects:write',
+      'GET    /projects/trash → workspace:read',
+      'POST   /storage/presign-upload → import:run',
+      'GET    /workspaces → authenticated',
+      'PATCH  /workspaces/:id → workspace:manage (workspace from :id)',
+      'POST   /workspaces/:id/activate → workspace:read (workspace from :id)',
+    ]);
+  });
+
+  describe('with a route that forgot its decorator', () => {
+    let leaky: NestExpressApplication;
+
+    beforeAll(async () => {
+      leaky = await createTestApp([ForgottenController]);
+    });
+
+    afterAll(async () => {
+      await leaky.close();
+    });
+
+    it('is reported by the inventory', () => {
+      expect(
+        listRoutes(leaky)
+          .filter((r) => r.access === null)
+          .map((r) => `${r.method} ${r.path}`),
+      ).toEqual(['GET /test-forgotten']);
+    });
+
+    it('is refused at runtime (deny by default)', async () => {
+      const res = await request(leaky.getHttpServer())
+        .get('/api/test-forgotten')
+        .expect(403);
+      expect(res.body.code).toBe('FORBIDDEN');
+    });
+  });
+});

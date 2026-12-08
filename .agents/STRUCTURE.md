@@ -22,6 +22,7 @@ specagentify/
 │   ├── database/prisma/  # schema + migrations
 │   └── shared/src/       # wire contracts
 ├── docs/agents/          # specs + plans (workflows)
+├── docs/security/        # living security docs (checklist, threat model, secrets)
 ├── docker-compose.yml    # local Postgres + LocalStack
 └── .agents/              # agent skills + LESSONS
 ```
@@ -32,6 +33,22 @@ specagentify/
 - **Web** may depend on `@specagentify/shared` only—not database or Nest code.
 - **API** may depend on `@specagentify/shared` and `@specagentify/database`.
 - **Contracts** for both clients live in `packages/shared`.
+
+## Tenancy and authorization (S02)
+
+- **Workspace is the tenant.** Every tenant-owned row has `workspaceId`;
+  personal workspace provisioned on first sign-in; roles Owner / Admin /
+  Editor / Viewer.
+- **Matrix:** `packages/shared/src/authz/permissions.ts` (API enforces, web
+  disables controls with the same reasons).
+- **API:** `apps/api/src/authz/` (decorators, `AuthzGuard`, route inventory),
+  `apps/api/src/workspaces/` (session, provisioning, workspace resolution),
+  `apps/api/src/prisma/tenant-guard.extension.ts` (unscoped queries throw),
+  `apps/api/src/projects/` (`ProjectAccessService` — the entry point for
+  project-owned data; environments feed the egress allowlist).
+- **Web:** `apps/web/src/features/workspaces/` (`WorkspaceProvider`,
+  `usePermission`), `apps/web/src/features/shell/` (app shell, ⌘K),
+  `apps/web/src/components/` (design system).
 
 ## Cross-package dependencies
 

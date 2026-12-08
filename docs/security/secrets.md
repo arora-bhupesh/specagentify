@@ -1,0 +1,53 @@
+# Secrets inventory
+
+Every secret specagentify uses, **by name only**. Never put a value in this
+file, in an `env.example`, in logs or in a commit. Controls are in
+[security-checklist.md](./security-checklist.md).
+
+**Update when** a secret-type env var, key, token or credential is added,
+changed or removed. The
+[`security-gate`](../../.agents/skills/security-gate/SKILL.md) blocks a story
+that changes secrets without updating this file.
+
+## Current secrets
+
+Env vars are validated at boot by `apps/api/src/config/env.ts`; templates live
+in `apps/api/env.example`, `apps/web/env.example` and
+`packages/database/env.example`.
+
+| Name                      | Purpose                                           | Stored in                                     | Read by                         | Rotation                                                                                                              | Blast radius if leaked                                                  |
+| ------------------------- | ------------------------------------------------- | --------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `DATABASE_URL`            | Pooled Postgres connection (includes password)    | Deployment env / secret manager; local `.env` | API, Prisma                     | Rotate the DB password in Supabase/Postgres, update env, restart                                                      | Full read/write of all tenants' data (encrypted fields stay sealed)     |
+| `DIRECT_URL`              | Direct Postgres connection for migrations         | Release pipeline env; local `.env`            | `prisma migrate deploy`         | Same as `DATABASE_URL`                                                                                                | Same as `DATABASE_URL`, plus schema changes                             |
+| `SECRETS_ENCRYPTION_KEYS` | SecretBox data keys (`kid` → base64 32-byte key)  | Deployment env / secret manager (later KMS)   | API (`StaticKeyProvider`)       | Add a new `kid`, set `SECRETS_ACTIVE_KID` to it, re-seal stored secrets (job: SEC-DATA-03), then remove the old `kid` | With a DB dump: decrypts every stored upstream credential               |
+| `SECRETS_ACTIVE_KID`      | Which key id seals new data (not secret itself)   | Deployment env                                | API                             | Changed as part of key rotation                                                                                       | None alone                                                              |
+| `SUPABASE_JWT_SECRET`     | HS256 JWT verification — **local dev only**       | Local `.env` only; refused in production      | API (`JwtVerifierService`)      | Regenerate in the local Supabase project                                                                              | Local only: forge local tokens. Production uses JWKS (no shared secret) |
+| `AWS_ACCESS_KEY_ID`       | S3 access key id (optional; prefer IAM roles)     | Deployment env; LocalStack dummy locally      | API (`StorageService`)          | Rotate in IAM with the secret below; prefer task/instance roles so neither is set                                     | Paired with the secret: bucket access per the IAM policy                |
+| `AWS_SECRET_ACCESS_KEY`   | S3 secret access key (optional; prefer IAM roles) | Deployment env; LocalStack dummy locally      | API (`StorageService`)          | Rotate in IAM; deactivate the old key after deploy                                                                    | Read/write uploaded specs in the bucket (scope of the IAM policy)       |
+| `SENTRY_DSN`              | Error reporting endpoint                          | Deployment env                                | API (`observability/sentry.ts`) | Regenerate the DSN in Sentry                                                                                          | Low: attacker can send junk events to our Sentry project                |
+| `VITE_SUPABASE_ANON_KEY`  | Supabase public anon key                          | Web build env                                 | Browser                         | Rotate in Supabase if abused                                                                                          | **Public by design**; safety relies on Supabase RLS and our API authz   |
+
+Not secrets (listed so nobody treats them as such): `SUPABASE_URL`,
+`VITE_SUPABASE_URL`, `SUPABASE_JWT_AUDIENCE`, `OTEL_EXPORTER_OTLP_ENDPOINT`,
+`AWS_REGION`, `S3_BUCKET`. `INTEGRATION_DATABASE_URL` in CI points at a
+throwaway service container with fixed test credentials.
+
+## Planned secrets
+
+| Name / kind                | Purpose                                        | Stored in                    | Story |
+| -------------------------- | ---------------------------------------------- | ---------------------------- | ----- |
+| API key pepper (+ version) | HMAC for agent API key hashes                  | Secret manager / KMS         | S10   |
+| Upstream credentials       | Tenant auth profiles (API keys, basic, bearer) | Postgres, sealed (SecretBox) | S07   |
+| Upstream OAuth tokens      | Access/refresh tokens for tenant upstream APIs | Postgres, sealed (SecretBox) | S08   |
+| LLM provider API key       | Enrichment and evals                           | Secret manager               | S15   |
+| RabbitMQ credentials       | Queue access for API and workers               | Secret manager               | S04   |
+
+## Handling rules
+
+- Generate keys with a CSPRNG, e.g. `openssl rand -base64 32`.
+- Production secrets come from the platform's secret manager, never from files
+  baked into images (`.env` is gitignored and excluded from Docker builds).
+- Never log, return or audit a secret; refer to it by name. Logs redact
+  secret-like fields (SEC-DATA-05) and audit metadata rejects them
+  (SEC-AUDIT-01).
+- A leaked secret is rotated first, then investigated.

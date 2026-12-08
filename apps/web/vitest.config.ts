@@ -6,9 +6,9 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
       '@specagentify/shared': path.resolve(
-        __dirname,
+        import.meta.dirname,
         '../../packages/shared/src/index.ts',
       ),
     },
@@ -16,5 +16,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    env: {
+      VITE_API_BASE_URL: '/api',
+      VITE_DISABLE_AUTH: 'true',
+    },
   },
 });

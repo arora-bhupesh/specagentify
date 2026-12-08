@@ -4,6 +4,7 @@ import { apiErrorSchema, readinessResponseSchema } from '@specagentify/shared';
 import request from 'supertest';
 import { z } from 'zod';
 import { ZodValidationPipe } from '../../src/common/pipes/zod-validation.pipe';
+import { Authenticated } from '../../src/authz/authz.decorators';
 import { createTestApp } from './test-app';
 
 const createThingSchema = z.strictObject({
@@ -11,6 +12,7 @@ const createThingSchema = z.strictObject({
   items: z.array(z.object({ qty: z.number().int().positive() })).max(10),
 });
 
+@Authenticated()
 @Controller('test-contract')
 class ContractTestController {
   @Post('things')

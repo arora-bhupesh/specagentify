@@ -5,6 +5,8 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
+import { AuthzGuard } from './authz/authz.guard';
+import { AuthzModule } from './authz/authz.module';
 import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
 import { CryptoModule } from './common/crypto/crypto.module';
 import { IdempotencyInterceptor } from './common/idempotency/idempotency.interceptor';
@@ -17,7 +19,9 @@ import type { AppEnv } from './config/env';
 import { HealthModule } from './health/health.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ProjectsModule } from './projects/projects.module';
 import { StorageModule } from './storage/storage.module';
+import { WorkspacesModule } from './workspaces/workspaces.module';
 
 @Module({
   imports: [
@@ -35,13 +39,18 @@ import { StorageModule } from './storage/storage.module';
     AuditModule,
     IdempotencyModule,
     AuthModule,
+    AuthzModule,
+    WorkspacesModule,
+    ProjectsModule,
     HealthModule,
     StorageModule,
   ],
   providers: [
-    // Guards run in order: rate limit first, then authentication.
+    // Guards run in order: rate limit, authentication, then authorization
+    // (workspace membership + role permission; deny by default).
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: SupabaseAuthGuard },
+    { provide: APP_GUARD, useClass: AuthzGuard },
     // Interceptors: request context wraps everything, then idempotency.
     { provide: APP_INTERCEPTOR, useClass: RequestContextInterceptor },
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },

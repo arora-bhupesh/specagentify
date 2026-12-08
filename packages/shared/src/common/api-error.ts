@@ -12,6 +12,7 @@ export const errorCodes = [
   'NOT_FOUND',
   'CONFLICT',
   'VERSION_CONFLICT',
+  'LIMIT_REACHED',
   'IDEMPOTENCY_KEY_REQUIRED',
   'IDEMPOTENCY_CONFLICT',
   'IDEMPOTENCY_IN_PROGRESS',
@@ -52,6 +53,11 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 409,
     message: 'This item was changed by someone else',
     hint: 'Reload to see the latest version, then apply your change again.',
+  },
+  LIMIT_REACHED: {
+    status: 409,
+    message: 'You have reached the limit for this resource',
+    hint: 'Delete something you no longer need, or contact support to raise the limit.',
   },
   IDEMPOTENCY_KEY_REQUIRED: {
     status: 400,

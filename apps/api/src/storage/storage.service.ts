@@ -26,14 +26,15 @@ export class StorageService {
     });
   }
 
+  /** Keys are namespaced by workspace; presigned URLs live ≤ 5 minutes (02 §4). */
   async createPresignedUpload(
-    userId: string,
+    workspaceId: string,
     filename: string,
     contentType: string,
-    expiresIn = 900,
+    expiresIn = 300,
   ): Promise<{ uploadUrl: string; key: string; expiresIn: number }> {
     const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const key = `users/${userId}/${randomUUID()}-${safeName}`;
+    const key = `workspaces/${workspaceId}/uploads/${randomUUID()}-${safeName}`;
     const bucket = this.config.get('S3_BUCKET', { infer: true });
 
     const command = new PutObjectCommand({

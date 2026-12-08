@@ -12,12 +12,106 @@ datasource db {
 }
 
 model User {
-  id          String   @id @db.Uuid
-  email       String   @unique
-  displayName String?
-  avatarUrl   String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id              String            @id @db.Uuid
+  email           String            @unique
+  displayName     String?
+  avatarUrl       String?
+  /// Workspace used when a request carries no X-Workspace-Id (S02).
+  lastWorkspaceId String?           @db.Uuid
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  memberships     WorkspaceMember[]
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+/// The tenant (D14). Every tenant-owned row carries `workspaceId`.
+model Workspace {
+  id              String               @id @default(uuid()) @db.Uuid
+  name            String
+  slug            String               @unique
+  /// Set only on a user's personal workspace; unique so concurrent first
+  /// sign-ins can't create two.
+  personalOwnerId String?              @unique @db.Uuid
+  /// Typed in @specagentify/shared (`workspaceSettingsSchema`).
+  settings        Json                 @default("{}")
+  version         Int                  @default(1)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  deletedAt       DateTime?
+  members         WorkspaceMember[]
+  projects        Project[]
+  environments    ProjectEnvironment[]
+}
+
+model WorkspaceMember {
+  workspaceId String        @db.Uuid
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String        @db.Uuid
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        WorkspaceRole
+  createdAt   DateTime      @default(now())
+
+  @@id([workspaceId, userId])
+  @@index([userId])
+}
+
+/// Groups the tools of one upstream API. Tenant-owned.
+model Project {
+  id             String               @id @default(uuid()) @db.Uuid
+  workspaceId    String               @db.Uuid
+  workspace      Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdById    String?              @db.Uuid
+  name           String
+  /// `[a-z0-9-]{2,40}`. Never derived on rename; changed only by the explicit
+  /// change-slug action. Unique per workspace including the trash, so a
+  /// restore can never collide.
+  slug           String
+  description    String?
+  toolNamePrefix Boolean              @default(true)
+  /// Typed in @specagentify/shared (`projectSettingsSchema`) with defaults.
+  settings       Json                 @default("{}")
+  /// Optimistic concurrency: every update must send the version it read.
+  version        Int                  @default(1)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  /// Soft delete; restorable for 7 days.
+  deletedAt      DateTime?
+  environments   ProjectEnvironment[]
+
+  @@unique([workspaceId, slug])
+  /// Target of the environment's composite foreign key (same-tenant guarantee).
+  @@unique([id, workspaceId])
+  @@index([workspaceId, deletedAt, name])
+}
+
+/// A base URL the project's tools call (staging, production…). Its hosts form
+/// the project's egress allowlist (D17). Tenant-owned.
+model ProjectEnvironment {
+  id                String    @id @default(uuid()) @db.Uuid
+  /// Denormalised tenant column; the composite FK keeps it equal to the
+  /// project's workspace.
+  workspaceId       String    @db.Uuid
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId         String    @db.Uuid
+  project           Project   @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  name              String
+  baseUrl           String
+  /// Extra hosts tools may reach (CDN, redirect targets): `api.x.com` or `*.x.com`.
+  extraAllowedHosts String[]  @default([])
+  /// At most one per project (partial unique index in the migration).
+  isDefault         Boolean   @default(false)
+  version           Int       @default(1)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([projectId, name])
+  @@index([workspaceId])
 }
 
 /// Append-only security audit trail (S01). UI arrives in S18.

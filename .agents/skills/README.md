@@ -28,6 +28,7 @@ Adapted workflows are credited in [`.agents/THIRD-PARTY-NOTICES.md`](../THIRD-PA
 | Skill                                                     | Typical paths                                   |
 | --------------------------------------------------------- | ----------------------------------------------- |
 | [`coding-standards`](./coding-standards/SKILL.md)         | Any production code                             |
+| [`ponytail`](./ponytail/SKILL.md)                         | Any code change; smallest complete diff         |
 | [`typescript-standards`](./typescript-standards/SKILL.md) | `**/*.ts`, `**/*.tsx`                           |
 | [`turborepo-monorepo`](./turborepo-monorepo/SKILL.md)     | Root workspace config, `apps/**`, `packages/**` |
 | [`react-standards`](./react-standards/SKILL.md)           | `apps/web/**`                                   |
@@ -43,6 +44,7 @@ paths; they document **planned** conventions.
 | Skill                                                           | When to open                                  |
 | --------------------------------------------------------------- | --------------------------------------------- |
 | [`agent-quality-gate`](./agent-quality-gate/SKILL.md)           | Before stating work is complete               |
+| [`security-gate`](./security-gate/SKILL.md)                     | End of every story; diff vs `docs/security/`  |
 | [`record-learning`](./record-learning/SKILL.md)                 | After non-obvious fixes; promote to skills    |
 | [`record-learning-command`](./record-learning-command/SKILL.md) | Same as record-learning (command-style entry) |
 

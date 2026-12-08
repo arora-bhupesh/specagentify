@@ -36,6 +36,10 @@ Do **not** write production code, scaffold packages, or run generators until:
 3. **Approaches** — Offer 2–3 options with trade-offs; recommend one.
 4. **Design** — Sections scaled to complexity (data model, API, web, shared types,
    migration). For auth: identity, sessions/tokens, roles, protected routes.
+   **Security considerations** — when the feature adds a route, data store,
+   credential, external call, LLM call or trust boundary: list new threats, new
+   `SEC-*` controls (status `planned`) and the `docs/security/` updates. See
+   [security-checklist.md](../../../docs/security/security-checklist.md).
 5. **Write spec** — Save to:
 
    `docs/agents/specs/YYYY-MM-DD-<topic>-design.md`
@@ -51,6 +55,7 @@ Do **not** write production code, scaffold packages, or run generators until:
 - Prisma / DB changes and migration risk
 - Env vars (API secrets vs `VITE_*` only on web)
 - Test strategy at a high level
+- Security considerations section when applicable (step 4)
 
 ## Anti-pattern
 

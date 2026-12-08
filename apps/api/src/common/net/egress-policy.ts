@@ -12,15 +12,15 @@ export type EgressContext = {
 
 /**
  * Hook for tenant-specific egress rules, checked on every hop (including
- * redirects) after the built-in scheme and IP rules. S02 registers the
- * per-project environment-host allowlist (D17).
+ * redirects) after the built-in scheme and IP rules. The app registers
+ * `ProjectEgressPolicy` (per-project environment-host allowlist, D17).
  */
 export interface EgressPolicy {
   /** Throw `OutboundRequestError('EGRESS_DENIED')` to refuse. */
   assertAllowed(url: URL, context: EgressContext): void | Promise<void>;
 }
 
-/** Default until projects exist: only the built-in network rules apply. */
+/** Only the built-in network rules apply (tests, tools without projects). */
 @Injectable()
 export class NoAdditionalEgressPolicy implements EgressPolicy {
   assertAllowed(): void {}

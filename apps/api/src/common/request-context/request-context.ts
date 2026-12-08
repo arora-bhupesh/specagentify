@@ -6,6 +6,8 @@ export type RequestContextData = {
   ip: string | null;
   userAgent: string | null;
   principal: Principal | null;
+  /** Active workspace, set on routes guarded by `@RequirePermission`. */
+  workspaceId: string | null;
 };
 
 const storage = new AsyncLocalStorage<RequestContextData>();
