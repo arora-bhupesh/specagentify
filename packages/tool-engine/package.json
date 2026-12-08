@@ -1,0 +1,28 @@
+{
+  "name": "@specagentify/tool-engine",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pure OpenAPI → MCP tool definition engine (no I/O, no Nest, no Prisma).",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
+    "lint": "eslint src test",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@vitest/coverage-v8": "5.1.1",
+    "fast-check": "^3.23.2",
+    "typescript": "^5.7.2",
+    "vitest": "5.1.1"
+  }
+}
