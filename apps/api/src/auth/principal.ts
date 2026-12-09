@@ -21,8 +21,25 @@ export type SystemPrincipal = {
   name: string;
 };
 
-/** Every authenticated actor. S10 adds `apiKey`, S19 adds `oauth`. */
-export type Principal = UserPrincipal | SystemPrincipal;
+/** An AI agent calling with an API key (S10). */
+export type ApiKeyPrincipal = {
+  kind: 'apiKey';
+  keyId: string;
+  publicId: string;
+  name: string;
+  workspaceId: string;
+  /** The person who created the key (still a member with key rights). */
+  createdById: string;
+  /** Live (not deleted) projects the key may reach, each optionally pinned. */
+  projects: Array<{ projectId: string; environmentId: string | null }>;
+  capabilities: string[];
+  /** Filled by S20 (toolsets). */
+  toolsetIds: string[];
+  expiresAt: Date | null;
+};
+
+/** Every authenticated actor. S19 adds `oauth`. */
+export type Principal = UserPrincipal | SystemPrincipal | ApiKeyPrincipal;
 
 export type AuthenticatedRequest = Request & {
   id?: string;
@@ -44,5 +61,7 @@ export function principalActor(principal: Principal): {
       return { actorType: 'user', actorId: principal.userId };
     case 'system':
       return { actorType: 'system', actorId: principal.name };
+    case 'apiKey':
+      return { actorType: 'apiKey', actorId: principal.keyId };
   }
 }

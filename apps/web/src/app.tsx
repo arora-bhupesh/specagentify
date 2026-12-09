@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Activity, KeyRound } from 'lucide-react';
+import { Activity } from 'lucide-react';
 import { useState } from 'react';
 import {
   createBrowserRouter,
@@ -31,6 +31,7 @@ import { ToolEdit } from '@/features/tools/tool-edit';
 import { ToolOverview } from '@/features/tools/tool-overview';
 import { ToolSchema } from '@/features/tools/tool-schema';
 import { ToolsPage } from '@/features/tools/tools-page';
+import { ApiKeysPage } from '@/features/api-keys/api-keys-page';
 import { CredentialsPage } from '@/features/upstream-auth/credentials-page';
 import { NotFoundPage } from '@/features/shell/not-found-page';
 import { WorkspaceProvider } from '@/features/workspaces/workspace-context';
@@ -90,17 +91,7 @@ export const routes: RouteObject[] = [
               />
             ),
           },
-          {
-            path: 'api-keys',
-            element: (
-              <ComingSoonPage
-                title="API keys"
-                icon={KeyRound}
-                description="Keys your agents use to connect."
-                details="Create scoped, expiring keys for each agent and revoke them at any time."
-              />
-            ),
-          },
+          { path: 'api-keys', element: <ApiKeysPage /> },
           {
             path: 'operations',
             element: <OperationsPage />,

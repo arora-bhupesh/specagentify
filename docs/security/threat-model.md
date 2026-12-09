@@ -82,46 +82,53 @@ All API routes are under `/api`. "Permission" routes resolve the active
 workspace from the `x-workspace-id` header (or the `:id` param where noted) and
 check membership + role.
 
-| Entry point                                              | Access                                    | Input (shared Zod schema)                     |
-| -------------------------------------------------------- | ----------------------------------------- | --------------------------------------------- |
-| `GET /api/health/live`                                   | public (not rate limited)                 | —                                             |
-| `GET /api/health/ready`                                  | public (not rate limited)                 | —                                             |
-| `GET /api/auth/me`                                       | authenticated                             | —                                             |
-| `GET /api/workspaces`                                    | authenticated (own memberships)           | —                                             |
-| `PATCH /api/workspaces/:id`                              | `workspace:manage` (workspace from `:id`) | `updateWorkspaceSchema`                       |
-| `POST /api/workspaces/:id/activate`                      | `workspace:read` (workspace from `:id`)   | —                                             |
-| `GET /api/projects`                                      | `workspace:read`                          | `projectListQuerySchema`                      |
-| `GET /api/projects/trash`                                | `workspace:read`                          | —                                             |
-| `POST /api/projects`                                     | `projects:write`                          | `createProjectSchema`                         |
-| `GET /api/projects/:slug`                                | `workspace:read`                          | —                                             |
-| `PATCH /api/projects/:slug`                              | `projects:write`                          | `updateProjectSchema`                         |
-| `DELETE /api/projects/:slug`                             | `projects:write`                          | —                                             |
-| `POST /api/projects/:slug/restore`                       | `projects:write`                          | —                                             |
-| `POST /api/projects/:slug/change-slug`                   | `projects:write`                          | `changeProjectSlugSchema`                     |
-| `GET /api/projects/:slug/environments`                   | `workspace:read`                          | —                                             |
-| `POST /api/projects/:slug/environments`                  | `projects:write`                          | `createEnvironmentSchema`                     |
-| `PATCH /api/projects/:slug/environments/:environmentId`  | `projects:write`                          | `updateEnvironmentSchema`                     |
-| `DELETE /api/projects/:slug/environments/:environmentId` | `projects:write`                          | —                                             |
-| `POST /api/storage/presign-upload`                       | `import:run`                              | `presignUploadRequestSchema`                  |
-| `GET /api/projects/:slug/imports`                        | `workspace:read`                          | —                                             |
-| `POST /api/projects/:slug/imports/preview`               | `import:run`                              | `previewImportSchema`                         |
-| `POST /api/projects/:slug/imports/:previewId/commit`     | `import:run` (+ `Idempotency-Key`)        | `commitImportSchema`                          |
-| `GET /api/projects/:slug/tools`                          | `workspace:read`                          | `toolListQuerySchema`                         |
-| `GET /api/projects/:slug/tools/:toolId`                  | `workspace:read`                          | — (id must be a UUID in the project)          |
-| `PATCH /api/projects/:slug/tools/:toolId`                | `tools:write`                             | `updateToolSchema` (merge-patch overrides)    |
-| `POST /api/projects/:slug/tools/bulk`                    | `tools:write`                             | `bulkToolActionSchema`                        |
-| `POST /api/projects/:slug/tools/manual`                  | `tools:write`                             | `manualToolDefinitionSchema`                  |
-| `PUT /api/projects/:slug/tools/:toolId/manual`           | `tools:write`                             | `updateManualToolSchema`                      |
-| `DELETE /api/projects/:slug/tools/:toolId`               | `tools:write`                             | —                                             |
-| `GET /api/projects/:slug/auth-profiles`                  | `workspace:read` (no secrets returned)    | —                                             |
-| `POST /api/projects/:slug/auth-profiles`                 | `credentials:write`                       | `createAuthProfileSchema`                     |
-| `PATCH /api/projects/:slug/auth-profiles/:profileId`     | `credentials:write`                       | `updateAuthProfileSchema` (+ per-type config) |
-| `DELETE /api/projects/:slug/auth-profiles/:profileId`    | `credentials:write`                       | —                                             |
-| `GET /api/operations`                                    | `workspace:read`                          | `operationListQuerySchema`                    |
-| `GET /api/operations/:id`                                | `workspace:read`                          | — (id must be a UUID)                         |
-| `POST /api/operations/:id/retry`                         | `import:run`                              | —                                             |
-| `POST /api/operations/:id/cancel`                        | `import:run`                              | —                                             |
-| `POST /api/operations/:id/requeue`                       | `operations:manage`                       | —                                             |
+| Entry point                                              | Access                                                          | Input (shared Zod schema)                     |
+| -------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------- |
+| `GET /api/health/live`                                   | public (not rate limited)                                       | —                                             |
+| `GET /api/health/ready`                                  | public (not rate limited)                                       | —                                             |
+| `GET /api/auth/me`                                       | authenticated                                                   | —                                             |
+| `GET /api/workspaces`                                    | authenticated (own memberships)                                 | —                                             |
+| `PATCH /api/workspaces/:id`                              | `workspace:manage` (workspace from `:id`)                       | `updateWorkspaceSchema`                       |
+| `POST /api/workspaces/:id/activate`                      | `workspace:read` (workspace from `:id`)                         | —                                             |
+| `GET /api/projects`                                      | `workspace:read`                                                | `projectListQuerySchema`                      |
+| `GET /api/projects/trash`                                | `workspace:read`                                                | —                                             |
+| `POST /api/projects`                                     | `projects:write`                                                | `createProjectSchema`                         |
+| `GET /api/projects/:slug`                                | `workspace:read`                                                | —                                             |
+| `PATCH /api/projects/:slug`                              | `projects:write`                                                | `updateProjectSchema`                         |
+| `DELETE /api/projects/:slug`                             | `projects:write`                                                | —                                             |
+| `POST /api/projects/:slug/restore`                       | `projects:write`                                                | —                                             |
+| `POST /api/projects/:slug/change-slug`                   | `projects:write`                                                | `changeProjectSlugSchema`                     |
+| `GET /api/projects/:slug/environments`                   | `workspace:read`                                                | —                                             |
+| `POST /api/projects/:slug/environments`                  | `projects:write`                                                | `createEnvironmentSchema`                     |
+| `PATCH /api/projects/:slug/environments/:environmentId`  | `projects:write`                                                | `updateEnvironmentSchema`                     |
+| `DELETE /api/projects/:slug/environments/:environmentId` | `projects:write`                                                | —                                             |
+| `POST /api/storage/presign-upload`                       | `import:run`                                                    | `presignUploadRequestSchema`                  |
+| `GET /api/projects/:slug/imports`                        | `workspace:read`                                                | —                                             |
+| `POST /api/projects/:slug/imports/preview`               | `import:run`                                                    | `previewImportSchema`                         |
+| `POST /api/projects/:slug/imports/:previewId/commit`     | `import:run` (+ `Idempotency-Key`)                              | `commitImportSchema`                          |
+| `GET /api/projects/:slug/tools`                          | `workspace:read`                                                | `toolListQuerySchema`                         |
+| `GET /api/projects/:slug/tools/:toolId`                  | `workspace:read`                                                | — (id must be a UUID in the project)          |
+| `PATCH /api/projects/:slug/tools/:toolId`                | `tools:write`                                                   | `updateToolSchema` (merge-patch overrides)    |
+| `POST /api/projects/:slug/tools/bulk`                    | `tools:write`                                                   | `bulkToolActionSchema`                        |
+| `POST /api/projects/:slug/tools/manual`                  | `tools:write`                                                   | `manualToolDefinitionSchema`                  |
+| `PUT /api/projects/:slug/tools/:toolId/manual`           | `tools:write`                                                   | `updateManualToolSchema`                      |
+| `DELETE /api/projects/:slug/tools/:toolId`               | `tools:write`                                                   | —                                             |
+| `GET /api/projects/:slug/auth-profiles`                  | `workspace:read` (no secrets returned)                          | —                                             |
+| `POST /api/projects/:slug/auth-profiles`                 | `credentials:write`                                             | `createAuthProfileSchema`                     |
+| `PATCH /api/projects/:slug/auth-profiles/:profileId`     | `credentials:write`                                             | `updateAuthProfileSchema` (+ per-type config) |
+| `DELETE /api/projects/:slug/auth-profiles/:profileId`    | `credentials:write`                                             | —                                             |
+| `GET /api/operations`                                    | `workspace:read`                                                | `operationListQuerySchema`                    |
+| `GET /api/operations/:id`                                | `workspace:read`                                                | — (id must be a UUID)                         |
+| `POST /api/operations/:id/retry`                         | `import:run`                                                    | —                                             |
+| `POST /api/operations/:id/cancel`                        | `import:run`                                                    | —                                             |
+| `POST /api/operations/:id/requeue`                       | `operations:manage`                                             | —                                             |
+| `GET /api/api-keys`                                      | `apikeys:manage:own` (own keys; all with `apikeys:manage`)      | —                                             |
+| `POST /api/api-keys`                                     | `apikeys:manage:own`; full key once, `no-store`, not idempotent | `createApiKeySchema`                          |
+| `PATCH /api/api-keys/:id`                                | `apikeys:manage:own` (own keys unless `apikeys:manage`)         | `updateApiKeySchema`                          |
+| `POST /api/api-keys/:id/rotate`                          | `apikeys:manage:own`; successor key once, `no-store`            | —                                             |
+| `POST /api/api-keys/:id/revoke`                          | `apikeys:manage:own`                                            | —                                             |
+| `DELETE /api/api-keys/:id`                               | `apikeys:manage:own`                                            | —                                             |
+| `GET /api/agent/whoami`                                  | agent API key (`Authorization: Bearer sa_…`)                    | —                                             |
 
 `packages/tool-engine` is a library with no entry points; the import routes
 (S05) call it, as will execution and MCP (S09/S11). Spec URLs are fetched
@@ -187,3 +194,4 @@ grep -rnE "@(Controller|Get|Post|Put|Patch|Delete)\(" apps/api/src --exclude='*.
 | TM-31 | Importing another tenant's uploaded file by guessing or crafting an object key                                                                    | SEC-DATA-12                                                    | Low; keys are random UUIDs and must match the caller's workspace prefix exactly                                                                            | S05         |
 | TM-32 | A user edit or manual tool smuggles instructions to agents, loosens a tool's safety hints, or routes calls to another host                        | SEC-MCP-01, SEC-MCP-11, SEC-INPUT-11                           | Low; edits are linted (new critical findings block), safety can only get stricter, manual paths/headers are validated                                      | S06         |
 | TM-33 | Upstream credentials leak (responses, logs, audit), get silently wiped, or a call falls back to a broader credential                              | SEC-DATA-01, SEC-DATA-03, SEC-DATA-04, SEC-DATA-13, SEC-NET-12 | Low; deleting a tool or environment cascades its credentials without a separate audit event                                                                | S07         |
+| TM-34 | Agent API key stolen from our database, logs or replay stores, guessed, or kept working after revocation, expiry or its creator losing access     | SEC-AUTHN-06, SEC-AUDIT-01                                     | Low; a leaked key works until revoked or expired (rotate keeps the old key for 24 h); capability enforcement and per-key rate limits arrive with S11       | S10         |

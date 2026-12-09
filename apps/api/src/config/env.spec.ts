@@ -26,6 +26,7 @@ const prodBase = {
   CORS_ORIGIN: 'https://app.example.com',
   SUPABASE_URL: 'https://abc.supabase.co',
   SECRETS_ENCRYPTION_KEYS: JSON.stringify({ k1: key() }),
+  API_KEY_PEPPER: key(),
 };
 
 function problemsOf(config: Record<string, unknown>): string[] {
@@ -203,5 +204,25 @@ describe('parseEnv', () => {
       const invalid = problemsOf({ ...devBase, RABBITMQ_URL: 'not a url s3cret' });
       expect(invalid.join()).not.toContain('s3cret');
     });
+  });
+});
+
+describe('API key pepper', () => {
+  it('is required in production', () => {
+    const { API_KEY_PEPPER: _omit, ...withoutPepper } = prodBase;
+    expect(problemsOf(withoutPepper)).toEqual([
+      expect.stringContaining('API_KEY_PEPPER'),
+    ]);
+  });
+
+  it('must be at least 32 bytes', () => {
+    expect(problemsOf({ ...devBase, API_KEY_PEPPER: 'c2hvcnQ=' })[0]).toContain(
+      'API_KEY_PEPPER',
+    );
+  });
+
+  it('is optional outside production', () => {
+    expect(parseEnv(devBase).API_KEY_PEPPER).toBeUndefined();
+    expect(parseEnv(devBase).API_KEY_PEPPER_VERSION).toBe(1);
   });
 });

@@ -8,6 +8,7 @@ function describeAccess(access: RouteAccessKind): string {
   if (access === null) return 'UNGUARDED';
   if (access === 'public') return 'public';
   if (access.kind === 'authenticated') return 'authenticated';
+  if (access.kind === 'apiKey') return 'api-key';
   return access.workspaceParam
     ? `${access.permission} (workspace from :${access.workspaceParam})`
     : access.permission;
@@ -45,6 +46,13 @@ describe('Route inventory', () => {
         (r) => `${r.method.padEnd(6)} ${r.path} → ${describeAccess(r.access)}`,
       ),
     ).toEqual([
+      'GET    /agent/whoami → api-key',
+      'GET    /api-keys → apikeys:manage:own',
+      'POST   /api-keys → apikeys:manage:own',
+      'DELETE /api-keys/:id → apikeys:manage:own',
+      'PATCH  /api-keys/:id → apikeys:manage:own',
+      'POST   /api-keys/:id/revoke → apikeys:manage:own',
+      'POST   /api-keys/:id/rotate → apikeys:manage:own',
       'GET    /auth/me → authenticated',
       'GET    /health/live → public',
       'GET    /health/ready → public',

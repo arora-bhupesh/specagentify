@@ -22,7 +22,9 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
-        '/api': {
+        // `^/api/`, not `/api`: a prefix match would also proxy the SPA's
+        // own `/api-keys` page to the backend on a full page load.
+        '^/api/': {
           target: 'http://localhost:3000',
           changeOrigin: true,
         },

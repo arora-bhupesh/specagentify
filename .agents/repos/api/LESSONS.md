@@ -66,3 +66,15 @@ body parsing), so `RequestContext.get()` works in services and `AuditService`.
 required. `main.ts` imports `AppModule` lazily inside `bootstrap()` so an
 invalid production config exits 1 with the full list of problems instead of a
 raw stack at require time.
+
+## 2026-12-09 — Settle AMQP messages on the channel that delivered them
+
+`ChannelWrapper.ack/nack` (amqp-connection-manager) forward to the CURRENT
+channel. A job that started before a reconnect acked its old delivery tag on
+the new channel → `PRECONDITION_FAILED: unknown delivery tag` → connection
+torn down, everything in flight redelivered; in CI the extra reconnect at
+shutdown left an open handle and Jest hung until the job timeout (main had
+two such cancelled runs). `MessageConsumer` now remembers the raw channel per
+delivery and drops the settle when it's gone (the broker already requeued
+it). CI streams integration logs (`--log-order=stream`) so a hang shows which
+suite stalled.

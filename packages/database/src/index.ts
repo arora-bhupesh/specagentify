@@ -11,6 +11,8 @@ export {
   WorkspaceRole,
 } from '../prisma/generated/client';
 export type {
+  ApiKey,
+  ApiKeyProject,
   AuditEvent,
   IdempotencyRecord,
   ImportPreview,

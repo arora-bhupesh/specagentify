@@ -116,6 +116,14 @@ specagentify/
   Rotation: `apps/api/src/jobs/secret-rotation.service.ts`.
 - **Web:** `apps/web/src/features/upstream-auth/` (project Credentials tab).
 
+## Agent API keys (S10)
+
+- **API:** `apps/api/src/api-keys/` — `key-format.ts` (format, checksum,
+  HMAC), `ApiKeyAuthService` + `ApiKeyGuard` / `@ApiKeyAuth()` /
+  `@CurrentApiKey()` (exported for S11), `ApiKeysService` (management).
+- **Web:** `apps/web/src/features/api-keys/` (create, show-once, rotate,
+  revoke).
+
 ## Cross-package dependencies
 
 | Consumer               | Producer               | Notes                                        |

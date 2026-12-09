@@ -22,6 +22,10 @@ export type IsolationFixtures = {
   toolId: string;
   /** A credential in A's `sharedSlug` project. */
   profileId: string;
+  /** Id of A's `sharedSlug` project. */
+  sharedProjectId: string;
+  /** An agent API key in A, scoped to `sharedSlug`. */
+  apiKeyId: string;
 };
 
 export type IsolationCase = {
@@ -276,6 +280,45 @@ export const isolationCases: IsolationCase[] = [
     method: 'DELETE',
     route: '/projects/:slug/auth-profiles/:profileId',
     url: (f) => `/projects/${f.sharedSlug}/auth-profiles/${f.profileId}`,
+    fromOwnWorkspace: true,
+  },
+  // Agent API keys (S10)
+  {
+    method: 'GET',
+    route: '/api-keys',
+    url: () => '/api-keys',
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/api-keys',
+    url: () => '/api-keys',
+    body: (f) => ({ name: 'Planted', projects: [{ projectId: f.sharedProjectId }] }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'PATCH',
+    route: '/api-keys/:id',
+    url: (f) => `/api-keys/${f.apiKeyId}`,
+    body: () => ({ version: 1, name: 'pwned' }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/api-keys/:id/rotate',
+    url: (f) => `/api-keys/${f.apiKeyId}/rotate`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/api-keys/:id/revoke',
+    url: (f) => `/api-keys/${f.apiKeyId}/revoke`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'DELETE',
+    route: '/api-keys/:id',
+    url: (f) => `/api-keys/${f.apiKeyId}`,
     fromOwnWorkspace: true,
   },
 ];
