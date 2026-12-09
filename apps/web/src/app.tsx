@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Activity, KeyRound, ListChecks, Wrench } from 'lucide-react';
+import { Activity, KeyRound, Wrench } from 'lucide-react';
 import { useState } from 'react';
 import {
   createBrowserRouter,
@@ -20,6 +20,7 @@ import { ProjectsPage } from '@/features/projects/projects-page';
 import { TrashPage } from '@/features/projects/trash-page';
 import { AppShell } from '@/features/shell/app-shell';
 import { ComingSoonPage } from '@/features/shell/coming-soon-page';
+import { OperationsPage } from '@/features/operations/operations-page';
 import { NotFoundPage } from '@/features/shell/not-found-page';
 import { WorkspaceProvider } from '@/features/workspaces/workspace-context';
 import { WorkspaceSettingsPage } from '@/features/workspaces/workspace-settings-page';
@@ -88,14 +89,7 @@ export const routes: RouteObject[] = [
           },
           {
             path: 'operations',
-            element: (
-              <ComingSoonPage
-                title="Operations"
-                icon={ListChecks}
-                description="Background work like imports and enrichment."
-                details="Follow long-running jobs live and retry ones that failed."
-              />
-            ),
+            element: <OperationsPage />,
           },
           { path: 'settings', element: <WorkspaceSettingsPage /> },
           { path: '*', element: <NotFoundPage /> },

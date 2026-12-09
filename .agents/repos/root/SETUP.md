@@ -37,6 +37,10 @@ Default host ports (override in `docker-compose.yml` if busy):
 | ------------- | --------- |
 | Postgres      | `55432`   |
 | LocalStack S3 | `14566`   |
+| RabbitMQ AMQP | `55672`   |
+| RabbitMQ UI   | `15672`   |
+
+RabbitMQ management UI: <http://localhost:15672> (`specagentify` / `specagentify`).
 
 ## Database
 

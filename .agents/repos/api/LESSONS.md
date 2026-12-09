@@ -6,6 +6,28 @@ Newest first.
 **Lifecycle:** triage storage per [`.agents/MAINTENANCE.md`](../../MAINTENANCE.md);
 promote rule-shaped content into `.agents/skills/api/`.
 
+## 2026-12-09 — ESM-only dependencies break Jest (CommonJS)
+
+Node 22 can `require()` an ESM package, so the app runs, but Jest's CommonJS
+loader can't ("Unexpected token 'export'"). `amqp-connection-manager` 5.x
+(via `promise-breaker` 7) and `@nestjs/schedule` 12.x (the Nest 12 line) are
+ESM-only. Pin the CommonJS lines (4.x and 6.x) until the API moves to ESM;
+check `"type"` / `exports` of a new dependency before adding it.
+
+## 2026-12-09 — Raw SQL time comparisons: use `timezone('UTC', now())`
+
+Prisma stores `DateTime` as UTC in `timestamp(3) without time zone`.
+Comparing those columns with `now()` (a `timestamptz`) converts using the
+session time zone, so results depend on the server setting. In `$queryRaw` /
+`$executeRaw` compare with `timezone('UTC', now()) - <n>::int * interval '…'`.
+
+## 2026-12-09 — amqp-connection-manager: always listen for channel `error`
+
+`ChannelWrapper` is an EventEmitter; an `error` without a listener (e.g. a
+setup interrupted by shutdown) crashes the process. `BrokerConnection`
+attaches a logging listener to every channel it creates — create channels
+only through it.
+
 ## 2026-12-08 — Prisma extensions on a Nest-injected client
 
 Prisma 6 removed `$use` middleware; query hooks need `$extends`, which returns

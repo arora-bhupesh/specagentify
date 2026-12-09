@@ -130,6 +130,17 @@ const envSchema = z
     // Idempotency
     IDEMPOTENCY_TTL_HOURS: positiveInt(24),
 
+    // Jobs (RabbitMQ). Only the worker connects; the API writes outbox rows.
+    /** Defaults to the docker-compose broker outside production. Contains credentials: never log it. */
+    RABBITMQ_URL: optionalString(),
+    /** `quorum` where the broker supports it. Changing it on existing queues needs them deleted first. */
+    RABBITMQ_QUEUE_TYPE: z
+      .preprocess(blankToUndefined, z.enum(['classic', 'quorum']).optional())
+      .transform((v) => v ?? 'classic'),
+    OPERATIONS_RETENTION_DAYS: positiveInt(90),
+    /** Worker health endpoint (`/api/health/live|ready`). */
+    WORKER_PORT: positiveInt(3002),
+
     // Observability (all optional; disabled when unset)
     OTEL_EXPORTER_OTLP_ENDPOINT: optionalUrl(),
     OTEL_SERVICE_NAME: optionalString().transform((v) => v ?? 'specagentify-api'),
@@ -188,6 +199,22 @@ const envSchema = z
       fail('SECRETS_ACTIVE_KID', 'is set but SECRETS_ENCRYPTION_KEYS is empty');
     }
 
+    // --- Jobs ----------------------------------------------------------------
+    if (env.RABBITMQ_URL !== undefined) {
+      let protocol: string | undefined;
+      try {
+        protocol = new URL(env.RABBITMQ_URL).protocol;
+      } catch {
+        // Never echo the value: it carries broker credentials.
+        fail('RABBITMQ_URL', 'is not a valid URL');
+      }
+      if (protocol !== undefined && protocol !== 'amqp:' && protocol !== 'amqps:') {
+        fail('RABBITMQ_URL', 'must use amqp:// or amqps://');
+      } else if (isProduction && protocol === 'amqp:') {
+        fail('RABBITMQ_URL', 'must use amqps:// (TLS) when NODE_ENV=production');
+      }
+    }
+
     // --- Network ------------------------------------------------------------
     if (isProduction && env.OUTBOUND_ALLOW_PRIVATE) {
       fail('OUTBOUND_ALLOW_PRIVATE', 'cannot be enabled when NODE_ENV=production');
@@ -235,6 +262,17 @@ export function parseEnv(config: Record<string, unknown>): AppEnv {
     );
   }
   return result.data;
+}
+
+/** docker-compose broker; used when `RABBITMQ_URL` is unset outside production. */
+export const LOCAL_RABBITMQ_URL = 'amqp://specagentify:specagentify@localhost:55672';
+
+/** Broker URL for the worker, or undefined when production has none configured. */
+export function resolveRabbitUrl(
+  env: Pick<AppEnv, 'RABBITMQ_URL' | 'NODE_ENV'>,
+): string | undefined {
+  if (env.RABBITMQ_URL) return env.RABBITMQ_URL;
+  return env.NODE_ENV === 'production' ? undefined : LOCAL_RABBITMQ_URL;
 }
 
 /** Active SecretBox key id (explicit, or the only configured key). */

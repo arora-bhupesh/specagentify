@@ -109,3 +109,20 @@ export {
   type UpdateEnvironmentInput,
   type UpdateProjectInput,
 } from './projects/project.schema';
+export {
+  isOperationActive,
+  operationDetailSchema,
+  operationListQuerySchema,
+  operationProgressSchema,
+  operationSchema,
+  operationStatusLabels,
+  operationStatuses,
+  operationTypeLabels,
+  operationTypes,
+  type Operation,
+  type OperationDetail,
+  type OperationListQuery,
+  type OperationProgress,
+  type OperationStatus,
+  type OperationType,
+} from './operations/operation.schema';

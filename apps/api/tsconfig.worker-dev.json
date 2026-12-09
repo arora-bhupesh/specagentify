@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    // Separate output so `nest start --watch` for the API and the worker
+    // don't delete each other's dist (nest-cli deleteOutDir).
+    "outDir": "./dist-worker"
+  }
+}

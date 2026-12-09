@@ -30,7 +30,7 @@ jobs:
         run: pnpm audit --prod --audit-level high
 
   integration:
-    name: API integration tests (Postgres)
+    name: API integration tests (Postgres, RabbitMQ)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -45,8 +45,20 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U specagentify -d specagentify"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      rabbitmq:
+        # 4.4.1 (multi-arch index digest)
+        image: rabbitmq:4-management-alpine@sha256:74a59d9520d8b80f11871ba942e8a63645050b6500b5b74c22475c91ac4ad089
+        env:
+          RABBITMQ_DEFAULT_USER: specagentify
+          RABBITMQ_DEFAULT_PASS: specagentify
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s --health-timeout 10s --health-retries 12
     env:
       INTEGRATION_DATABASE_URL: postgresql://specagentify:specagentify@localhost:5432/specagentify
+      INTEGRATION_RABBITMQ_URL: amqp://specagentify:specagentify@localhost:5672
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

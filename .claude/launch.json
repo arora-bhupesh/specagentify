@@ -8,6 +8,12 @@
       "port": 3000
     },
     {
+      "name": "worker",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@specagentify/api", "dev:worker"],
+      "port": 3002
+    },
+    {
       "name": "web",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [

@@ -24,38 +24,41 @@ required: a framework or tool loads them, or they are a peer dependency.
 
 ## `apps/api` (NestJS)
 
-| Package                                                            | Kind    | What it does                                            | Used in                                                         |
-| ------------------------------------------------------------------ | ------- | ------------------------------------------------------- | --------------------------------------------------------------- |
-| `@nestjs/common`, `@nestjs/core`                                   | runtime | NestJS framework                                        | everywhere under `src/`                                         |
-| `@nestjs/platform-express`                                         | runtime | Runs Nest on Express                                    | `src/main.ts`, `src/configure-app.ts`                           |
-| `@nestjs/config`                                                   | runtime | Typed config from env vars                              | `src/config/`, `src/app.module.ts`                              |
-| `@nestjs/throttler`                                                | runtime | Rate limiting (120 req/min)                             | `src/app.module.ts`                                             |
-| `reflect-metadata`                                                 | runtime | _Indirect_: decorator metadata Nest needs (peer dep)    | loaded by `@nestjs/core`                                        |
-| `rxjs`                                                             | runtime | Observables used by Nest interceptors                   | `src/common/idempotency/`, `src/common/request-context/`        |
-| `helmet`                                                           | runtime | Security HTTP headers                                   | `src/configure-app.ts`                                          |
-| `jose`                                                             | runtime | Verifies Supabase JWTs (JWKS / HS256)                   | `src/auth/`                                                     |
-| `zod`                                                              | runtime | Request validation and env parsing                      | `src/common/pipes/`, `src/config/env.ts`                        |
-| `undici`                                                           | runtime | HTTP client with egress (SSRF) controls                 | `src/common/net/safe-http-client.ts`                            |
-| `@aws-sdk/client-s3`                                               | runtime | S3 client                                               | `src/storage/storage.service.ts`                                |
-| `@aws-sdk/s3-request-presigner`                                    | runtime | Presigned S3 upload URLs                                | `src/storage/storage.service.ts`                                |
-| `nestjs-pino`                                                      | runtime | pino logger wired into Nest                             | `src/app.module.ts`, `src/common/logging/`                      |
-| `pino`                                                             | runtime | JSON logger                                             | used through `nestjs-pino`                                      |
-| `pino-http`                                                        | runtime | _Indirect_: per-request logging (peer of `nestjs-pino`) | loaded by `nestjs-pino`                                         |
-| `@opentelemetry/api`                                               | runtime | Tracing API (spans, trace ids)                          | `src/common/net/`, `src/common/logging/`, `src/common/filters/` |
-| `@opentelemetry/sdk-node`                                          | runtime | OpenTelemetry SDK                                       | `src/telemetry.ts`                                              |
-| `@opentelemetry/exporter-trace-otlp-http`                          | runtime | Sends traces to an OTLP endpoint                        | `src/telemetry.ts`                                              |
-| `@opentelemetry/instrumentation-http`                              | runtime | Traces incoming HTTP requests                           | `src/telemetry.ts`                                              |
-| `@opentelemetry/instrumentation-express`                           | runtime | Traces Express middleware                               | `src/telemetry.ts`                                              |
-| `@opentelemetry/instrumentation-nestjs-core`                       | runtime | Traces Nest handlers                                    | `src/telemetry.ts`                                              |
-| `@prisma/instrumentation`                                          | runtime | Traces Prisma queries                                   | `src/telemetry.ts`                                              |
-| `@specagentify/database`                                           | runtime | Workspace: Prisma client                                | services under `src/`                                           |
-| `@specagentify/shared`                                             | runtime | Workspace: shared Zod schemas and types                 | controllers and services under `src/`                           |
-| `@nestjs/cli`                                                      | dev     | `nest build` / `nest start --watch`                     | `package.json` scripts, `nest-cli.json`                         |
-| `@nestjs/testing`                                                  | dev     | Builds Nest apps in tests                               | `test/integration/test-app.ts`                                  |
-| `jest`, `ts-jest`                                                  | dev     | Test runner (unit + integration)                        | `jest.config.cjs`, `jest.integration.config.cjs`                |
-| `supertest`                                                        | dev     | HTTP assertions in integration tests                    | `test/integration/`                                             |
-| `pino-pretty`                                                      | dev     | Readable log lines when `NODE_ENV=development`          | `src/common/logging/logger.config.ts`                           |
-| `@types/express`, `@types/jest`, `@types/node`, `@types/supertest` | dev     | _Indirect_: type definitions                            | used by `tsc`                                                   |
+| Package                                                            | Kind    | What it does                                                             | Used in                                                         |
+| ------------------------------------------------------------------ | ------- | ------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `@nestjs/common`, `@nestjs/core`                                   | runtime | NestJS framework                                                         | everywhere under `src/`                                         |
+| `@nestjs/platform-express`                                         | runtime | Runs Nest on Express                                                     | `src/main.ts`, `src/configure-app.ts`                           |
+| `@nestjs/config`                                                   | runtime | Typed config from env vars                                               | `src/config/`, `src/app.module.ts`                              |
+| `@nestjs/throttler`                                                | runtime | Rate limiting (120 req/min)                                              | `src/app.module.ts`                                             |
+| `reflect-metadata`                                                 | runtime | _Indirect_: decorator metadata Nest needs (peer dep)                     | loaded by `@nestjs/core`                                        |
+| `rxjs`                                                             | runtime | Observables used by Nest interceptors                                    | `src/common/idempotency/`, `src/common/request-context/`        |
+| `helmet`                                                           | runtime | Security HTTP headers                                                    | `src/configure-app.ts`                                          |
+| `jose`                                                             | runtime | Verifies Supabase JWTs (JWKS / HS256)                                    | `src/auth/`                                                     |
+| `zod`                                                              | runtime | Request validation and env parsing                                       | `src/common/pipes/`, `src/config/env.ts`                        |
+| `undici`                                                           | runtime | HTTP client with egress (SSRF) controls                                  | `src/common/net/safe-http-client.ts`                            |
+| `@aws-sdk/client-s3`                                               | runtime | S3 client                                                                | `src/storage/storage.service.ts`                                |
+| `@aws-sdk/s3-request-presigner`                                    | runtime | Presigned S3 upload URLs                                                 | `src/storage/storage.service.ts`                                |
+| `nestjs-pino`                                                      | runtime | pino logger wired into Nest                                              | `src/app.module.ts`, `src/common/logging/`                      |
+| `pino`                                                             | runtime | JSON logger                                                              | used through `nestjs-pino`                                      |
+| `pino-http`                                                        | runtime | _Indirect_: per-request logging (peer of `nestjs-pino`)                  | loaded by `nestjs-pino`                                         |
+| `@opentelemetry/api`                                               | runtime | Tracing API (spans, trace ids)                                           | `src/common/net/`, `src/common/logging/`, `src/common/filters/` |
+| `@opentelemetry/sdk-node`                                          | runtime | OpenTelemetry SDK                                                        | `src/telemetry.ts`                                              |
+| `@opentelemetry/exporter-trace-otlp-http`                          | runtime | Sends traces to an OTLP endpoint                                         | `src/telemetry.ts`                                              |
+| `@opentelemetry/instrumentation-http`                              | runtime | Traces incoming HTTP requests                                            | `src/telemetry.ts`                                              |
+| `@opentelemetry/instrumentation-express`                           | runtime | Traces Express middleware                                                | `src/telemetry.ts`                                              |
+| `@opentelemetry/instrumentation-nestjs-core`                       | runtime | Traces Nest handlers                                                     | `src/telemetry.ts`                                              |
+| `@prisma/instrumentation`                                          | runtime | Traces Prisma queries                                                    | `src/telemetry.ts`                                              |
+| `@nestjs/schedule`                                                 | runtime | Cron and interval timers in the worker (6.x: the Nest 11, CommonJS line) | `src/jobs/scheduler.service.ts`, `src/worker.module.ts`         |
+| `amqplib`                                                          | runtime | RabbitMQ client (worker only)                                            | `src/messaging/`                                                |
+| `amqp-connection-manager`                                          | runtime | Reconnecting AMQP connection and channels; 4.x because 5.x is ESM-only   | `src/messaging/broker-connection.ts`                            |
+| `@specagentify/database`                                           | runtime | Workspace: Prisma client                                                 | services under `src/`                                           |
+| `@specagentify/shared`                                             | runtime | Workspace: shared Zod schemas and types                                  | controllers and services under `src/`                           |
+| `@nestjs/cli`                                                      | dev     | `nest build` / `nest start --watch`                                      | `package.json` scripts, `nest-cli.json`                         |
+| `@nestjs/testing`                                                  | dev     | Builds Nest apps in tests                                                | `test/integration/test-app.ts`                                  |
+| `jest`, `ts-jest`                                                  | dev     | Test runner (unit + integration)                                         | `jest.config.cjs`, `jest.integration.config.cjs`                |
+| `supertest`                                                        | dev     | HTTP assertions in integration tests                                     | `test/integration/`                                             |
+| `pino-pretty`                                                      | dev     | Readable log lines when `NODE_ENV=development`                           | `src/common/logging/logger.config.ts`                           |
+| `@types/express`, `@types/jest`, `@types/node`, `@types/supertest` | dev     | _Indirect_: type definitions                                             | used by `tsc`                                                   |
 
 ## `apps/web` (React + Vite)
 

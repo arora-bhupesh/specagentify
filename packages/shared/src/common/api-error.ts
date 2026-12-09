@@ -20,6 +20,8 @@ export const errorCodes = [
   'RATE_LIMITED',
   'INTERNAL_ERROR',
   'SERVICE_UNAVAILABLE',
+  'OPERATION_NOT_RETRYABLE',
+  'OPERATION_NOT_CANCELLABLE',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -89,6 +91,16 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 503,
     message: 'Service temporarily unavailable',
     hint: 'Retry in a few seconds.',
+  },
+  OPERATION_NOT_RETRYABLE: {
+    status: 409,
+    message: 'This operation cannot be retried right now',
+    hint: 'Only failed operations can be retried. Ones that ran out of retries need an owner or admin to requeue them.',
+  },
+  OPERATION_NOT_CANCELLABLE: {
+    status: 409,
+    message: 'This operation has already finished',
+    hint: 'Reload to see its final status.',
   },
 };
 

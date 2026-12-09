@@ -47,11 +47,23 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       .send({ name: 'Mine', slug: sharedSlug })
       .expect(201);
 
+    const operation = await prisma.operation.create({
+      data: {
+        workspaceId: victimWs,
+        type: 'OPENAPI_IMPORT',
+        jobType: 'import.openapi.v1',
+        status: 'FAILED',
+        errorCode: 'BAD_SPEC',
+        finishedAt: new Date(),
+      },
+    });
+
     fixtures = {
       workspaceId: victimWs,
       projectSlug,
       sharedSlug,
       environmentId: shared.body.environments[0].id,
+      operationId: operation.id,
     };
   });
 
@@ -130,6 +142,16 @@ describe('Tenant isolation (generated from the route inventory)', () => {
         envs: [],
       },
     ]);
+    expect(
+      await prisma.operation.findFirstOrThrow({
+        where: { id: fixtures.operationId, workspaceId: fixtures.workspaceId },
+      }),
+    ).toMatchObject({ status: 'FAILED', attempt: 1, cancelRequested: false });
+    expect(
+      await prisma.outboxMessage.count({
+        where: { operationId: fixtures.operationId },
+      }),
+    ).toBe(0);
     const workspace = await prisma.workspace.findUniqueOrThrow({
       where: { id: fixtures.workspaceId },
     });

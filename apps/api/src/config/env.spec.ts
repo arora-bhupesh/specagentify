@@ -1,5 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { EnvValidationError, parseEnv, resolveActiveKid } from './env';
+import {
+  EnvValidationError,
+  LOCAL_RABBITMQ_URL,
+  parseEnv,
+  resolveActiveKid,
+  resolveRabbitUrl,
+} from './env';
 
 const key = (): string => randomBytes(32).toString('base64');
 
@@ -168,5 +174,34 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...devBase, TRUST_PROXY: 'loopback' }).TRUST_PROXY).toBe(
       'loopback',
     );
+  });
+
+  describe('RABBITMQ_URL', () => {
+    it('defaults to the local broker outside production only', () => {
+      expect(resolveRabbitUrl(parseEnv(devBase))).toBe(LOCAL_RABBITMQ_URL);
+      expect(resolveRabbitUrl(parseEnv(prodBase))).toBeUndefined();
+    });
+
+    it('defaults the queue type to classic', () => {
+      expect(parseEnv(devBase).RABBITMQ_QUEUE_TYPE).toBe('classic');
+      expect(problemsOf({ ...devBase, RABBITMQ_QUEUE_TYPE: 'stream' })).toHaveLength(1);
+    });
+
+    it('requires amqps:// in production', () => {
+      expect(
+        problemsOf({ ...prodBase, RABBITMQ_URL: 'amqp://u:p@broker.example.com' })[0],
+      ).toContain('amqps://');
+      expect(
+        problemsOf({ ...prodBase, RABBITMQ_URL: 'amqps://u:p@broker.example.com/vh' }),
+      ).toEqual([]);
+    });
+
+    it('rejects other schemes without echoing the value', () => {
+      const problems = problemsOf({ ...devBase, RABBITMQ_URL: 'http://u:s3cret@x' });
+      expect(problems[0]).toContain('amqp://');
+      expect(problems.join()).not.toContain('s3cret');
+      const invalid = problemsOf({ ...devBase, RABBITMQ_URL: 'not a url s3cret' });
+      expect(invalid.join()).not.toContain('s3cret');
+    });
   });
 });
