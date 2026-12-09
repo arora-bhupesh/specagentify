@@ -130,6 +130,10 @@ const envSchema = z
     // Idempotency
     IDEMPOTENCY_TTL_HOURS: positiveInt(24),
 
+    // Agent API keys (S10): HMAC pepper (base64, ≥ 32 bytes) and its version.
+    API_KEY_PEPPER: optionalString(),
+    API_KEY_PEPPER_VERSION: positiveInt(1),
+
     // Jobs (RabbitMQ). Only the worker connects; the API writes outbox rows.
     /** Defaults to the docker-compose broker outside production. Contains credentials: never log it. */
     RABBITMQ_URL: optionalString(),
@@ -197,6 +201,15 @@ const envSchema = z
       }
     } else if (env.SECRETS_ACTIVE_KID) {
       fail('SECRETS_ACTIVE_KID', 'is set but SECRETS_ENCRYPTION_KEYS is empty');
+    }
+
+    // --- API keys --------------------------------------------------------------
+    if (env.API_KEY_PEPPER !== undefined) {
+      if (Buffer.from(env.API_KEY_PEPPER, 'base64').length < 32) {
+        fail('API_KEY_PEPPER', 'must be base64 of at least 32 bytes');
+      }
+    } else if (isProduction) {
+      fail('API_KEY_PEPPER', 'is required in production');
     }
 
     // --- Jobs ----------------------------------------------------------------

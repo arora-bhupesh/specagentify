@@ -12,6 +12,7 @@ import type { AppEnv } from '../config/env';
 import { JwtVerifierService } from './jwt-verifier.service';
 import type { AuthenticatedRequest, UserPrincipal } from './principal';
 import { IS_PUBLIC_KEY } from './public.decorator';
+import { ROUTE_ACCESS_KEY, type RouteAccess } from '../authz/authz.decorators';
 
 const DEV_PRINCIPAL: UserPrincipal = {
   kind: 'user',
@@ -41,6 +42,14 @@ export class SupabaseAuthGuard implements CanActivate {
       context.getClass(),
     ]);
     if (isPublic) {
+      return true;
+    }
+    // Agent routes authenticate with an API key, not a user session.
+    const access = this.reflector.getAllAndOverride<RouteAccess | undefined>(
+      ROUTE_ACCESS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (access?.kind === 'apiKey') {
       return true;
     }
 

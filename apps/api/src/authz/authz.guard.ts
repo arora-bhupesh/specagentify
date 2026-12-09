@@ -48,6 +48,9 @@ export class AuthzGuard implements CanActivate {
       throw new AppException('FORBIDDEN');
     }
 
+    // API-key routes are authorised by ApiKeyGuard (route-level).
+    if (access.kind === 'apiKey') return true;
+
     const principal = request.principal;
     if (!principal || principal.kind !== 'user' || !request.user) {
       throw new AppException('UNAUTHENTICATED');

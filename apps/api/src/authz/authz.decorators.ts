@@ -11,7 +11,9 @@ export type RouteAccess =
    * workspace comes from `X-Workspace-Id` (or the user's default), or from
    * the route parameter `workspaceParam` when set.
    */
-  | { kind: 'permission'; permission: Permission; workspaceParam?: string };
+  | { kind: 'permission'; permission: Permission; workspaceParam?: string }
+  /** An agent's API key (`ApiKeyGuard`); no user session involved. */
+  | { kind: 'apiKey' };
 
 /**
  * Requires `permission` in the active workspace and makes the workspace

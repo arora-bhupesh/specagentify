@@ -32,3 +32,9 @@ location that sets its own headers.
 `src/test/setup.ts` stubs `ResizeObserver`, `scrollIntoView`, pointer capture,
 `matchMedia` and `HTMLCanvasElement.getContext` (axe colour checks). Without
 them Radix menus/dialogs and cmdk throw or axe logs noise.
+
+## 2026-12-09 — Dev proxy must match `/api/`, not `/api`
+
+Vite proxy keys are prefix matches: `'/api'` also forwarded the SPA route
+`/api-keys` to the backend on a full page load (404 JSON). The key is the
+regex `'^/api/'`. Name new SPA routes freely, but keep the proxy anchored.

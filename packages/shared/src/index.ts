@@ -220,3 +220,23 @@ export {
   type UpdateAuthProfileInput,
   type UpstreamAuthType,
 } from './upstream-auth/upstream-auth.schema';
+export {
+  DEFAULT_API_KEY_CAPABILITIES,
+  DEFAULT_API_KEY_TTL_DAYS,
+  MAX_API_KEY_PROJECTS,
+  MAX_API_KEY_TTL_DAYS,
+  apiKeyCapabilities,
+  apiKeyCapabilityLabels,
+  apiKeySchema,
+  apiKeyStatuses,
+  apiKeyWhoamiSchema,
+  createApiKeySchema,
+  createdApiKeySchema,
+  updateApiKeySchema,
+  type ApiKeyCapability,
+  type ApiKeyView,
+  type ApiKeyWhoami,
+  type CreateApiKeyInput,
+  type CreatedApiKey,
+  type UpdateApiKeyInput,
+} from './api-keys/api-key.schema';

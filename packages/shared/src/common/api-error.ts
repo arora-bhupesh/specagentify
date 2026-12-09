@@ -33,6 +33,8 @@ export const errorCodes = [
   'TOOL_NOT_DELETABLE',
   'CREDENTIAL_SCOPE_TAKEN',
   'CREDENTIAL_UNAVAILABLE',
+  'API_KEY_INVALID',
+  'API_KEY_NOT_ROTATABLE',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -152,6 +154,16 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 409,
     message: 'Another active credential already applies to this scope',
     hint: 'Deactivate the other one, or limit this one to a tool or environment.',
+  },
+  API_KEY_INVALID: {
+    status: 401,
+    message: 'The API key is missing, invalid, expired or revoked',
+    hint: 'Send "Authorization: Bearer sa_live_…" with an active key from the API keys page.',
+  },
+  API_KEY_NOT_ROTATABLE: {
+    status: 409,
+    message: 'Only active keys can be rotated',
+    hint: 'Create a new key instead.',
   },
   CREDENTIAL_UNAVAILABLE: {
     status: 503,

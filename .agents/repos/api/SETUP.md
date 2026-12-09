@@ -153,6 +153,21 @@ in one transaction, refusing if `Project.toolsVersion` moved.
 - The daily `jobs.secret-rotation` tick re-seals rows under the active key;
   add new sealed tables to `SecretRotationService`.
 
+## Agent API keys (S10) — `src/api-keys/`
+
+- Format `sa_<live|test>_<publicId>_<secret>_<check>`; `parseKey` rejects
+  typos without a lookup, `sa_test_` keys are refused in production.
+- Only `HMAC-SHA256(API_KEY_PEPPER, secret)` is stored. Generate the pepper
+  with `openssl rand -base64 32`; it is required in production. Changing it
+  invalidates every key.
+- `ApiKey` / `ApiKeyProject` are **not** tenant-guarded (auth looks keys up by
+  `publicId`): `ApiKeysService` scopes every query by `workspaceId` itself.
+- Create and rotate return the full key once: never make them `@Idempotent`
+  (the replay store would keep the key).
+- Agent routes use `@ApiKeyAuth()` (not `@Public()`); the handler gets the
+  `ApiKeyPrincipal` with `@CurrentApiKey()`. Auth checks revocation, expiry,
+  that the creator may still hold keys, and drops deleted projects — no cache.
+
 ### Encryption keys
 
 ```bash

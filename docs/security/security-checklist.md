@@ -40,7 +40,7 @@ engine, S04 jobs/outbox/operations; later stories as named in the product plan.
 | SEC-AUTHN-03 | Auth bypass impossible in production: API refuses `DISABLE_AUTH`, web build refuses `VITE_DISABLE_AUTH` | done    | `apps/api/src/config/env.spec.ts`, `apps/web/vite.config.ts`                                   | S01   |
 | SEC-AUTHN-04 | Global authentication guard: every route needs a session unless `@Public()`                             | done    | `apps/api/src/auth/supabase-auth.guard.ts`, `apps/api/test/integration/auth-guard.int-spec.ts` | S01   |
 | SEC-AUTHN-05 | MFA enforcement per workspace (reject tokens below required `aal`)                                      | planned | —                                                                                              | S18   |
-| SEC-AUTHN-06 | Agent API keys: checksummed format, HMAC-hashed with pepper, scoped, expiring, revocable                | planned | —                                                                                              | S10   |
+| SEC-AUTHN-06 | Agent API keys: checksummed format, HMAC-hashed with pepper, scoped, expiring, revocable                | done    | `apps/api/src/api-keys/`, `apps/api/test/integration/api-keys.int-spec.ts`                     | S10   |
 | SEC-AUTHN-07 | MCP OAuth 2.1 resource server: protected resource metadata, audience/resource binding                   | planned | —                                                                                              | S19   |
 
 ### AUTHZ — authorization and tenancy
