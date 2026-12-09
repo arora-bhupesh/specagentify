@@ -547,30 +547,32 @@ export class ToolsService {
     patch: NonNullable<UpdateToolInput['overrides']>,
     next: ToolOverrides,
   ): void {
-    const fieldErrors: Record<string, string[]> = {};
+    // A Map: keys include argument names (user input).
+    const fieldErrors = new Map<string, string[]>();
     const args = inputArgNames(before);
     for (const [arg, description] of Object.entries(patch.argDescriptions ?? {})) {
       if (description !== null && !args.has(arg)) {
-        fieldErrors[`argDescriptions.${arg}`] = ['This tool has no such argument'];
+        fieldErrors.set(`argDescriptions.${arg}`, ['This tool has no such argument']);
       }
     }
     for (const [index, example] of (patch.examples ?? []).entries()) {
       if (Buffer.byteLength(JSON.stringify(example)) > MAX_EXAMPLE_BYTES) {
-        fieldErrors[`examples.${index}`] = ['Keep each example under 4 KB'];
+        fieldErrors.set(`examples.${index}`, ['Keep each example under 4 KB']);
       } else {
         const unknown = Object.keys(example).filter((key) => !args.has(key));
-        if (unknown.length > 0)
-          fieldErrors[`examples.${index}`] = [
+        if (unknown.length > 0) {
+          fieldErrors.set(`examples.${index}`, [
             `Unknown arguments: ${unknown.join(', ')}`,
-          ];
+          ]);
+        }
       }
     }
     if (Buffer.byteLength(JSON.stringify(next)) > MAX_OVERRIDES_BYTES) {
-      fieldErrors.overrides = ['Edits are too large (32 KB maximum)'];
+      fieldErrors.set('overrides', ['Edits are too large (32 KB maximum)']);
     }
-    if (Object.keys(fieldErrors).length > 0) {
+    if (fieldErrors.size > 0) {
       throw new AppException('VALIDATION_FAILED', {
-        details: { fieldErrors, formErrors: [] },
+        details: { fieldErrors: Object.fromEntries(fieldErrors), formErrors: [] },
       });
     }
   }

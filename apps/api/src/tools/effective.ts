@@ -107,40 +107,57 @@ export function toToolSummary(row: ToolRow): ToolSummary {
   };
 }
 
+/** Top-level override keys (the strict shared schema allows only these). */
+const OVERRIDE_KEYS = [
+  'description',
+  'intent',
+  'tags',
+  'deprecated',
+  'safety',
+  'examples',
+  'argDescriptions',
+] as const satisfies ReadonlyArray<keyof ToolOverrides>;
+
+/** Merge-patch one level of a map; user-chosen keys go through a Map. */
+function mergeMap(
+  current: unknown,
+  patch: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  const map = new Map(Object.entries((current as Record<string, unknown>) ?? {}));
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) map.delete(key);
+    else map.set(key, value);
+  }
+  return map.size > 0 ? Object.fromEntries(map) : undefined;
+}
+
 /**
  * JSON merge patch (RFC 7386) of the override doc: a key sets, `null`
- * removes; `argDescriptions` and `safety` merge per key the same way.
+ * removes; `argDescriptions` and `safety` merge per key the same way. Built
+ * with Maps: argument names are user input and never become dynamic
+ * property writes.
  */
 export function applyOverridesPatch(
   current: ToolOverrides | null,
   patch: ToolOverridesPatch,
 ): ToolOverrides {
-  const next: Record<string, unknown> = { ...(current ?? {}) };
-  for (const [key, value] of Object.entries(patch) as Array<
-    [keyof ToolOverrides, unknown]
-  >) {
+  const next = new Map<string, unknown>(Object.entries(current ?? {}));
+  for (const key of OVERRIDE_KEYS) {
+    const value = patch[key];
     if (value === undefined) continue;
     if (value === null) {
-      delete next[key];
+      next.delete(key);
       continue;
     }
     if (key === 'argDescriptions' || key === 'safety') {
-      const merged: Record<string, unknown> = {
-        ...((next[key] as Record<string, unknown>) ?? {}),
-      };
-      for (const [inner, innerValue] of Object.entries(
-        value as Record<string, unknown>,
-      )) {
-        if (innerValue === null) delete merged[inner];
-        else merged[inner] = innerValue;
-      }
-      if (Object.keys(merged).length === 0) delete next[key];
-      else next[key] = merged;
+      const merged = mergeMap(next.get(key), value as Record<string, unknown>);
+      if (merged) next.set(key, merged);
+      else next.delete(key);
       continue;
     }
-    next[key] = value;
+    next.set(key, value);
   }
-  return next as ToolOverrides;
+  return Object.fromEntries(next) as ToolOverrides;
 }
 
 /** Argument names of the tool's MCP input schema. */
