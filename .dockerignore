@@ -7,7 +7,6 @@ dist
 .git
 .github
 .claude
-.cursor
 .agents
 docs
 coverage

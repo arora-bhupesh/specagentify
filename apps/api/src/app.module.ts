@@ -29,7 +29,10 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     LoggerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<AppEnv, true>) =>
-        buildLoggerParams({ level: config.get('LOG_LEVEL', { infer: true }) }),
+        buildLoggerParams({
+          level: config.get('LOG_LEVEL', { infer: true }),
+          pretty: config.get('NODE_ENV', { infer: true }) === 'development',
+        }),
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     ObservabilityModule,

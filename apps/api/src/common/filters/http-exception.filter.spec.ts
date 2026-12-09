@@ -1,7 +1,14 @@
-import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
+import {
+  type ArgumentsHost,
+  BadRequestException,
+  HttpException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { type Span, SpanStatusCode, trace } from '@opentelemetry/api';
 import { ThrottlerException } from '@nestjs/throttler';
 import { AppException } from '../errors/app-exception';
-import { normalizeException } from './http-exception.filter';
+import { HttpExceptionFilter, normalizeException } from './http-exception.filter';
 
 describe('normalizeException', () => {
   it('renders AppException with its code, hint, details and headers', () => {
@@ -51,5 +58,51 @@ describe('normalizeException', () => {
       code: 'BAD_REQUEST',
       message: 'Request body is not valid JSON',
     });
+  });
+});
+
+describe('HttpExceptionFilter trace recording', () => {
+  const span = { recordException: jest.fn(), setStatus: jest.fn() };
+
+  function run(exception: unknown): { status: jest.Mock } {
+    const response = {
+      headersSent: false,
+      setHeader: jest.fn(),
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn(),
+    };
+    const request = { id: 'req-1', method: 'GET', path: '/api/x' };
+    const host = {
+      switchToHttp: () => ({ getResponse: () => response, getRequest: () => request }),
+    } as unknown as ArgumentsHost;
+    new HttpExceptionFilter().catch(exception, host);
+    return response;
+  }
+
+  beforeEach(() => {
+    jest.spyOn(trace, 'getActiveSpan').mockReturnValue(span as unknown as Span);
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    span.recordException.mockClear();
+    span.setStatus.mockClear();
+  });
+
+  it('records 5xx errors on the active span', () => {
+    const error = new Error('boom');
+    const response = run(error);
+    expect(response.status).toHaveBeenCalledWith(500);
+    expect(span.recordException).toHaveBeenCalledTimes(1);
+    expect(span.recordException).toHaveBeenCalledWith(error);
+    expect(span.setStatus).toHaveBeenCalledWith({ code: SpanStatusCode.ERROR });
+  });
+
+  it('leaves the span alone for 4xx errors', () => {
+    const response = run(new NotFoundException());
+    expect(response.status).toHaveBeenCalledWith(404);
+    expect(span.recordException).not.toHaveBeenCalled();
+    expect(span.setStatus).not.toHaveBeenCalled();
   });
 });

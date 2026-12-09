@@ -57,18 +57,18 @@ progress), later stories as named in the product plan.
 
 ### DATA — data protection
 
-| ID          | Control                                                                                           | Status  | Evidence                                                                                                    | Story  |
-| ----------- | ------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------- | ------ |
-| SEC-DATA-01 | Secrets at rest sealed with AES-256-GCM, AAD `<model>:<rowId>:<field>`, key ids                   | done    | `apps/api/src/common/crypto/secret-box.service.ts`, `apps/api/src/common/crypto/secret-box.service.spec.ts` | S01    |
-| SEC-DATA-02 | Encryption keys required in production; active key id must exist                                  | done    | `apps/api/src/config/env.ts`, `apps/api/src/config/env.spec.ts`                                             | S01    |
-| SEC-DATA-03 | Key rotation job re-seals data under the active key                                               | planned | —                                                                                                           | S07    |
-| SEC-DATA-04 | Credentials are write-only on the wire (never returned by the API)                                | planned | —                                                                                                           | S07    |
-| SEC-DATA-05 | Logs redact auth headers, cookies, idempotency keys and secret-like fields; query strings dropped | done    | `apps/api/src/common/logging/logger.config.ts`, `apps/api/src/common/logging/logger.config.spec.ts`         | S01    |
-| SEC-DATA-06 | Sentry: PII collection off; `beforeSend` scrubs headers, cookies and bodies                       | done    | `apps/api/src/observability/sentry.ts`, `apps/api/src/observability/sentry.spec.ts`                         | S01    |
-| SEC-DATA-07 | Upload keys namespaced by workspace + random UUID; presigned URLs live ≤ 5 minutes                | done    | `apps/api/src/storage/storage.service.ts`                                                                   | S02    |
-| SEC-DATA-08 | Bucket private with server-side encryption (SSE-S3/KMS)                                           | planned | — (infrastructure config)                                                                                   | deploy |
-| SEC-DATA-09 | Invocation payloads redacted, size-capped, retention-limited; Viewers see metadata only           | planned | —                                                                                                           | S12    |
-| SEC-DATA-10 | Account deletion removes workspace data; JSON data export                                         | planned | —                                                                                                           | S18    |
+| ID          | Control                                                                                                               | Status  | Evidence                                                                                                            | Story  |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- | ------ |
+| SEC-DATA-01 | Secrets at rest sealed with AES-256-GCM, AAD `<model>:<rowId>:<field>`, key ids                                       | done    | `apps/api/src/common/crypto/secret-box.service.ts`, `apps/api/src/common/crypto/secret-box.service.spec.ts`         | S01    |
+| SEC-DATA-02 | Encryption keys required in production; active key id must exist                                                      | done    | `apps/api/src/config/env.ts`, `apps/api/src/config/env.spec.ts`                                                     | S01    |
+| SEC-DATA-03 | Key rotation job re-seals data under the active key                                                                   | planned | —                                                                                                                   | S07    |
+| SEC-DATA-04 | Credentials are write-only on the wire (never returned by the API)                                                    | planned | —                                                                                                                   | S07    |
+| SEC-DATA-05 | Logs redact auth headers, cookies, idempotency keys and secret-like fields; query strings dropped                     | done    | `apps/api/src/common/logging/logger.config.ts`, `apps/api/src/common/logging/logger.config.spec.ts`                 | S01    |
+| SEC-DATA-06 | Server errors recorded on OTel spans only (no request bodies, headers or query strings); no third-party error tracker | done    | `apps/api/src/common/filters/http-exception.filter.ts`, `apps/api/src/common/filters/http-exception.filter.spec.ts` | S01    |
+| SEC-DATA-07 | Upload keys namespaced by workspace + random UUID; presigned URLs live ≤ 5 minutes                                    | done    | `apps/api/src/storage/storage.service.ts`                                                                           | S02    |
+| SEC-DATA-08 | Bucket private with server-side encryption (SSE-S3/KMS)                                                               | planned | — (infrastructure config)                                                                                           | deploy |
+| SEC-DATA-09 | Invocation payloads redacted, size-capped, retention-limited; Viewers see metadata only                               | planned | —                                                                                                                   | S12    |
+| SEC-DATA-10 | Account deletion removes workspace data; JSON data export                                                             | planned | —                                                                                                                   | S18    |
 
 ### NET — network and transport
 
@@ -125,16 +125,16 @@ progress), later stories as named in the product plan.
 
 ### SUPPLY — supply chain, CI and containers
 
-| ID            | Control                                                                         | Status  | Evidence                                                       | Story  |
-| ------------- | ------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------- | ------ |
-| SEC-SUPPLY-01 | Secret scanning with push protection (GitHub, replaces gitleaks in CI)          | done    | GitHub repo settings → Code security                           | S01    |
-| SEC-SUPPLY-02 | `pnpm audit --prod --audit-level high` fails CI                                 | done    | `.github/workflows/ci.yml`                                     | S01    |
-| SEC-SUPPLY-03 | CodeQL analysis for JS/TS                                                       | done    | `.github/workflows/codeql.yml`                                 | S01    |
-| SEC-SUPPLY-04 | Trivy image scan and CycloneDX SBOM artifact for both images                    | planned | — (moved out of PR CI; add to the release workflow)            | deploy |
-| SEC-SUPPLY-05 | Third-party GitHub Actions pinned by SHA; workflows default to `contents: read` | done    | `.github/workflows/ci.yml`, `.github/actions/setup/action.yml` | S01    |
-| SEC-SUPPLY-06 | Renovate dependency updates                                                     | done    | `renovate.json`                                                | S01    |
-| SEC-SUPPLY-07 | Containers run as non-root with healthchecks                                    | done    | `apps/api/Dockerfile`, `apps/web/Dockerfile`                   | S01    |
-| SEC-SUPPLY-08 | Read-only root filesystem in deployment                                         | planned | — (no deployment manifests yet)                                | deploy |
+| ID            | Control                                                                         | Status  | Evidence                                                                                                         | Story  |
+| ------------- | ------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- | ------ |
+| SEC-SUPPLY-01 | Secret scanning with push protection (GitHub, replaces gitleaks in CI)          | done    | GitHub repo settings → Code security                                                                             | S01    |
+| SEC-SUPPLY-02 | `pnpm audit --prod --audit-level high` fails CI                                 | done    | `.github/workflows/ci.yml`                                                                                       | S01    |
+| SEC-SUPPLY-03 | CodeQL analysis for JS/TS                                                       | done    | `.github/workflows/codeql.yml`                                                                                   | S01    |
+| SEC-SUPPLY-04 | Trivy image scan and CycloneDX SBOM artifact for both images                    | planned | — (moved out of PR CI; add to the release workflow)                                                              | deploy |
+| SEC-SUPPLY-05 | Third-party GitHub Actions pinned by SHA; workflows default to `contents: read` | done    | `.github/workflows/ci.yml`, `.github/actions/setup/action.yml`                                                   | S01    |
+| SEC-SUPPLY-06 | Automated dependency update PRs                                                 | planned | — (`renovate.json` removed: the app was never installed; enable Dependabot security updates or install Renovate) | S01    |
+| SEC-SUPPLY-07 | Containers run as non-root with healthchecks                                    | done    | `apps/api/Dockerfile`, `apps/web/Dockerfile`                                                                     | S01    |
+| SEC-SUPPLY-08 | Read-only root filesystem in deployment                                         | planned | — (no deployment manifests yet)                                                                                  | deploy |
 
 ## Per-story Definition of Done
 

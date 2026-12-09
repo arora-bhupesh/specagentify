@@ -2,9 +2,11 @@
  * Observability bootstrap. MUST be the first import in `main.ts` so
  * OpenTelemetry can patch http/express/nest before they are loaded.
  *
- * Everything is a no-op unless its env var is set:
- * - OTEL_EXPORTER_OTLP_ENDPOINT → traces (HTTP server, Express, Nest, Prisma)
- * - SENTRY_DSN → error reporting
+ * No-op unless OTEL_EXPORTER_OTLP_ENDPOINT is set. Exports traces for the HTTP
+ * server, Express, Nest and Prisma; 5xx errors are recorded on the request span
+ * by HttpExceptionFilter. Tag environment and version with the standard
+ * OTEL_RESOURCE_ATTRIBUTES, e.g.
+ * `deployment.environment.name=production,service.version=1.2.3`.
  *
  * Runs before Nest's ConfigModule, so it reads `process.env` directly (the
  * one sanctioned exception to "config only via ConfigService").
@@ -17,7 +19,6 @@ import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { NestInstrumentation } from '@opentelemetry/instrumentation-nestjs-core';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { PrismaInstrumentation } from '@prisma/instrumentation';
-import { initSentry } from './observability/sentry';
 
 // Local dev: make .env visible to this pre-Nest bootstrap too.
 const envFile = resolve(process.cwd(), '.env');
@@ -53,12 +54,6 @@ if (otlpEndpoint) {
   });
   sdk.start();
 }
-
-initSentry({
-  dsn: blank(process.env.SENTRY_DSN),
-  environment: blank(process.env.SENTRY_ENVIRONMENT) ?? process.env.NODE_ENV,
-  release: blank(process.env.APP_VERSION),
-});
 
 export async function shutdownTelemetry(): Promise<void> {
   await sdk?.shutdown();

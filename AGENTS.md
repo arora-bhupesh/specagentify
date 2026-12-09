@@ -6,7 +6,7 @@ packages, PostgreSQL via Prisma). Application code under `apps/` and
 `packages/` is **not in the repo yet** unless those directories exist—see
 [`.agents/STRUCTURE.md`](.agents/STRUCTURE.md) for the target layout.
 
-Instructions are shared across **Cursor**, **Claude Code**, and **Gemini CLI**.
+Instructions are written for **Claude Code**.
 
 Delivery workflows are vendored under [`.agents/skills/`](.agents/skills/).
 External plugins (e.g. Superpowers) are **optional**.

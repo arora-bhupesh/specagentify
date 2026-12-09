@@ -133,8 +133,6 @@ const envSchema = z
     // Observability (all optional; disabled when unset)
     OTEL_EXPORTER_OTLP_ENDPOINT: optionalUrl(),
     OTEL_SERVICE_NAME: optionalString().transform((v) => v ?? 'specagentify-api'),
-    SENTRY_DSN: optionalUrl(),
-    SENTRY_ENVIRONMENT: optionalString(),
 
     // Storage
     AWS_REGION: z.string().min(1),

@@ -20,6 +20,10 @@ pnpm dev
 
 See [`.agents/repos/root/SETUP.md`](./.agents/repos/root/SETUP.md) for ports, env, and CI commands.
 
+## Dependencies
+
+What each package is for and where it is used: [`docs/dependencies.md`](./docs/dependencies.md).
+
 ## For AI agents
 
 Start with [`AGENTS.md`](./AGENTS.md). Design: [`docs/agents/specs/2026-12-04-monorepo-foundation-design.md`](./docs/agents/specs/2026-12-04-monorepo-foundation-design.md).

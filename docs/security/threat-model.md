@@ -35,7 +35,7 @@ flowchart LR
   subgraph ThirdParty["Third parties"]
     Supa["Supabase Auth + JWKS"]
     Upstream["Tenant upstream APIs"]
-    Obs["OTel collector / Sentry"]
+    Obs["OTel collector"]
   end
 
   Browser --> Web

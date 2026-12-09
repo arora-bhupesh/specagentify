@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { SpanStatusCode, trace } from '@opentelemetry/api';
 import {
   type ApiErrorResponse,
   errorCatalogue,
@@ -13,7 +14,6 @@ import {
 } from '@specagentify/shared';
 import type { Request, Response } from 'express';
 import { AppException } from '../errors/app-exception';
-import { captureException } from '../../observability/sentry';
 
 const STATUS_TO_CODE: Record<number, ErrorCode> = {
   400: 'BAD_REQUEST',
@@ -115,7 +115,7 @@ export function normalizeException(exception: unknown): NormalizedError {
 
 /**
  * Renders every error as `ApiErrorResponse` with a stable `code` and the
- * request id. 5xx details stay server-side (logged + Sentry).
+ * request id. 5xx details stay server-side (logged + recorded on the active trace span).
  */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -133,7 +133,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
         { err: exception, requestId, method: request.method, path: request.path },
         'Unhandled error',
       );
-      captureException(exception, { requestId });
+      const span = trace.getActiveSpan();
+      span?.recordException(exception instanceof Error ? exception : String(exception));
+      span?.setStatus({ code: SpanStatusCode.ERROR });
     }
 
     if (response.headersSent) {

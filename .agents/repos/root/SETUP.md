@@ -82,8 +82,8 @@ pnpm test:integration   # needs `pnpm db:up`
 | GitHub repo settings     | secret scanning + push protection (blocks pushes that contain secrets)             |
 
 All actions and images are pinned by commit SHA / digest; workflows default to
-`permissions: contents: read`. `renovate.json` keeps pins and dependencies
-current (install the Renovate GitHub app to activate it). Intentional fake
+`permissions: contents: read`. Pins are bumped by hand; no update bot is
+configured. Intentional fake
 secrets in tests carry an inline `gitleaks:allow` comment for local gitleaks runs.
 
 Container image scanning (Trivy) and SBOMs are not part of PR CI: no workflow

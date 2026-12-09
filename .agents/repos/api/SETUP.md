@@ -79,8 +79,11 @@ job (S04) rewrites rows where `needsRotation()` is true; then remove the old key
 
 All optional and off when unset: `OTEL_EXPORTER_OTLP_ENDPOINT` (traces for
 HTTP, Express, Nest, Prisma; outbound calls traced by `SafeHttpClient` with
-host/status only), `SENTRY_DSN` (errors only, no PII collection). Logs are
-JSON (pino) with `traceId` when tracing is on; auth headers, cookies,
+host/status only; 5xx errors recorded on the request span without bodies,
+headers or query strings). Tag environment/version with
+`OTEL_RESOURCE_ATTRIBUTES`. Logs (pino) are single-line and coloured via
+`pino-pretty` when `NODE_ENV=development`, JSON otherwise, with `traceId` when
+tracing is on, and only the status code of responses; auth headers, cookies,
 idempotency keys, common secret fields and query strings are redacted.
 
 ## Container
