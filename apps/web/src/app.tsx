@@ -30,6 +30,7 @@ import { ToolDetailLayout } from '@/features/tools/tool-detail-layout';
 import { ToolEdit } from '@/features/tools/tool-edit';
 import { ToolOverview } from '@/features/tools/tool-overview';
 import { ToolSchema } from '@/features/tools/tool-schema';
+import { ToolTryIt } from '@/features/tools/try-it';
 import { ToolsPage } from '@/features/tools/tools-page';
 import { ApiKeysPage } from '@/features/api-keys/api-keys-page';
 import { CredentialsPage } from '@/features/upstream-auth/credentials-page';
@@ -72,6 +73,7 @@ export const routes: RouteObject[] = [
                   { index: true, element: <ToolOverview /> },
                   { path: 'schema', element: <ToolSchema /> },
                   { path: 'edit', element: <ToolEdit /> },
+                  { path: 'try', element: <ToolTryIt /> },
                   { path: 'manual', element: <EditManualDefinition /> },
                 ],
               },

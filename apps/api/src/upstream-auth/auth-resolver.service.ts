@@ -24,6 +24,11 @@ export interface CredentialTarget {
 
 export interface ResolvedCredential extends CredentialValues {
   profile: CredentialRef;
+  /**
+   * Every value that must never be shown: the secret and each header/query
+   * value built from it. The executor scrubs these from upstream output.
+   */
+  secrets: string[];
 }
 
 export const profileAad = (id: string): string =>
@@ -63,7 +68,16 @@ export class AuthResolver {
       throw error;
     }
     const auth = { type: chosen.row.type, config: chosen.row.config } as AuthConfig;
-    return { profile: chosen.ref, ...credentialValues(auth, secret) };
+    const values = credentialValues(auth, secret);
+    return {
+      profile: chosen.ref,
+      ...values,
+      secrets: [
+        secret,
+        ...Object.values(values.headers),
+        ...Object.values(values.query),
+      ],
+    };
   }
 
   private async choose(

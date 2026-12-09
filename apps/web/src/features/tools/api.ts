@@ -2,6 +2,9 @@ import {
   type BulkToolActionInput,
   type BulkToolResult,
   bulkToolResultSchema,
+  type ExecuteToolRequest,
+  type ExecutionResult,
+  executionResultSchema,
   type ManualToolDefinitionInput,
   pageSchema,
   type ToolDetail,
@@ -167,5 +170,20 @@ export function useDeleteTool(slug: string) {
       workspaceId,
     });
     return null;
+  });
+}
+
+/** Runs the tool through the same pipeline agents use (never cached). */
+export function useExecuteTool(slug: string, toolId: string) {
+  const workspaceId = useWorkspace().workspace.id;
+  return useMutation({
+    mutationFn: async (body: ExecuteToolRequest): Promise<ExecutionResult> =>
+      executionResultSchema.parse(
+        await apiFetch(`${toolsPath(slug)}/${encodeURIComponent(toolId)}/execute`, {
+          method: 'POST',
+          body,
+          workspaceId,
+        }),
+      ),
   });
 }

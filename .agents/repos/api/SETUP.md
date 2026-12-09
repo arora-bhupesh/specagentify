@@ -168,6 +168,24 @@ in one transaction, refusing if `Project.toolsVersion` moved.
   `ApiKeyPrincipal` with `@CurrentApiKey()`. Auth checks revocation, expiry,
   that the creator may still hold keys, and drops deleted projects — no cache.
 
+## Tool execution (S09) — `src/execution/`
+
+- `ExecutionService.execute(call)` is the only way to call an upstream tool
+  (console now, MCP in S11). Tool-level failures are **results**
+  (`ExecutionResult.error.code`, typed in shared); it throws only for
+  not found / forbidden.
+- Arguments are validated with Ajv 2020 (lenient regexes, OAS formats); a
+  schema that can't compile → `TOOL_SCHEMA_INVALID`.
+- Credentials always win (`applyCredential`). Every credential value is
+  scrubbed from what we return or store (`scrubSecrets`); payloads are stored
+  only when the project's `logPayloads` is on (`redactSensitive`, 16 KB cap).
+- Read-only = HTTP method (`GET`/`HEAD`/`OPTIONS`). Anything else needs the
+  key's `mcp:tools:call:write` or the console's `confirmed: true`.
+- Retries only for safe methods within the call's deadline; per-project
+  concurrency (`maxConcurrentCalls`) and a per-origin circuit breaker live in
+  memory per instance.
+- Tests talk to a fake upstream on 127.0.0.1 (`OUTBOUND_ALLOW_PRIVATE=true`).
+
 ### Encryption keys
 
 ```bash

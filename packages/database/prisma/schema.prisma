@@ -53,6 +53,7 @@ model Workspace {
   specImports     SpecImport[]
   authProfiles    UpstreamAuthProfile[]
   apiKeys         ApiKey[]
+  toolInvocations ToolInvocation[]
 }
 
 model WorkspaceMember {
@@ -69,35 +70,36 @@ model WorkspaceMember {
 
 /// Groups the tools of one upstream API. Tenant-owned.
 model Project {
-  id             String                @id @default(uuid()) @db.Uuid
-  workspaceId    String                @db.Uuid
-  workspace      Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdById    String?               @db.Uuid
-  name           String
+  id              String                @id @default(uuid()) @db.Uuid
+  workspaceId     String                @db.Uuid
+  workspace       Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdById     String?               @db.Uuid
+  name            String
   /// `[a-z0-9-]{2,40}`. Never derived on rename; changed only by the explicit
   /// change-slug action. Unique per workspace including the trash, so a
   /// restore can never collide.
-  slug           String
-  description    String?
-  toolNamePrefix Boolean               @default(true)
+  slug            String
+  description     String?
+  toolNamePrefix  Boolean               @default(true)
   /// Typed in @specagentify/shared (`projectSettingsSchema`) with defaults.
-  settings       Json                  @default("{}")
+  settings        Json                  @default("{}")
   /// Optimistic concurrency: every update must send the version it read.
-  version        Int                   @default(1)
+  version         Int                   @default(1)
   /// Bumped in every transaction that changes the project's tools (S05);
   /// cache key for the MCP server (S11) and staleness check for imports.
-  toolsVersion   Int                   @default(0)
-  createdAt      DateTime              @default(now())
-  updatedAt      DateTime              @updatedAt
+  toolsVersion    Int                   @default(0)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
   /// Soft delete; restorable for 7 days.
-  deletedAt      DateTime?
-  environments   ProjectEnvironment[]
-  operations     Operation[]
-  tools          Tool[]
-  importPreviews ImportPreview[]
-  specImports    SpecImport[]
-  authProfiles   UpstreamAuthProfile[]
-  apiKeyProjects ApiKeyProject[]
+  deletedAt       DateTime?
+  environments    ProjectEnvironment[]
+  operations      Operation[]
+  tools           Tool[]
+  importPreviews  ImportPreview[]
+  specImports     SpecImport[]
+  authProfiles    UpstreamAuthProfile[]
+  apiKeyProjects  ApiKeyProject[]
+  toolInvocations ToolInvocation[]
 
   @@unique([workspaceId, slug])
   /// Target of the environment's composite foreign key (same-tenant guarantee).
@@ -491,4 +493,45 @@ model ApiKeyProject {
 
   @@id([apiKeyId, projectId])
   @@index([projectId])
+}
+
+enum InvocationCaller {
+  MCP
+  CONSOLE
+}
+
+/// One tool call (S09, minimal; S12 adds activity views and retention).
+/// `toolId`, `environmentId`, `apiKeyId` and `userId` are plain columns: the
+/// record outlives the things it names.
+model ToolInvocation {
+  id               String           @id @db.Uuid
+  workspaceId      String           @db.Uuid
+  workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId        String           @db.Uuid
+  project          Project          @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  toolId           String?          @db.Uuid
+  toolNameSnapshot String
+  caller           InvocationCaller
+  apiKeyId         String?          @db.Uuid
+  userId           String?          @db.Uuid
+  environmentId    String?          @db.Uuid
+  environmentName  String?
+  ok               Boolean
+  errorCode        String?
+  /// Our curated message, never the upstream body.
+  errorMessage     String?
+  httpStatus       Int?
+  durationMs       Int
+  upstreamMs       Int?
+  /// Only when the project's `logPayloads` is on; redacted and capped.
+  input            Json?
+  output           Json?
+  inputTruncated   Boolean          @default(false)
+  outputTruncated  Boolean          @default(false)
+  requestId        String?
+  createdAt        DateTime         @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@index([toolId, createdAt])
 }

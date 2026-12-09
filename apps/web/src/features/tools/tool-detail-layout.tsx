@@ -22,6 +22,7 @@ const tabs = [
   { to: '', label: 'Overview', end: true },
   { to: 'schema', label: 'Schema', end: false },
   { to: 'edit', label: 'Edit', end: false },
+  { to: 'try', label: 'Try it', end: false },
 ];
 
 export function ToolDetailLayout() {

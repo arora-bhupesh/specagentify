@@ -1,21 +1,7 @@
+import { SENSITIVE_KEY, SENSITIVE_VALUE } from '../common/redaction';
+
 const MAX_METADATA_BYTES = 4096;
 const MAX_DEPTH = 5;
-
-/** Keys whose string values must never be stored. */
-const SENSITIVE_KEY =
-  /(secret|token|passw(or)?d|authori[sz]ation|cookie|api[-_]?key|private[-_]?key|credential|signature)/i;
-
-/** Values that look like credentials wherever they appear. */
-const SENSITIVE_VALUE: RegExp[] = [
-  /eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\./, // JWT
-  /\bBearer\s+\S+/i,
-  /\bsa_(live|test)_[A-Za-z0-9_]+/, // our agent API keys
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /\bAKIA[0-9A-Z]{16}\b/, // AWS access key id
-  /\b(sk|rk)_(live|test)_[A-Za-z0-9]{8,}/, // Stripe-style secret keys
-  /\bgh[pousr]_[A-Za-z0-9]{20,}/, // GitHub tokens
-  /\bv1\.[A-Za-z0-9_-]{1,32}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\./, // SecretBox ciphertext
-];
 
 /** A `…Hint` field holding a masked value such as `••••abcd` is fine. */
 const MASKED_HINT = /^•+.{0,4}$/;

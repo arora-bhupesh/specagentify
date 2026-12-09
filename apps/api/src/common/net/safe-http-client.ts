@@ -34,6 +34,11 @@ export type SafeRequest = {
   headers?: Record<string, string>;
   body?: string | Uint8Array;
   egress: EgressContext;
+  /**
+   * Extra header names that carry credentials (e.g. `x-api-key`). Dropped on
+   * cross-origin redirects, like `Authorization` and `Cookie`.
+   */
+  sensitiveHeaders?: readonly string[];
   timeoutMs?: number;
   maxResponseBytes?: number;
   maxRedirects?: number;
@@ -175,6 +180,9 @@ export class SafeHttpClient {
         }
         if (next.origin !== url.origin) {
           for (const name of CREDENTIAL_HEADERS) delete headers[name];
+          for (const name of input.sensitiveHeaders ?? []) {
+            delete headers[name.toLowerCase()];
+          }
         }
         url = next;
         continue;

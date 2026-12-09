@@ -83,6 +83,7 @@ describe('Route inventory', () => {
       'DELETE /projects/:slug/tools/:toolId → tools:write',
       'GET    /projects/:slug/tools/:toolId → workspace:read',
       'PATCH  /projects/:slug/tools/:toolId → tools:write',
+      'POST   /projects/:slug/tools/:toolId/execute → tools:write',
       'PUT    /projects/:slug/tools/:toolId/manual → tools:write',
       'POST   /projects/:slug/tools/bulk → tools:write',
       'POST   /projects/:slug/tools/manual → tools:write',

@@ -12,6 +12,7 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   'ImportPreview',
   'SpecImport',
   'UpstreamAuthProfile',
+  'ToolInvocation',
 ]);
 
 /** Thrown when a query on a tenant model is not scoped to a workspace. */
