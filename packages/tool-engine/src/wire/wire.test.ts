@@ -29,7 +29,8 @@ describe('resolveEffectiveTool (D9)', () => {
         intent: 'enriched_intent',
         deprecated: true,
       },
-      { description: 'From user.', tags: ['u'], enabled: false },
+      { description: 'From user.', tags: ['u'] },
+      { enabled: false },
     );
     expect(eff.description).toBe('From user.');
     expect(eff.tags).toEqual(['u']);
@@ -41,7 +42,6 @@ describe('resolveEffectiveTool (D9)', () => {
       tags: 'override',
       intent: 'enrichment',
       deprecated: 'enrichment',
-      enabled: 'override',
       safety: 'generated',
     });
   });

@@ -125,6 +125,22 @@ in one transaction, refusing if `Project.toolsVersion` moved.
 - Integration tests swap `StorageService` for `test/integration/memory-storage.ts`
   via `createTestApp([], (b) => b.overrideProvider(StorageService).useValue(…))`.
 
+## Tools (S06) — `src/tools/`
+
+- **What agents see** comes from one helper: `effectiveTool(row)` →
+  `wirePreview()` (`tools/effective.ts`): base ⊕ enrichment ⊕ overrides, names
+  and `enabled` from the row's columns. The MCP server (S11) must use it too.
+- **Edits** are a JSON merge patch of the override layer (`null` resets).
+  Raw schemas aren't editable (argument descriptions are). Safety can only get
+  stricter. A save that adds a critical lint finding is refused
+  (`TOOL_DEFINITION_UNSAFE`); `reviewed: true` clears `reviewRequired`.
+- **Every write** is scoped by `(id, workspaceId, projectId)`, matches
+  `version`, bumps `tool.version` and `Project.toolsVersion` in one
+  transaction, and audits field names (never values).
+- **Manual tools** become a one-operation OpenAPI document and go through
+  `generateTools`, so their argMap matches imports. Only manual tools and
+  tools no longer in the spec can be deleted.
+
 ### Encryption keys
 
 ```bash

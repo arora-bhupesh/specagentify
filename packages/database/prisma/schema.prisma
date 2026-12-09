@@ -312,6 +312,8 @@ model Tool {
   enrichment           Json?
   /// User edits layer (S06).
   overrides            Json?
+  /// The builder input of a MANUAL tool (S06); `base` is generated from it.
+  manualDefinition     Json?
   enrichmentState      EnrichmentState @default(NONE)
   enabled              Boolean         @default(true)
   /// Set when the operation vanished from the spec; the tool is kept, disabled.

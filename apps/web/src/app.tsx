@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Activity, KeyRound, Wrench } from 'lucide-react';
+import { Activity, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import {
   createBrowserRouter,
@@ -22,6 +22,15 @@ import { AppShell } from '@/features/shell/app-shell';
 import { ComingSoonPage } from '@/features/shell/coming-soon-page';
 import { ImportPage } from '@/features/import/import-page';
 import { OperationsPage } from '@/features/operations/operations-page';
+import {
+  EditManualDefinition,
+  NewManualToolPage,
+} from '@/features/tools/manual-tool-pages';
+import { ToolDetailLayout } from '@/features/tools/tool-detail-layout';
+import { ToolEdit } from '@/features/tools/tool-edit';
+import { ToolOverview } from '@/features/tools/tool-overview';
+import { ToolSchema } from '@/features/tools/tool-schema';
+import { ToolsPage } from '@/features/tools/tools-page';
 import { NotFoundPage } from '@/features/shell/not-found-page';
 import { WorkspaceProvider } from '@/features/workspaces/workspace-context';
 import { WorkspaceSettingsPage } from '@/features/workspaces/workspace-settings-page';
@@ -52,16 +61,17 @@ export const routes: RouteObject[] = [
             element: <ProjectLayout />,
             children: [
               { index: true, element: <ProjectOverviewPage /> },
+              { path: 'tools', element: <ToolsPage /> },
+              { path: 'tools/new', element: <NewManualToolPage /> },
               {
-                path: 'tools',
-                element: (
-                  <ComingSoonPage
-                    title="Tools"
-                    icon={Wrench}
-                    description="The tools agents see for this project."
-                    details="Import a spec to generate tools, then review, rename and enable them here."
-                  />
-                ),
+                path: 'tools/:toolId',
+                element: <ToolDetailLayout />,
+                children: [
+                  { index: true, element: <ToolOverview /> },
+                  { path: 'schema', element: <ToolSchema /> },
+                  { path: 'edit', element: <ToolEdit /> },
+                  { path: 'manual', element: <EditManualDefinition /> },
+                ],
               },
               { path: 'import', element: <ImportPage /> },
               { path: 'settings', element: <ProjectSettingsPage /> },

@@ -20,6 +20,7 @@ import { ObservabilityModule } from './observability/observability.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProjectsModule } from './projects/projects.module';
 import { StorageModule } from './storage/storage.module';
+import { ToolsModule } from './tools/tools.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
 
 @Module({
@@ -39,6 +40,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     ProjectsModule,
     OperationsModule,
     ImportsModule,
+    ToolsModule,
     HealthModule,
     StorageModule,
   ],

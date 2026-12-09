@@ -22,6 +22,11 @@ export const auditActions = [
   'operation.requeued',
   'operation.cancelled',
   'import.committed',
+  'tool.created',
+  'tool.definition_changed',
+  'tool.deleted',
+  'tool.reviewed',
+  'tool.enabled_changed',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

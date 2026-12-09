@@ -75,6 +75,11 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       },
     });
 
+    const victimTool = await victim
+      .post(`/projects/${sharedSlug}/tools/manual`)
+      .send({ method: 'GET', path: '/secret', summary: 'Victim tool' })
+      .expect(201);
+
     fixtures = {
       workspaceId: victimWs,
       projectSlug,
@@ -82,6 +87,7 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       environmentId: shared.body.environments[0].id,
       operationId: operation.id,
       previewId: importPreview.id,
+      toolId: victimTool.body.id,
     };
   });
 

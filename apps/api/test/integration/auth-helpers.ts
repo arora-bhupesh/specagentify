@@ -62,6 +62,7 @@ export async function clientFor(
     get: (path: string, ws?: string | null) => call('get', path, ws),
     post: (path: string, ws?: string | null) => call('post', path, ws),
     patch: (path: string, ws?: string | null) => call('patch', path, ws),
+    put: (path: string, ws?: string | null) => call('put', path, ws),
     delete: (path: string, ws?: string | null) => call('delete', path, ws),
     /** Signs in (provisions) and returns the personal workspace id. */
     async signIn(): Promise<string> {

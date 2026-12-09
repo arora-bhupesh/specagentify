@@ -18,6 +18,8 @@ export type IsolationFixtures = {
   operationId: string;
   /** An uncommitted import preview of A's `sharedSlug` project. */
   previewId: string;
+  /** A manual tool in A's `sharedSlug` project. */
+  toolId: string;
 };
 
 export type IsolationCase = {
@@ -190,6 +192,56 @@ export const isolationCases: IsolationCase[] = [
     url: (f) => `/projects/${f.sharedSlug}/imports/${f.previewId}/commit`,
     body: () => ({}),
     headers: { 'Idempotency-Key': 'isolation-commit' },
+    fromOwnWorkspace: true,
+  },
+  // Tools (S06)
+  {
+    method: 'GET',
+    route: '/projects/:slug/tools',
+    url: (f) => `/projects/${f.projectSlug}/tools`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/tools/bulk',
+    url: (f) => `/projects/${f.projectSlug}/tools/bulk`,
+    body: (f) => ({ toolIds: [f.toolId], action: 'disable' }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/tools/manual',
+    url: (f) => `/projects/${f.projectSlug}/tools/manual`,
+    body: () => ({ method: 'GET', path: '/planted', summary: 'Planted tool' }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'GET',
+    route: '/projects/:slug/tools/:toolId',
+    url: (f) => `/projects/${f.sharedSlug}/tools/${f.toolId}`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'PATCH',
+    route: '/projects/:slug/tools/:toolId',
+    url: (f) => `/projects/${f.sharedSlug}/tools/${f.toolId}`,
+    body: () => ({ version: 1, enabled: false }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'PUT',
+    route: '/projects/:slug/tools/:toolId/manual',
+    url: (f) => `/projects/${f.sharedSlug}/tools/${f.toolId}/manual`,
+    body: () => ({
+      version: 1,
+      definition: { method: 'GET', path: '/evil', summary: 'Evil' },
+    }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'DELETE',
+    route: '/projects/:slug/tools/:toolId',
+    url: (f) => `/projects/${f.sharedSlug}/tools/${f.toolId}`,
     fromOwnWorkspace: true,
   },
 ];
