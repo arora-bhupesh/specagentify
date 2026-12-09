@@ -1,0 +1,2726 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`snapshot — form-and-multipart > matches the committed output 1`] = `
+{
+  "diagnostics": [
+    {
+      "code": "unsupported_body_content_type",
+      "message": "Request body media types not supported: application/xml",
+      "severity": "warning",
+      "sourceOperationRef": "POST /legacy",
+    },
+    {
+      "code": "unsupported_multipart",
+      "message": "multipart/form-data bodies cannot be executed; tool generated but disabling is suggested",
+      "severity": "warning",
+      "sourceOperationRef": "POST /upload",
+    },
+    {
+      "code": "unsupported_cookie_param",
+      "message": "Cookie parameter "sid" is not supported and was ignored",
+      "severity": "warning",
+      "sourceOperationRef": "GET /whoami",
+    },
+  ],
+  "tools": [
+    {
+      "argMap": [],
+      "canonicalName": "petstore.legacies.create",
+      "canonicalPath": "/legacy",
+      "contentHash": "b8e1e77b7bfb0382fad31755f848ffe71a69ff002b5182884611f159aaab7af8",
+      "deprecated": false,
+      "description": "Create legacies. Endpoint: POST /legacy.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object",
+      },
+      "intent": "create_legacies",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "POST",
+      "operationId": "legacyXml",
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": false,
+        "operation": "create",
+        "readOnly": false,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "POST /legacy",
+      "structuredDescription": {
+        "action": "create",
+        "constraints": [],
+        "context": "Create legacies. Endpoint: POST /legacy.",
+        "resource": "legacies",
+      },
+      "suggestEnabled": false,
+      "tags": [],
+      "wireName": "petstore_legacies_create",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "username",
+          "bodyRequired": true,
+          "contentType": "application/x-www-form-urlencoded",
+          "in": "body",
+          "pointer": "/username",
+          "required": true,
+        },
+        {
+          "arg": "password",
+          "bodyRequired": true,
+          "contentType": "application/x-www-form-urlencoded",
+          "in": "body",
+          "pointer": "/password",
+          "required": true,
+        },
+        {
+          "arg": "scope",
+          "bodyRequired": true,
+          "contentType": "application/x-www-form-urlencoded",
+          "in": "body",
+          "pointer": "/scope",
+          "required": false,
+        },
+      ],
+      "canonicalName": "petstore.login.create",
+      "canonicalPath": "/login",
+      "contentHash": "d79eec798299bbd7eaa3a01277688223962012200b26374d3527b0a49c90bf06",
+      "deprecated": false,
+      "description": "Create login. Endpoint: POST /login.",
+      "inputSchema": {
+        "properties": {
+          "body": {
+            "properties": {
+              "password": {
+                "format": "password",
+                "type": "string",
+              },
+              "scope": {
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+              "username": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "username",
+              "password",
+            ],
+            "type": "object",
+          },
+        },
+        "required": [
+          "body",
+        ],
+        "type": "object",
+      },
+      "intent": "create_login",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "format": "password",
+            "type": "string",
+          },
+          "scope": {
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+          "username": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "username",
+          "password",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "token": {
+            "type": "string",
+          },
+        },
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "POST",
+      "operationId": "login",
+      "outputSchema": {
+        "properties": {
+          "token": {
+            "type": "string",
+          },
+        },
+        "type": "object",
+      },
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": false,
+        "operation": "create",
+        "readOnly": false,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "POST /login",
+      "structuredDescription": {
+        "action": "create",
+        "constraints": [],
+        "context": "Create login. Endpoint: POST /login.",
+        "resource": "login",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_login_create",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "file",
+          "bodyRequired": true,
+          "contentType": "multipart/form-data",
+          "in": "body",
+          "pointer": "/file",
+          "required": false,
+        },
+        {
+          "arg": "note",
+          "bodyRequired": true,
+          "contentType": "multipart/form-data",
+          "in": "body",
+          "pointer": "/note",
+          "required": false,
+        },
+      ],
+      "canonicalName": "petstore.upload.create",
+      "canonicalPath": "/upload",
+      "contentHash": "044a315f702d978b738979bd76d80a438a5f95f71acdaa92b52a2e3cabb470c0",
+      "deprecated": false,
+      "description": "Create upload. Endpoint: POST /upload.",
+      "inputSchema": {
+        "properties": {
+          "body": {
+            "properties": {
+              "file": {
+                "format": "binary",
+                "type": "string",
+              },
+              "note": {
+                "type": "string",
+              },
+            },
+            "type": "object",
+          },
+        },
+        "required": [
+          "body",
+        ],
+        "type": "object",
+      },
+      "intent": "create_upload",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "format": "binary",
+            "type": "string",
+          },
+          "note": {
+            "type": "string",
+          },
+        },
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "POST",
+      "operationId": "upload",
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": false,
+        "operation": "create",
+        "readOnly": false,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "POST /upload",
+      "structuredDescription": {
+        "action": "create",
+        "constraints": [],
+        "context": "Create upload. Endpoint: POST /upload.",
+        "resource": "upload",
+      },
+      "suggestEnabled": false,
+      "tags": [],
+      "wireName": "petstore_upload_create",
+    },
+    {
+      "argMap": [],
+      "canonicalName": "petstore.whoami.list",
+      "canonicalPath": "/whoami",
+      "contentHash": "c0df035887c0c1d5911f83675733675d5b0872a898259c904b49dbe17073a480",
+      "deprecated": false,
+      "description": "List whoami. Endpoint: GET /whoami.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object",
+      },
+      "intent": "list_whoami",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "GET",
+      "operationId": "whoami",
+      "safety": {
+        "allowedOperations": [
+          "http:read",
+        ],
+        "idempotent": true,
+        "maxResults": 100,
+        "operation": "list",
+        "readOnly": true,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "GET /whoami",
+      "structuredDescription": {
+        "action": "list",
+        "constraints": [],
+        "context": "List whoami. Endpoint: GET /whoami.",
+        "resource": "whoami",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_whoami_list",
+    },
+  ],
+}
+`;
+
+exports[`snapshot — github-subset-3.1 > matches the committed output 1`] = `
+{
+  "diagnostics": [],
+  "tools": [
+    {
+      "argMap": [
+        {
+          "arg": "owner",
+          "explode": false,
+          "in": "path",
+          "name": "owner",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "repo",
+          "explode": false,
+          "in": "path",
+          "name": "repo",
+          "required": true,
+          "style": "simple",
+        },
+      ],
+      "canonicalName": "petstore.repos.get",
+      "canonicalPath": "/repos/{owner}/{repo}",
+      "contentHash": "76f902b4ad628cbb5f023a703f4fb008081f19ccaa9eced3cf07ba7f9f2750da",
+      "deprecated": false,
+      "description": "Get a repository. Endpoint: GET /repos/{owner}/{repo}.",
+      "inputSchema": {
+        "properties": {
+          "owner": {
+            "description": "Account owner.",
+            "type": "string",
+          },
+          "repo": {
+            "description": "Repository name.",
+            "type": "string",
+          },
+        },
+        "required": [
+          "owner",
+          "repo",
+        ],
+        "type": "object",
+      },
+      "intent": "get_repos",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "owner": {
+            "description": "Account owner.",
+            "type": "string",
+          },
+          "repo": {
+            "description": "Repository name.",
+            "type": "string",
+          },
+        },
+        "required": [
+          "owner",
+          "repo",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "id": {
+            "type": "integer",
+          },
+          "pushed_at": {
+            "format": "date-time",
+            "type": "string",
+          },
+          "visibility": {
+            "const": "public",
+          },
+        },
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+        "x-github": {
+          "category": "repos",
+        },
+      },
+      "method": "GET",
+      "operationId": "repos/get",
+      "outputSchema": {
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "id": {
+            "type": "integer",
+          },
+          "pushed_at": {
+            "format": "date-time",
+            "type": "string",
+          },
+          "token": {
+            "type": "string",
+            "writeOnly": true,
+          },
+          "visibility": {
+            "const": "public",
+          },
+        },
+        "type": "object",
+      },
+      "safety": {
+        "allowedOperations": [
+          "http:read",
+        ],
+        "idempotent": true,
+        "operation": "get",
+        "readOnly": true,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "GET /repos/{owner}/{repo}",
+      "structuredDescription": {
+        "action": "get",
+        "constraints": [],
+        "context": "Get a repository. Endpoint: GET /repos/{owner}/{repo}.",
+        "resource": "repos",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_repos_get",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "owner",
+          "explode": false,
+          "in": "path",
+          "name": "owner",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "repo",
+          "explode": false,
+          "in": "path",
+          "name": "repo",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "state",
+          "explode": true,
+          "in": "query",
+          "name": "state",
+          "required": false,
+          "style": "form",
+        },
+        {
+          "arg": "labels",
+          "explode": false,
+          "in": "query",
+          "name": "labels",
+          "required": false,
+          "style": "form",
+        },
+        {
+          "arg": "per_page",
+          "explode": true,
+          "in": "query",
+          "name": "per_page",
+          "required": false,
+          "style": "form",
+        },
+        {
+          "arg": "page",
+          "explode": true,
+          "in": "query",
+          "name": "page",
+          "required": false,
+          "style": "form",
+        },
+      ],
+      "canonicalName": "petstore.repos.issues.list",
+      "canonicalPath": "/repos/{owner}/{repo}/issues",
+      "contentHash": "09395abded3aa5c4e04885e25d79e3848f13994ea3fab1ab7351937c56cbe13e",
+      "deprecated": false,
+      "description": "List repository issues. Endpoint: GET /repos/{owner}/{repo}/issues. Query parameters: state, labels, per_page, page.",
+      "inputSchema": {
+        "properties": {
+          "labels": {
+            "description": "Comma-separated labels.",
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+          "owner": {
+            "type": "string",
+          },
+          "page": {
+            "default": 1,
+            "type": "integer",
+          },
+          "per_page": {
+            "default": 30,
+            "maximum": 100,
+            "type": "integer",
+          },
+          "repo": {
+            "type": "string",
+          },
+          "state": {
+            "default": "open",
+            "enum": [
+              "open",
+              "closed",
+              "all",
+            ],
+            "type": "string",
+          },
+        },
+        "required": [
+          "owner",
+          "repo",
+        ],
+        "type": "object",
+      },
+      "intent": "list_repos_issues",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "labels": {
+            "description": "Comma-separated labels.",
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+          "owner": {
+            "type": "string",
+          },
+          "page": {
+            "default": 1,
+            "type": "integer",
+          },
+          "per_page": {
+            "default": 30,
+            "maximum": 100,
+            "type": "integer",
+          },
+          "repo": {
+            "type": "string",
+          },
+          "state": {
+            "default": "open",
+            "enum": [
+              "open",
+              "closed",
+              "all",
+            ],
+            "type": "string",
+          },
+        },
+        "required": [
+          "owner",
+          "repo",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "number": {
+                  "type": "integer",
+                },
+                "state": {
+                  "type": "string",
+                },
+                "title": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "number",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "items",
+        ],
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+        "pagination": {
+          "defaultLimit": 30,
+          "guidance": "Use "per_page" to bound results and "page" to continue.",
+          "limitParam": "per_page",
+          "maxLimit": 100,
+          "pageParam": "page",
+          "style": "page",
+        },
+      },
+      "method": "GET",
+      "operationId": "issues/list-for-repo",
+      "outputSchema": {
+        "items": {
+          "allOf": [
+            {
+              "properties": {
+                "number": {
+                  "type": "integer",
+                },
+              },
+              "required": [
+                "number",
+              ],
+              "type": "object",
+            },
+            {
+              "properties": {
+                "state": {
+                  "type": "string",
+                },
+                "title": {
+                  "type": "string",
+                },
+              },
+              "type": "object",
+            },
+          ],
+        },
+        "type": "array",
+      },
+      "outputWrap": "items",
+      "safety": {
+        "allowedOperations": [
+          "http:read",
+        ],
+        "idempotent": true,
+        "maxResults": 100,
+        "operation": "list",
+        "readOnly": true,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "GET /repos/{owner}/{repo}/issues",
+      "structuredDescription": {
+        "action": "list",
+        "constraints": [
+          "Query parameters: state, labels, per_page, page.",
+        ],
+        "context": "List repository issues. Endpoint: GET /repos/{owner}/{repo}/issues.",
+        "resource": "repos issues",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_repos_issues_list",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "owner",
+          "explode": false,
+          "in": "path",
+          "name": "owner",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "repo",
+          "explode": false,
+          "in": "path",
+          "name": "repo",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "title",
+          "bodyRequired": true,
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/title",
+          "required": true,
+        },
+        {
+          "arg": "body",
+          "bodyRequired": true,
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/body",
+          "required": false,
+        },
+        {
+          "arg": "labels",
+          "bodyRequired": true,
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/labels",
+          "required": false,
+        },
+        {
+          "arg": "assignees",
+          "bodyRequired": true,
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/assignees",
+          "required": false,
+        },
+      ],
+      "canonicalName": "petstore.repos.issues.create",
+      "canonicalPath": "/repos/{owner}/{repo}/issues",
+      "contentHash": "82cf4e28d6bc840a732d489ed2e2be9e753cfbce6ee4cd6fbd1150faada8ef30",
+      "deprecated": false,
+      "description": "Create an issue. Endpoint: POST /repos/{owner}/{repo}/issues.",
+      "inputSchema": {
+        "properties": {
+          "body": {
+            "properties": {
+              "assignees": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                  },
+                  {
+                    "items": {
+                      "type": "string",
+                    },
+                    "type": "array",
+                  },
+                ],
+              },
+              "body": {
+                "description": "Issue body.",
+                "type": "string",
+              },
+              "id": {
+                "type": "integer",
+              },
+              "labels": {
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+              "node_id": {
+                "readOnly": true,
+                "type": "string",
+              },
+              "title": {
+                "description": "Issue title.",
+                "type": "string",
+              },
+            },
+            "required": [
+              "title",
+            ],
+            "type": "object",
+          },
+          "owner": {
+            "type": "string",
+          },
+          "repo": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "owner",
+          "repo",
+          "body",
+        ],
+        "type": "object",
+      },
+      "intent": "create_repos_issues",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "assignees": {
+            "oneOf": [
+              {
+                "title": "string",
+                "type": "string",
+              },
+              {
+                "items": {
+                  "type": "string",
+                },
+                "title": "array",
+                "type": "array",
+              },
+            ],
+          },
+          "body": {
+            "description": "Issue body.",
+            "type": "string",
+          },
+          "labels": {
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+          "owner": {
+            "type": "string",
+          },
+          "repo": {
+            "type": "string",
+          },
+          "title": {
+            "description": "Issue title.",
+            "type": "string",
+          },
+        },
+        "required": [
+          "owner",
+          "repo",
+          "title",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "number": {
+            "type": "integer",
+          },
+        },
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "POST",
+      "operationId": "issues/create",
+      "outputSchema": {
+        "properties": {
+          "number": {
+            "type": "integer",
+          },
+        },
+        "type": "object",
+      },
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": false,
+        "operation": "create",
+        "readOnly": false,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "POST /repos/{owner}/{repo}/issues",
+      "structuredDescription": {
+        "action": "create",
+        "constraints": [],
+        "context": "Create an issue. Endpoint: POST /repos/{owner}/{repo}/issues.",
+        "resource": "repos issues",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_repos_issues_create",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "owner",
+          "explode": false,
+          "in": "path",
+          "name": "owner",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "repo",
+          "explode": false,
+          "in": "path",
+          "name": "repo",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "issue_number",
+          "explode": false,
+          "in": "path",
+          "name": "issue_number",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "title",
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/title",
+          "required": false,
+        },
+        {
+          "arg": "state",
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/state",
+          "required": false,
+        },
+      ],
+      "canonicalName": "petstore.repos.issues.update",
+      "canonicalPath": "/repos/{owner}/{repo}/issues/{issue_number}",
+      "contentHash": "eceb6ffe92ababd316fcde2181bd9ec3865528cc87dda4688cfd984c53cf1f7f",
+      "deprecated": false,
+      "description": "Update repos issues. Endpoint: PATCH /repos/{owner}/{repo}/issues/{issue_number}. Only fields included in the request body are applied.",
+      "inputSchema": {
+        "properties": {
+          "body": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "open",
+                  "closed",
+                ],
+                "type": "string",
+              },
+              "title": {
+                "type": "string",
+              },
+            },
+            "type": "object",
+          },
+          "issue_number": {
+            "type": "integer",
+          },
+          "owner": {
+            "type": "string",
+          },
+          "repo": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "owner",
+          "repo",
+          "issue_number",
+        ],
+        "type": "object",
+      },
+      "intent": "update_repos_issues",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "issue_number": {
+            "type": "integer",
+          },
+          "owner": {
+            "type": "string",
+          },
+          "repo": {
+            "type": "string",
+          },
+          "state": {
+            "enum": [
+              "open",
+              "closed",
+            ],
+            "type": "string",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "owner",
+          "repo",
+          "issue_number",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "number": {
+            "type": "integer",
+          },
+        },
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "PATCH",
+      "operationId": "issues/update",
+      "outputSchema": {
+        "properties": {
+          "number": {
+            "type": "integer",
+          },
+        },
+        "type": "object",
+      },
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": false,
+        "operation": "update",
+        "readOnly": false,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "PATCH /repos/{owner}/{repo}/issues/{issue_number}",
+      "structuredDescription": {
+        "action": "update",
+        "constraints": [
+          "Only fields included in the request body are applied.",
+        ],
+        "context": "Update repos issues. Endpoint: PATCH /repos/{owner}/{repo}/issues/{issue_number}.",
+        "resource": "repos issues",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_repos_issues_update",
+    },
+  ],
+}
+`;
+
+exports[`snapshot — petstore-3.0 > matches the committed output 1`] = `
+{
+  "diagnostics": [
+    {
+      "code": "ignored_header_param",
+      "message": "Header parameter "Authorization" is managed by the transport and was ignored",
+      "severity": "info",
+      "sourceOperationRef": "GET /pets",
+    },
+    {
+      "code": "unsupported_cookie_param",
+      "message": "Cookie parameter "session" is not supported and was ignored",
+      "severity": "warning",
+      "sourceOperationRef": "GET /pets",
+    },
+  ],
+  "tools": [
+    {
+      "argMap": [
+        {
+          "arg": "orderId",
+          "explode": false,
+          "in": "path",
+          "name": "orderId",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "reason",
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/reason",
+          "required": false,
+        },
+      ],
+      "canonicalName": "petstore.orders.cancel",
+      "canonicalPath": "/orders/{orderId}/cancel",
+      "contentHash": "98ebbf3a0ebfc9de15c7cb54e58166073578b00c6bb50f8407a434bb0df82883",
+      "deprecated": false,
+      "description": "Cancel an order. Endpoint: POST /orders/{orderId}/cancel.",
+      "inputSchema": {
+        "properties": {
+          "body": {
+            "properties": {
+              "reason": {
+                "type": "string",
+              },
+            },
+            "type": "object",
+          },
+          "orderId": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "orderId",
+        ],
+        "type": "object",
+      },
+      "intent": "cancel_orders",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "orderId": {
+            "type": "string",
+          },
+          "reason": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "orderId",
+        ],
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "POST",
+      "operationId": "cancelOrder",
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": false,
+        "operation": "invoke",
+        "readOnly": false,
+        "requiresConfirmation": true,
+      },
+      "sourceOperationRef": "POST /orders/{orderId}/cancel",
+      "structuredDescription": {
+        "action": "invoke",
+        "constraints": [],
+        "context": "Cancel an order. Endpoint: POST /orders/{orderId}/cancel.",
+        "resource": "orders",
+        "verb": "cancel",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_orders_cancel",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "orderId",
+          "explode": false,
+          "in": "path",
+          "name": "orderId",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "body",
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "",
+          "required": true,
+        },
+      ],
+      "canonicalName": "petstore.orders.items.create",
+      "canonicalPath": "/orders/{orderId}/items",
+      "contentHash": "225baeaef2f9abb760625ce3b91aebad5a6cd7926d38cca3f8e0bd8e08b29a04",
+      "deprecated": false,
+      "description": "Create orders items. Endpoint: POST /orders/{orderId}/items.",
+      "inputSchema": {
+        "properties": {
+          "body": {
+            "items": {
+              "properties": {
+                "sku": {
+                  "type": "string",
+                },
+              },
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "orderId": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "orderId",
+          "body",
+        ],
+        "type": "object",
+      },
+      "intent": "create_orders_items",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "description": "Request body.",
+            "items": {
+              "properties": {
+                "sku": {
+                  "type": "string",
+                },
+              },
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "orderId": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "orderId",
+          "body",
+        ],
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "POST",
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": false,
+        "operation": "create",
+        "readOnly": false,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "POST /orders/{orderId}/items",
+      "structuredDescription": {
+        "action": "create",
+        "constraints": [],
+        "context": "Create orders items. Endpoint: POST /orders/{orderId}/items.",
+        "resource": "orders items",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_orders_items_create",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "limit",
+          "explode": true,
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "style": "form",
+        },
+        {
+          "arg": "offset",
+          "explode": true,
+          "in": "query",
+          "name": "offset",
+          "required": false,
+          "style": "form",
+        },
+        {
+          "arg": "status",
+          "explode": true,
+          "in": "query",
+          "name": "status",
+          "required": false,
+          "style": "form",
+        },
+        {
+          "arg": "X-Request-Id",
+          "explode": false,
+          "in": "header",
+          "name": "X-Request-Id",
+          "required": false,
+          "style": "simple",
+        },
+      ],
+      "canonicalName": "petstore.pets.list",
+      "canonicalPath": "/pets",
+      "contentHash": "48ef61a64a60c81344df7508afbf41866f7c354fa871cb695090589dfb02ad1f",
+      "deprecated": false,
+      "description": "List pets. Endpoint: GET /pets. Query parameters: limit, offset, status.",
+      "inputSchema": {
+        "properties": {
+          "X-Request-Id": {
+            "type": "string",
+          },
+          "limit": {
+            "default": 20,
+            "description": "Max pets to return.",
+            "maximum": 50,
+            "type": "integer",
+          },
+          "offset": {
+            "type": "integer",
+          },
+          "status": {
+            "description": "Statuses to include.",
+            "items": {
+              "enum": [
+                "available",
+                "sold",
+              ],
+              "type": "string",
+            },
+            "type": "array",
+          },
+        },
+        "type": "object",
+      },
+      "intent": "list_pets",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "X-Request-Id": {
+            "type": "string",
+          },
+          "limit": {
+            "default": 20,
+            "description": "Max pets to return.",
+            "maximum": 50,
+            "type": "integer",
+          },
+          "offset": {
+            "type": "integer",
+          },
+          "status": {
+            "description": "Statuses to include.",
+            "items": {
+              "enum": [
+                "available",
+                "sold",
+              ],
+              "type": "string",
+            },
+            "type": "array",
+          },
+        },
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "integer",
+                },
+                "name": {
+                  "type": "string",
+                },
+              },
+              "type": "object",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "items",
+        ],
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+        "pagination": {
+          "defaultLimit": 20,
+          "guidance": "Use "limit" to bound results and "offset" to continue.",
+          "limitParam": "limit",
+          "maxLimit": 50,
+          "offsetParam": "offset",
+          "style": "offset",
+        },
+      },
+      "method": "GET",
+      "operationId": "listPets",
+      "outputSchema": {
+        "items": {
+          "properties": {
+            "id": {
+              "type": "integer",
+            },
+            "name": {
+              "type": "string",
+            },
+          },
+          "type": "object",
+        },
+        "type": "array",
+      },
+      "outputWrap": "items",
+      "safety": {
+        "allowedOperations": [
+          "http:read",
+        ],
+        "idempotent": true,
+        "maxResults": 50,
+        "operation": "list",
+        "readOnly": true,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "GET /pets",
+      "structuredDescription": {
+        "action": "list",
+        "constraints": [
+          "Query parameters: limit, offset, status.",
+        ],
+        "context": "List pets. Endpoint: GET /pets.",
+        "resource": "pets",
+      },
+      "suggestEnabled": true,
+      "tags": [
+        "pets",
+      ],
+      "wireName": "petstore_pets_list",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "name",
+          "bodyRequired": true,
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/name",
+          "required": true,
+        },
+        {
+          "arg": "tag",
+          "bodyRequired": true,
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/tag",
+          "required": false,
+        },
+        {
+          "arg": "birthDate",
+          "bodyRequired": true,
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/birthDate",
+          "required": false,
+        },
+      ],
+      "canonicalName": "petstore.pets.create",
+      "canonicalPath": "/pets",
+      "contentHash": "05f48d1dfd57f2697774b3ef9366b4b7252afded563c9aede81ddbb6b69331f9",
+      "deprecated": false,
+      "description": "Create a new pet in the store and return it. Endpoint: POST /pets.",
+      "inputSchema": {
+        "properties": {
+          "body": {
+            "properties": {
+              "birthDate": {
+                "type": "string",
+              },
+              "createdAt": {
+                "type": "string",
+              },
+              "id": {
+                "readOnly": true,
+                "type": "integer",
+              },
+              "name": {
+                "description": "Pet name.",
+                "type": "string",
+              },
+              "tag": {
+                "nullable": true,
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+            ],
+            "type": "object",
+          },
+        },
+        "required": [
+          "body",
+        ],
+        "type": "object",
+      },
+      "intent": "create_pets",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "birthDate": {
+            "format": "date-time",
+            "type": "string",
+          },
+          "name": {
+            "description": "Pet name.",
+            "type": "string",
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+        },
+        "required": [
+          "name",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "id": {
+            "type": "integer",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "POST",
+      "operationId": "createPet",
+      "outputSchema": {
+        "properties": {
+          "id": {
+            "type": "integer",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "type": "object",
+      },
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": false,
+        "operation": "create",
+        "readOnly": false,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "POST /pets",
+      "structuredDescription": {
+        "action": "create",
+        "constraints": [],
+        "context": "Create a new pet in the store and return it. Endpoint: POST /pets.",
+        "resource": "pets",
+      },
+      "suggestEnabled": true,
+      "tags": [
+        "pets",
+      ],
+      "wireName": "petstore_pets_create",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "q",
+          "explode": true,
+          "in": "query",
+          "name": "q",
+          "required": true,
+          "style": "form",
+        },
+      ],
+      "canonicalName": "petstore.pets.search",
+      "canonicalPath": "/pets/search",
+      "contentHash": "ee89e1385f4e7bf128c77acac46bc6cd515ec5f09fe1814fc2be827fe3d04dc6",
+      "deprecated": false,
+      "description": "Search pets search. Endpoint: GET /pets/search. Query parameters: q.",
+      "inputSchema": {
+        "properties": {
+          "q": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "q",
+        ],
+        "type": "object",
+      },
+      "intent": "search_pets_search",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "q": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "q",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "items",
+        ],
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "GET",
+      "operationId": "searchPets",
+      "outputSchema": {
+        "items": {
+          "type": "string",
+        },
+        "type": "array",
+      },
+      "outputWrap": "items",
+      "safety": {
+        "allowedOperations": [
+          "http:read",
+        ],
+        "idempotent": true,
+        "maxResults": 100,
+        "operation": "search",
+        "readOnly": true,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "GET /pets/search",
+      "structuredDescription": {
+        "action": "search",
+        "constraints": [
+          "Query parameters: q.",
+        ],
+        "context": "Search pets search. Endpoint: GET /pets/search.",
+        "resource": "pets search",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_pets_search",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "petId",
+          "explode": false,
+          "in": "path",
+          "name": "petId",
+          "required": true,
+          "style": "simple",
+        },
+      ],
+      "canonicalName": "petstore.pets.get",
+      "canonicalPath": "/pets/{petId}",
+      "contentHash": "db595b9a66913484cec4f320ea9f9af86d85e797049cfc26b42b165b491eb473",
+      "deprecated": false,
+      "description": "Get pet using path parameter values. Endpoint: GET /pets/{petId}.",
+      "inputSchema": {
+        "properties": {
+          "petId": {
+            "description": "Pet id.",
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+        ],
+        "type": "object",
+      },
+      "intent": "get_pets",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "petId": {
+            "description": "Pet id.",
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "id": {
+            "type": "integer",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "GET",
+      "operationId": "getPet",
+      "outputSchema": {
+        "properties": {
+          "id": {
+            "type": "integer",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "type": "object",
+      },
+      "safety": {
+        "allowedOperations": [
+          "http:read",
+        ],
+        "idempotent": true,
+        "operation": "get",
+        "readOnly": true,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "GET /pets/{petId}",
+      "structuredDescription": {
+        "action": "get",
+        "constraints": [],
+        "context": "Get pet using path parameter values. Endpoint: GET /pets/{petId}.",
+        "resource": "pets",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_pets_get",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "petId",
+          "explode": false,
+          "in": "path",
+          "name": "petId",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "name",
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/name",
+          "required": false,
+        },
+        {
+          "arg": "id",
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/id",
+          "required": false,
+        },
+      ],
+      "canonicalName": "petstore.pets.update",
+      "canonicalPath": "/pets/{petId}",
+      "contentHash": "661fd16f4aa0991ed01af666fc3d41b9937adae43ff44a2ce8dfbd2296050d28",
+      "deprecated": false,
+      "description": "Update pets. Endpoint: PUT /pets/{petId}. Only fields included in the request body are applied.",
+      "inputSchema": {
+        "properties": {
+          "body": {
+            "properties": {
+              "id": {
+                "type": "integer",
+              },
+              "name": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+            ],
+            "type": "object",
+          },
+          "petId": {
+            "description": "Pet id.",
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+        ],
+        "type": "object",
+      },
+      "intent": "update_pets",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+          },
+          "name": {
+            "type": "string",
+          },
+          "petId": {
+            "description": "Pet id.",
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+        ],
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "PUT",
+      "operationId": "replacePet",
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": true,
+        "operation": "update",
+        "readOnly": false,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "PUT /pets/{petId}",
+      "structuredDescription": {
+        "action": "update",
+        "constraints": [
+          "Only fields included in the request body are applied.",
+        ],
+        "context": "Update pets. Endpoint: PUT /pets/{petId}.",
+        "resource": "pets",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_pets_update",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "petId",
+          "explode": false,
+          "in": "path",
+          "name": "petId",
+          "required": true,
+          "style": "simple",
+        },
+      ],
+      "canonicalName": "petstore.pets.delete",
+      "canonicalPath": "/pets/{petId}",
+      "contentHash": "1b77ac784fa878d6ea528527972a7ed4de935de99ca62f8d58c64b194b9ff05c",
+      "deprecated": true,
+      "description": "Delete pets. Endpoint: DELETE /pets/{petId}. This deletion is permanent and cannot be undone.",
+      "inputSchema": {
+        "properties": {
+          "petId": {
+            "description": "Pet id.",
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+        ],
+        "type": "object",
+      },
+      "intent": "delete_pets",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "petId": {
+            "description": "Pet id.",
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+        ],
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "DELETE",
+      "operationId": "deletePet",
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": true,
+        "operation": "delete",
+        "readOnly": false,
+        "requiresConfirmation": true,
+      },
+      "sourceOperationRef": "DELETE /pets/{petId}",
+      "structuredDescription": {
+        "action": "delete",
+        "constraints": [
+          "This deletion is permanent and cannot be undone.",
+        ],
+        "context": "Delete pets. Endpoint: DELETE /pets/{petId}.",
+        "resource": "pets",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_pets_delete",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "petId",
+          "explode": false,
+          "in": "path",
+          "name": "petId",
+          "required": true,
+          "style": "simple",
+        },
+      ],
+      "canonicalName": "petstore.pets.count.list",
+      "canonicalPath": "/pets/{petId}/count",
+      "contentHash": "3b2413d1802d4a65db1caee7a0b8a70e260b911065ec35731bf9d1b2b29c9d29",
+      "deprecated": false,
+      "description": "List pets count. Endpoint: GET /pets/{petId}/count.",
+      "inputSchema": {
+        "properties": {
+          "petId": {
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+        ],
+        "type": "object",
+      },
+      "intent": "list_pets_count",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "petId": {
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "result": {
+            "type": "integer",
+          },
+        },
+        "required": [
+          "result",
+        ],
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "GET",
+      "outputSchema": {
+        "type": "integer",
+      },
+      "outputWrap": "result",
+      "safety": {
+        "allowedOperations": [
+          "http:read",
+        ],
+        "idempotent": true,
+        "maxResults": 100,
+        "operation": "list",
+        "readOnly": true,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "GET /pets/{petId}/count",
+      "structuredDescription": {
+        "action": "list",
+        "constraints": [],
+        "context": "List pets count. Endpoint: GET /pets/{petId}/count.",
+        "resource": "pets count",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_pets_count_list",
+    },
+  ],
+}
+`;
+
+exports[`snapshot — petstore-swagger2 > matches the committed output 1`] = `
+{
+  "diagnostics": [
+    {
+      "code": "unsupported_multipart",
+      "message": "multipart/form-data bodies cannot be executed; tool generated but disabling is suggested",
+      "severity": "warning",
+      "sourceOperationRef": "POST /pet/{petId}/uploadImage",
+    },
+  ],
+  "tools": [
+    {
+      "argMap": [
+        {
+          "arg": "name",
+          "bodyRequired": true,
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/name",
+          "required": true,
+        },
+        {
+          "arg": "status",
+          "bodyRequired": true,
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/status",
+          "required": false,
+        },
+      ],
+      "canonicalName": "petstore.pets.create",
+      "canonicalPath": "/pet",
+      "contentHash": "668630bc30a8ec6018729fe913ca99ebec39b38338ad02f39c87ee83a9b98a7a",
+      "deprecated": false,
+      "description": "Add a new pet to the store. Endpoint: POST /pet.",
+      "inputSchema": {
+        "properties": {
+          "body": {
+            "properties": {
+              "id": {
+                "type": "integer",
+              },
+              "name": {
+                "type": "string",
+              },
+              "status": {
+                "enum": [
+                  "available",
+                  "pending",
+                  "sold",
+                ],
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+            ],
+            "type": "object",
+          },
+        },
+        "required": [
+          "body",
+        ],
+        "type": "object",
+      },
+      "intent": "create_pets",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+          },
+          "status": {
+            "enum": [
+              "available",
+              "pending",
+              "sold",
+            ],
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "id": {
+            "type": "integer",
+          },
+        },
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "POST",
+      "operationId": "addPet",
+      "outputSchema": {
+        "properties": {
+          "id": {
+            "type": "integer",
+          },
+        },
+        "type": "object",
+      },
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": false,
+        "operation": "create",
+        "readOnly": false,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "POST /pet",
+      "structuredDescription": {
+        "action": "create",
+        "constraints": [],
+        "context": "Add a new pet to the store. Endpoint: POST /pet.",
+        "resource": "pets",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_pets_create",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "status",
+          "explode": true,
+          "in": "query",
+          "name": "status",
+          "required": true,
+          "style": "form",
+        },
+      ],
+      "canonicalName": "petstore.pets.findbystatus.search",
+      "canonicalPath": "/pet/findByStatus",
+      "contentHash": "59f9d03e442437fca7a34ca7404c54603127f281437893934d1ee3ff0fff0b75",
+      "deprecated": false,
+      "description": "Search pets findbystatus. Endpoint: GET /pet/findByStatus. Query parameters: status.",
+      "inputSchema": {
+        "properties": {
+          "status": {
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "status",
+        ],
+        "type": "object",
+      },
+      "intent": "search_pets_findbystatus",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "status",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "integer",
+                },
+              },
+              "type": "object",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "items",
+        ],
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "GET",
+      "operationId": "findPetsByStatus",
+      "outputSchema": {
+        "items": {
+          "properties": {
+            "id": {
+              "type": "integer",
+            },
+          },
+          "type": "object",
+        },
+        "type": "array",
+      },
+      "outputWrap": "items",
+      "safety": {
+        "allowedOperations": [
+          "http:read",
+        ],
+        "idempotent": true,
+        "maxResults": 100,
+        "operation": "search",
+        "readOnly": true,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "GET /pet/findByStatus",
+      "structuredDescription": {
+        "action": "search",
+        "constraints": [
+          "Query parameters: status.",
+        ],
+        "context": "Search pets findbystatus. Endpoint: GET /pet/findByStatus.",
+        "resource": "pets findbystatus",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_pets_findbystatus_search",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "petId",
+          "explode": false,
+          "in": "path",
+          "name": "petId",
+          "required": true,
+          "style": "simple",
+        },
+      ],
+      "canonicalName": "petstore.pets.get",
+      "canonicalPath": "/pet/{petId}",
+      "contentHash": "bf9998165fd8cfd7e4278310841f0e0769bd022f5d7c72f12ef61715d0f6d25e",
+      "deprecated": false,
+      "description": "Get pet using path parameter values. Endpoint: GET /pet/{petId}.",
+      "inputSchema": {
+        "properties": {
+          "petId": {
+            "format": "int64",
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+        ],
+        "type": "object",
+      },
+      "intent": "get_pets",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "petId": {
+            "format": "int64",
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "id": {
+            "type": "integer",
+          },
+        },
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "GET",
+      "operationId": "getPetById",
+      "outputSchema": {
+        "properties": {
+          "id": {
+            "type": "integer",
+          },
+        },
+        "type": "object",
+      },
+      "safety": {
+        "allowedOperations": [
+          "http:read",
+        ],
+        "idempotent": true,
+        "operation": "get",
+        "readOnly": true,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "GET /pet/{petId}",
+      "structuredDescription": {
+        "action": "get",
+        "constraints": [],
+        "context": "Get pet using path parameter values. Endpoint: GET /pet/{petId}.",
+        "resource": "pets",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_pets_get",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "petId",
+          "explode": false,
+          "in": "path",
+          "name": "petId",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "name",
+          "bodyRequired": true,
+          "contentType": "application/x-www-form-urlencoded",
+          "in": "body",
+          "pointer": "/name",
+          "required": false,
+        },
+        {
+          "arg": "status",
+          "bodyRequired": true,
+          "contentType": "application/x-www-form-urlencoded",
+          "in": "body",
+          "pointer": "/status",
+          "required": true,
+        },
+      ],
+      "canonicalName": "petstore.pets.update",
+      "canonicalPath": "/pet/{petId}",
+      "contentHash": "8ec550dd62862470d582c07eac50594b4b246de0dd90ea60de759c1823584165",
+      "deprecated": false,
+      "description": "Update pets. Endpoint: POST /pet/{petId}.",
+      "inputSchema": {
+        "properties": {
+          "body": {
+            "properties": {
+              "name": {
+                "type": "string",
+              },
+              "status": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "status",
+            ],
+            "type": "object",
+          },
+          "petId": {
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+          "body",
+        ],
+        "type": "object",
+      },
+      "intent": "update_pets",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+          },
+          "petId": {
+            "type": "integer",
+          },
+          "status": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "petId",
+          "status",
+        ],
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "POST",
+      "operationId": "updatePetWithForm",
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": false,
+        "operation": "update",
+        "readOnly": false,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "POST /pet/{petId}",
+      "structuredDescription": {
+        "action": "update",
+        "constraints": [],
+        "context": "Update pets. Endpoint: POST /pet/{petId}.",
+        "resource": "pets",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_pets_update",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "petId",
+          "explode": false,
+          "in": "path",
+          "name": "petId",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "file",
+          "contentType": "multipart/form-data",
+          "in": "body",
+          "pointer": "/file",
+          "required": false,
+        },
+      ],
+      "canonicalName": "petstore.pets.uploadimage.create",
+      "canonicalPath": "/pet/{petId}/uploadImage",
+      "contentHash": "7c45711e0377a1582ad24c0cb0db3dba5889077026fb7281bb113292cb1c53d5",
+      "deprecated": false,
+      "description": "Create pets uploadimage. Endpoint: POST /pet/{petId}/uploadImage.",
+      "inputSchema": {
+        "properties": {
+          "body": {
+            "properties": {
+              "file": {
+                "type": "file",
+              },
+            },
+            "type": "object",
+          },
+          "petId": {
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+        ],
+        "type": "object",
+      },
+      "intent": "create_pets_uploadimage",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "format": "binary",
+            "type": "string",
+          },
+          "petId": {
+            "type": "integer",
+          },
+        },
+        "required": [
+          "petId",
+        ],
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "POST",
+      "operationId": "uploadFile",
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": false,
+        "operation": "create",
+        "readOnly": false,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "POST /pet/{petId}/uploadImage",
+      "structuredDescription": {
+        "action": "create",
+        "constraints": [],
+        "context": "Create pets uploadimage. Endpoint: POST /pet/{petId}/uploadImage.",
+        "resource": "pets uploadimage",
+      },
+      "suggestEnabled": false,
+      "tags": [],
+      "wireName": "petstore_pets_uploadimage_create",
+    },
+  ],
+}
+`;
+
+exports[`snapshot — recursive > matches the committed output 1`] = `
+{
+  "diagnostics": [
+    {
+      "code": "recursive_schema",
+      "message": "Recursive schema cut at schema.children.items",
+      "path": "schema.children.items",
+      "severity": "warning",
+      "sourceOperationRef": "GET /nodes/{nodeId}",
+    },
+    {
+      "code": "recursive_schema",
+      "message": "Recursive schema cut at schema.parent",
+      "path": "schema.parent",
+      "severity": "warning",
+      "sourceOperationRef": "PUT /nodes/{nodeId}",
+    },
+  ],
+  "tools": [
+    {
+      "argMap": [
+        {
+          "arg": "nodeId",
+          "explode": false,
+          "in": "path",
+          "name": "nodeId",
+          "required": true,
+          "style": "simple",
+        },
+      ],
+      "canonicalName": "petstore.nodes.get",
+      "canonicalPath": "/nodes/{nodeId}",
+      "contentHash": "c5f1d3bb15ab202f98aaa4ba4f9dfd2c75498aa751cd52de388938e7261fdada",
+      "deprecated": false,
+      "description": "Get node using path parameter values. Endpoint: GET /nodes/{nodeId}.",
+      "inputSchema": {
+        "properties": {
+          "nodeId": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "nodeId",
+        ],
+        "type": "object",
+      },
+      "intent": "get_nodes",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "nodeId": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "nodeId",
+        ],
+        "type": "object",
+      },
+      "mcpOutputSchema": {
+        "properties": {
+          "children": {
+            "items": {
+              "description": "(recursive: Node)",
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "title": "Node",
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "GET",
+      "operationId": "getNode",
+      "outputSchema": {
+        "properties": {
+          "children": {
+            "items": {
+              "description": "(recursive: Node)",
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "title": "Node",
+        "type": "object",
+      },
+      "safety": {
+        "allowedOperations": [
+          "http:read",
+        ],
+        "idempotent": true,
+        "operation": "get",
+        "readOnly": true,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "GET /nodes/{nodeId}",
+      "structuredDescription": {
+        "action": "get",
+        "constraints": [],
+        "context": "Get node using path parameter values. Endpoint: GET /nodes/{nodeId}.",
+        "resource": "nodes",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_nodes_get",
+    },
+    {
+      "argMap": [
+        {
+          "arg": "nodeId",
+          "explode": false,
+          "in": "path",
+          "name": "nodeId",
+          "required": true,
+          "style": "simple",
+        },
+        {
+          "arg": "name",
+          "bodyRequired": true,
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/name",
+          "required": false,
+        },
+        {
+          "arg": "parent",
+          "bodyRequired": true,
+          "contentType": "application/json",
+          "in": "body",
+          "pointer": "/parent",
+          "required": false,
+        },
+      ],
+      "canonicalName": "petstore.nodes.update",
+      "canonicalPath": "/nodes/{nodeId}",
+      "contentHash": "823f34491f8b0f9b2b8db863812897e8c98ef118d831c8de60388483c8ec4a6e",
+      "deprecated": false,
+      "description": "Update nodes. Endpoint: PUT /nodes/{nodeId}. Only fields included in the request body are applied.",
+      "inputSchema": {
+        "properties": {
+          "body": {
+            "properties": {
+              "name": {
+                "type": "string",
+              },
+              "parent": {
+                "description": "(recursive: Node)",
+                "type": "object",
+              },
+            },
+            "title": "Node",
+            "type": "object",
+          },
+          "nodeId": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "nodeId",
+          "body",
+        ],
+        "type": "object",
+      },
+      "intent": "update_nodes",
+      "mcpInputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+          },
+          "nodeId": {
+            "type": "string",
+          },
+          "parent": {
+            "description": "(recursive: Node)",
+            "type": "object",
+          },
+        },
+        "required": [
+          "nodeId",
+        ],
+        "type": "object",
+      },
+      "metadata": {
+        "examples": [],
+      },
+      "method": "PUT",
+      "operationId": "putNode",
+      "safety": {
+        "allowedOperations": [
+          "http:write",
+        ],
+        "idempotent": true,
+        "operation": "update",
+        "readOnly": false,
+        "requiresConfirmation": false,
+      },
+      "sourceOperationRef": "PUT /nodes/{nodeId}",
+      "structuredDescription": {
+        "action": "update",
+        "constraints": [
+          "Only fields included in the request body are applied.",
+        ],
+        "context": "Update nodes. Endpoint: PUT /nodes/{nodeId}.",
+        "resource": "nodes",
+      },
+      "suggestEnabled": true,
+      "tags": [],
+      "wireName": "petstore_nodes_update",
+    },
+  ],
+}
+`;

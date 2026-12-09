@@ -2,10 +2,29 @@
 
 ## Packages
 
-| Package                  | Role                                     |
-| ------------------------ | ---------------------------------------- |
-| `@specagentify/shared`   | Zod schemas, types, `DEV_AUTH_USER`      |
-| `@specagentify/database` | Prisma schema, migrations, client export |
+| Package                     | Role                                      |
+| --------------------------- | ----------------------------------------- |
+| `@specagentify/shared`      | Zod schemas, types, `DEV_AUTH_USER`       |
+| `@specagentify/database`    | Prisma schema, migrations, client export  |
+| `@specagentify/tool-engine` | Pure OpenAPI → MCP tool definition engine |
+
+## Tool engine (`packages/tool-engine`)
+
+```bash
+pnpm --filter @specagentify/tool-engine test        # vitest + coverage (≥ 90 % lines)
+pnpm turbo run typecheck lint test build --filter=@specagentify/tool-engine
+```
+
+- **Boundary:** no I/O, no Nest, no Prisma, never imports `apps/*`; consumed by
+  `apps/api` only. Web must not import it.
+- Input is an already-**dereferenced** OpenAPI 3.x / Swagger 2 object (may
+  contain object cycles); never call `JSON.stringify` on raw input.
+- Treat every spec string as untrusted: use `sanitizeText` / `clean`, and never
+  copy `__proto__` / `constructor` / `prototype` keys.
+- Snapshots live next to the tests (`test/__snapshots__`). Update with
+  `pnpm --filter @specagentify/tool-engine exec vitest run -u` **and review the
+  diff** — a changed `contentHash` means re-imports will show "changed".
+- Spec: `docs/agents/specs/2026-12-08-mcp-tool-definition-v2.md`.
 
 ## Database env
 
