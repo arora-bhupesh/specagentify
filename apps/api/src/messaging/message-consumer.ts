@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
-import type { ConfirmChannel, ConsumeMessage } from 'amqplib';
+import type { Channel, ConfirmChannel, ConsumeMessage } from 'amqplib';
 import type { ChannelWrapper } from 'amqp-connection-manager';
 import { BrokerConnection } from './broker-connection';
 import { assertTopology, type JobQueue, PREFETCH } from './topology';
@@ -28,11 +28,19 @@ export type MessageHandler = (message: IncomingMessage) => Promise<ConsumeOutcom
  * (handlers commit before returning), so a crash redelivers the message. A
  * broker-side cancel (queue deleted) is handled by amqp-connection-manager,
  * which re-consumes; the channel setup re-asserts the topology first.
+ *
+ * Acks go to the channel that DELIVERED the message, never through the
+ * wrapper: after a reconnect the wrapper forwards to the new channel, where
+ * the old delivery tag is unknown (or names a different message), and the
+ * broker kills the connection with PRECONDITION_FAILED. A message whose
+ * channel is gone was already requeued by the broker, so it's dropped here.
  */
 @Injectable()
 export class MessageConsumer implements OnModuleDestroy {
   private readonly logger = new Logger(MessageConsumer.name);
   private channel?: ChannelWrapper;
+  /** The current underlying channel; deliveries only arrive on this one. */
+  private current?: Channel;
   private readonly inFlight = new Set<Promise<unknown>>();
   private stopped = false;
 
@@ -42,7 +50,7 @@ export class MessageConsumer implements OnModuleDestroy {
     const channel = this.ensureChannel();
     await channel.consume(
       this.connection.names.queue(queue),
-      (message) => this.dispatch(channel, message, handler),
+      (message) => this.dispatch(message, handler),
       { prefetch: PREFETCH[queue] },
     );
   }
@@ -74,26 +82,42 @@ export class MessageConsumer implements OnModuleDestroy {
   private ensureChannel(): ChannelWrapper {
     this.channel ??= this.connection.createChannel({
       name: 'consumer',
-      setup: (channel: ConfirmChannel) =>
-        assertTopology(channel, this.connection.topology),
+      setup: async (channel: ConfirmChannel) => {
+        this.current = channel;
+        channel.once('close', () => {
+          if (this.current === channel) this.current = undefined;
+        });
+        await assertTopology(channel, this.connection.topology);
+      },
     });
     return this.channel;
   }
 
-  private dispatch(
-    channel: ChannelWrapper,
-    raw: ConsumeMessage,
-    handler: MessageHandler,
-  ): void {
+  private dispatch(raw: ConsumeMessage, handler: MessageHandler): void {
+    const deliveredOn = this.current;
+    const settle = (settleOn: (channel: Channel) => void): void => {
+      if (!deliveredOn || deliveredOn !== this.current) {
+        this.logger.warn(
+          'Channel was replaced before the job settled; the broker redelivers it',
+        );
+        return;
+      }
+      try {
+        settleOn(deliveredOn);
+      } catch (error) {
+        // Closed between the check and the call: same as above.
+        this.logger.warn(`Could not settle a message: ${(error as Error).message}`);
+      }
+    };
     if (this.stopped) {
       // Arrived during shutdown: give it back untouched.
-      channel.nack(raw, false, true);
+      settle((channel) => channel.nack(raw, false, true));
       return;
     }
     const work = handler(toIncoming(raw)).then(
       (outcome) => {
-        if (outcome === 'ack') channel.ack(raw);
-        else channel.nack(raw, false, false);
+        if (outcome === 'ack') settle((channel) => channel.ack(raw));
+        else settle((channel) => channel.nack(raw, false, false));
       },
       async (error: unknown) => {
         // The handler failed before recording an outcome (e.g. the database is
@@ -101,7 +125,7 @@ export class MessageConsumer implements OnModuleDestroy {
         // attempt (or worker) picks it up.
         this.logger.error(`Job handler crashed: ${(error as Error).message}`);
         if (!this.stopped) await sleep(REQUEUE_DELAY_MS);
-        channel.nack(raw, false, true);
+        settle((channel) => channel.nack(raw, false, true));
       },
     );
     this.inFlight.add(work);

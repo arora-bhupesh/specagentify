@@ -32,7 +32,8 @@ jobs:
   integration:
     name: API integration tests (Postgres, RabbitMQ)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Normally ~2 minutes; a hang should fail fast, not burn 20.
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:16-alpine@sha256:5f667e716d3899b935aa34bea216fafc64aab6aa26636dae2db76881b526e614
@@ -64,4 +65,5 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: pnpm turbo run test:integration --filter=@specagentify/api
+      # Stream Jest output: grouped logs are lost when a hung job is cancelled.
+      - run: pnpm turbo run test:integration --filter=@specagentify/api --log-order=stream
