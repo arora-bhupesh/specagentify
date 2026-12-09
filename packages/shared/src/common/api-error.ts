@@ -31,6 +31,8 @@ export const errorCodes = [
   'TOOL_DEFINITION_UNSAFE',
   'TOOL_REVIEW_REQUIRED',
   'TOOL_NOT_DELETABLE',
+  'CREDENTIAL_SCOPE_TAKEN',
+  'CREDENTIAL_UNAVAILABLE',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -145,6 +147,16 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 409,
     message: 'This tool must be reviewed before it can be enabled',
     hint: 'Check its description and parameters, then mark it as reviewed.',
+  },
+  CREDENTIAL_SCOPE_TAKEN: {
+    status: 409,
+    message: 'Another active credential already applies to this scope',
+    hint: 'Deactivate the other one, or limit this one to a tool or environment.',
+  },
+  CREDENTIAL_UNAVAILABLE: {
+    status: 503,
+    message: 'The stored credential can’t be decrypted',
+    hint: 'An encryption key may be missing. Re-enter the secret, or ask an admin to check the keys.',
   },
   TOOL_NOT_DELETABLE: {
     status: 409,

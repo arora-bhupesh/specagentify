@@ -28,6 +28,7 @@ import { keysetArgs, toPage } from '../common/pagination/keyset';
 import { isUniqueViolation } from '../common/prisma-errors';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
+import { AuthResolver } from '../upstream-auth/auth-resolver.service';
 import {
   applyOverridesPatch,
   effectiveTool,
@@ -81,6 +82,7 @@ export class ToolsService {
     private readonly prisma: PrismaService,
     private readonly access: ProjectAccessService,
     private readonly audit: AuditService,
+    private readonly credentials: AuthResolver,
   ) {}
 
   async list(
@@ -144,7 +146,7 @@ export class ToolsService {
   ): Promise<ToolDetail> {
     const project = await this.access.requireProject(context, slug);
     const row = await this.find(this.prisma, context, project, toolId);
-    return this.detail(context, row);
+    return this.detail(context, project, row);
   }
 
   async update(
@@ -508,7 +510,11 @@ export class ToolsService {
     return row;
   }
 
-  private async detail(context: WorkspaceContext, row: FullRow): Promise<ToolDetail> {
+  private async detail(
+    context: WorkspaceContext,
+    project: Project,
+    row: FullRow,
+  ): Promise<ToolDetail> {
     const tool = effectiveTool(row);
     const lint = lintEffective(tool);
     const overrides = (row.overrides as ToolOverrides | null) ?? null;
@@ -539,7 +545,30 @@ export class ToolsService {
         ? { ...lastImport, createdAt: lastImport.createdAt.toISOString() }
         : null,
       manualDefinition: row.manualDefinition ?? null,
+      credential: await this.credentialFor(context, project, row.id),
     };
+  }
+
+  /** Credentials a call would use, for the project's default environment. */
+  private async credentialFor(
+    context: WorkspaceContext,
+    project: Project,
+    toolId: string,
+  ): Promise<ToolDetail['credential']> {
+    const environment = await this.prisma.projectEnvironment.findFirst({
+      where: {
+        workspaceId: context.workspaceId,
+        projectId: project.id,
+        isDefault: true,
+      },
+      select: { id: true },
+    });
+    return this.credentials.describe({
+      workspaceId: context.workspaceId,
+      projectId: project.id,
+      toolId,
+      environmentId: environment?.id ?? null,
+    });
   }
 
   private validateOverrides(

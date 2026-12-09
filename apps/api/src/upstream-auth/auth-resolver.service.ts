@@ -1,0 +1,92 @@
+import { Injectable } from '@nestjs/common';
+import type { UpstreamAuthProfile } from '@specagentify/database';
+import type { CredentialRef } from '@specagentify/shared';
+import { AppException } from '../common/errors/app-exception';
+import {
+  SecretBoxError,
+  SecretBoxService,
+  secretAad,
+} from '../common/crypto/secret-box.service';
+import { PrismaService } from '../prisma/prisma.service';
+import {
+  type AuthConfig,
+  credentialValues,
+  type CredentialValues,
+  pickProfile,
+} from './credentials';
+
+export interface CredentialTarget {
+  workspaceId: string;
+  projectId: string;
+  toolId: string | null;
+  environmentId: string | null;
+}
+
+export interface ResolvedCredential extends CredentialValues {
+  profile: CredentialRef;
+}
+
+export const profileAad = (id: string): string =>
+  secretAad('UpstreamAuthProfile', id, 'secret');
+
+/**
+ * Decides which credential a call uses (S07) and, for S09, produces the
+ * headers/query values. Fails closed: if the chosen profile's secret can't be
+ * opened, it throws CREDENTIAL_UNAVAILABLE rather than falling back to a less
+ * specific (possibly more powerful) credential.
+ */
+@Injectable()
+export class AuthResolver {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly secretBox: SecretBoxService,
+  ) {}
+
+  /** Which profile applies, without touching the secret. */
+  async describe(target: CredentialTarget): Promise<CredentialRef | null> {
+    return (await this.choose(target))?.ref ?? null;
+  }
+
+  async resolve(target: CredentialTarget): Promise<ResolvedCredential | null> {
+    const chosen = await this.choose(target);
+    if (!chosen) return null;
+    let secret: string;
+    try {
+      secret = this.secretBox.open(chosen.row.secretSealed!, profileAad(chosen.row.id));
+    } catch (error) {
+      if (error instanceof SecretBoxError) {
+        throw new AppException('CREDENTIAL_UNAVAILABLE', {
+          details: { profileId: chosen.row.id, reason: error.reason },
+          cause: error,
+        });
+      }
+      throw error;
+    }
+    const auth = { type: chosen.row.type, config: chosen.row.config } as AuthConfig;
+    return { profile: chosen.ref, ...credentialValues(auth, secret) };
+  }
+
+  private async choose(
+    target: CredentialTarget,
+  ): Promise<{ row: UpstreamAuthProfile; ref: CredentialRef } | null> {
+    const rows = await this.prisma.upstreamAuthProfile.findMany({
+      where: {
+        workspaceId: target.workspaceId,
+        projectId: target.projectId,
+        isActive: true,
+        secretSealed: { not: null },
+        OR: [{ toolId: null }, ...(target.toolId ? [{ toolId: target.toolId }] : [])],
+      },
+    });
+    const picked = pickProfile(
+      rows.map((row) => ({ ...row, hasSecret: row.secretSealed !== null })),
+      { toolId: target.toolId, environmentId: target.environmentId },
+    );
+    if (!picked) return null;
+    const row = picked.profile;
+    return {
+      row,
+      ref: { id: row.id, name: row.name, type: row.type, scope: picked.scope },
+    };
+  }
+}

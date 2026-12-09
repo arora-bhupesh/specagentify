@@ -109,6 +109,13 @@ specagentify/
 - **Web:** `apps/web/src/features/tools/` — list with filters and bulk bar,
   detail tabs (Overview / Schema / Edit), manual tool builder.
 
+## Upstream credentials (S07)
+
+- **API:** `apps/api/src/upstream-auth/` — sealed profiles, `credentials.ts`
+  (pure precedence + request values), `AuthResolver` (exported for S09).
+  Rotation: `apps/api/src/jobs/secret-rotation.service.ts`.
+- **Web:** `apps/web/src/features/upstream-auth/` (project Credentials tab).
+
 ## Cross-package dependencies
 
 | Consumer               | Producer               | Notes                                        |

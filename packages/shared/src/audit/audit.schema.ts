@@ -27,6 +27,11 @@ export const auditActions = [
   'tool.deleted',
   'tool.reviewed',
   'tool.enabled_changed',
+  'credential.created',
+  'credential.updated',
+  'credential.deleted',
+  'credential.activated',
+  'credential.deactivated',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

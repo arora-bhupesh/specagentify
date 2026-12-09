@@ -67,6 +67,7 @@ function detail(overrides: Partial<ToolDetail> = {}): ToolDetail {
     orphanedArgDescriptions: [],
     lastImport: null,
     manualDefinition: null,
+    credential: null,
     ...overrides,
   };
 }

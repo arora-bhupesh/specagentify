@@ -7,6 +7,7 @@ import { OutboxRelay } from './outbox-relay.service';
 import { ReaperService } from './reaper.service';
 import { RetentionService } from './retention.service';
 import { SchedulerService } from './scheduler.service';
+import { SecretRotationService } from './secret-rotation.service';
 import { WorkerLifecycle } from './worker-lifecycle.service';
 
 /** Worker-only: relay, runner, scheduler. Needs the (global) MessagingModule. */
@@ -23,6 +24,7 @@ export class JobsWorkerModule {
         ReaperService,
         RetentionService,
         SchedulerService,
+        SecretRotationService,
         WorkerLifecycle,
       ],
       exports: [
@@ -31,6 +33,7 @@ export class JobsWorkerModule {
         ReaperService,
         RetentionService,
         SchedulerService,
+        SecretRotationService,
         WorkerLifecycle,
       ],
     };

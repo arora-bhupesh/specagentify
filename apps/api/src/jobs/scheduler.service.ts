@@ -3,9 +3,11 @@ import { Cron, Interval, SchedulerRegistry } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReaperService } from './reaper.service';
 import { RetentionService } from './retention.service';
+import { SecretRotationService } from './secret-rotation.service';
 
 const REAPER = 'jobs.reaper';
 const RETENTION = 'jobs.retention';
+const ROTATION = 'jobs.secret-rotation';
 
 interface JobsStats {
   outboxBacklog: number;
@@ -34,6 +36,7 @@ export class SchedulerService {
     private readonly registry: SchedulerRegistry,
     private readonly reaper: ReaperService,
     private readonly retention: RetentionService,
+    private readonly rotation: SecretRotationService,
   ) {}
 
   @Interval(REAPER, 60_000)
@@ -55,14 +58,26 @@ export class SchedulerService {
     });
   }
 
+  @Cron('47 3 * * *', { name: ROTATION, timeZone: 'UTC' })
+  rotationTick(): Promise<void> {
+    return this.track(ROTATION, async () => {
+      const result = await this.rotation.rotate();
+      this.logger.log(
+        { event: 'jobs.secret_rotation', ...result },
+        'Secret rotation finished',
+      );
+    });
+  }
+
   /** Stops the timers and waits for a running tick (shutdown step 1). */
   async stop(): Promise<void> {
     this.stopped = true;
     for (const name of this.registry.getIntervals()) {
       if (name === REAPER) this.registry.deleteInterval(name);
     }
-    if (this.registry.doesExist('cron', RETENTION)) {
-      void this.registry.getCronJob(RETENTION).stop();
+    for (const name of [RETENTION, ROTATION]) {
+      if (this.registry.doesExist('cron', name))
+        void this.registry.getCronJob(name).stop();
     }
     await Promise.allSettled([...this.active]);
   }

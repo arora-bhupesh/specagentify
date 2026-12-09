@@ -32,17 +32,17 @@ enum WorkspaceRole {
 
 /// The tenant (D14). Every tenant-owned row carries `workspaceId`.
 model Workspace {
-  id              String               @id @default(uuid()) @db.Uuid
+  id              String                @id @default(uuid()) @db.Uuid
   name            String
-  slug            String               @unique
+  slug            String                @unique
   /// Set only on a user's personal workspace; unique so concurrent first
   /// sign-ins can't create two.
-  personalOwnerId String?              @unique @db.Uuid
+  personalOwnerId String?               @unique @db.Uuid
   /// Typed in @specagentify/shared (`workspaceSettingsSchema`).
-  settings        Json                 @default("{}")
-  version         Int                  @default(1)
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
+  settings        Json                  @default("{}")
+  version         Int                   @default(1)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
   deletedAt       DateTime?
   members         WorkspaceMember[]
   projects        Project[]
@@ -51,6 +51,7 @@ model Workspace {
   tools           Tool[]
   importPreviews  ImportPreview[]
   specImports     SpecImport[]
+  authProfiles    UpstreamAuthProfile[]
 }
 
 model WorkspaceMember {
@@ -67,26 +68,26 @@ model WorkspaceMember {
 
 /// Groups the tools of one upstream API. Tenant-owned.
 model Project {
-  id             String               @id @default(uuid()) @db.Uuid
-  workspaceId    String               @db.Uuid
-  workspace      Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdById    String?              @db.Uuid
+  id             String                @id @default(uuid()) @db.Uuid
+  workspaceId    String                @db.Uuid
+  workspace      Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdById    String?               @db.Uuid
   name           String
   /// `[a-z0-9-]{2,40}`. Never derived on rename; changed only by the explicit
   /// change-slug action. Unique per workspace including the trash, so a
   /// restore can never collide.
   slug           String
   description    String?
-  toolNamePrefix Boolean              @default(true)
+  toolNamePrefix Boolean               @default(true)
   /// Typed in @specagentify/shared (`projectSettingsSchema`) with defaults.
-  settings       Json                 @default("{}")
+  settings       Json                  @default("{}")
   /// Optimistic concurrency: every update must send the version it read.
-  version        Int                  @default(1)
+  version        Int                   @default(1)
   /// Bumped in every transaction that changes the project's tools (S05);
   /// cache key for the MCP server (S11) and staleness check for imports.
-  toolsVersion   Int                  @default(0)
-  createdAt      DateTime             @default(now())
-  updatedAt      DateTime             @updatedAt
+  toolsVersion   Int                   @default(0)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
   /// Soft delete; restorable for 7 days.
   deletedAt      DateTime?
   environments   ProjectEnvironment[]
@@ -94,6 +95,7 @@ model Project {
   tools          Tool[]
   importPreviews ImportPreview[]
   specImports    SpecImport[]
+  authProfiles   UpstreamAuthProfile[]
 
   @@unique([workspaceId, slug])
   /// Target of the environment's composite foreign key (same-tenant guarantee).
@@ -121,7 +123,11 @@ model ProjectEnvironment {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
+  authProfiles UpstreamAuthProfile[]
+
   @@unique([projectId, name])
+  /// Target of the auth profile composite FK (same-project guarantee).
+  @@unique([id, projectId])
   @@index([workspaceId])
 }
 
@@ -328,9 +334,13 @@ model Tool {
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
+  authProfiles UpstreamAuthProfile[]
+
   @@unique([projectId, sourceOperationRef])
   @@unique([projectId, canonicalName])
   @@unique([projectId, wireName])
+  /// Target of the auth profile composite FK (same-project guarantee).
+  @@unique([id, projectId])
   @@index([workspaceId])
   @@index([projectId, enabled])
 }
@@ -392,4 +402,47 @@ model SpecImport {
 
   @@index([projectId, createdAt])
   @@index([workspaceId])
+}
+
+enum UpstreamAuthType {
+  HEADER
+  API_KEY
+  BEARER
+  BASIC
+  OAUTH2
+}
+
+/// Credentials a project's tools send upstream (S07). The secret is sealed
+/// with SecretBox (AAD `UpstreamAuthProfile:<id>:secret`) and never returned.
+/// At most one ACTIVE profile per (project, tool, environment) scope (partial
+/// unique index in the migration). Tenant-owned.
+model UpstreamAuthProfile {
+  id            String              @id @db.Uuid
+  workspaceId   String              @db.Uuid
+  workspace     Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId     String              @db.Uuid
+  project       Project             @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  /// null = every tool of the project.
+  toolId        String?             @db.Uuid
+  tool          Tool?               @relation(fields: [toolId, projectId], references: [id, projectId], onDelete: Cascade)
+  /// null = every environment.
+  environmentId String?             @db.Uuid
+  environment   ProjectEnvironment? @relation(fields: [environmentId, projectId], references: [id, projectId], onDelete: Cascade)
+  createdById   String?             @db.Uuid
+  name          String
+  /// Immutable after creation.
+  type          UpstreamAuthType
+  /// Non-secret settings, typed per `type` in @specagentify/shared.
+  config        Json
+  secretSealed  String?
+  secretHint    String?
+  isActive      Boolean             @default(true)
+  notes         String?
+  version       Int                 @default(1)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@unique([projectId, name])
+  @@index([workspaceId])
+  @@index([projectId, toolId, environmentId])
 }

@@ -1,6 +1,14 @@
+import { Link } from 'react-router-dom';
 import { CopyButton } from '@/components/copy-button';
 import { formatDateTime } from '@/lib/format';
 import { useToolContext } from './tool-detail-layout';
+
+const credentialScopes: Record<string, string> = {
+  'tool+environment': 'set for this tool in the default environment',
+  tool: 'set for this tool',
+  'project+environment': 'project-wide, default environment',
+  project: 'project-wide',
+};
 
 const severityStyle: Record<string, string> = {
   critical: 'text-destructive font-semibold',
@@ -67,6 +75,21 @@ export function ToolOverview() {
             apply: the spec removed those parameters.
           </p>
         )}
+        <p className="text-sm">
+          {tool.credential ? (
+            <>
+              Calls use the credential <strong>{tool.credential.name}</strong> (
+              {credentialScopes[tool.credential.scope] ?? tool.credential.scope}).
+            </>
+          ) : (
+            <>
+              Calls go out without credentials.{' '}
+              <Link className="underline" to="../../credentials">
+                Add credentials
+              </Link>
+            </>
+          )}
+        </p>
         <p className="text-sm text-muted-foreground">
           {tool.source === 'MANUAL'
             ? 'Added by hand.'

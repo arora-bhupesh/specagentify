@@ -20,6 +20,8 @@ export type IsolationFixtures = {
   previewId: string;
   /** A manual tool in A's `sharedSlug` project. */
   toolId: string;
+  /** A credential in A's `sharedSlug` project. */
+  profileId: string;
 };
 
 export type IsolationCase = {
@@ -242,6 +244,38 @@ export const isolationCases: IsolationCase[] = [
     method: 'DELETE',
     route: '/projects/:slug/tools/:toolId',
     url: (f) => `/projects/${f.sharedSlug}/tools/${f.toolId}`,
+    fromOwnWorkspace: true,
+  },
+  // Upstream credentials (S07)
+  {
+    method: 'GET',
+    route: '/projects/:slug/auth-profiles',
+    url: (f) => `/projects/${f.projectSlug}/auth-profiles`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/auth-profiles',
+    url: (f) => `/projects/${f.projectSlug}/auth-profiles`,
+    body: () => ({
+      name: 'Planted',
+      type: 'BEARER',
+      config: {},
+      secret: 'planted-secret-value',
+    }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'PATCH',
+    route: '/projects/:slug/auth-profiles/:profileId',
+    url: (f) => `/projects/${f.sharedSlug}/auth-profiles/${f.profileId}`,
+    body: () => ({ version: 1, isActive: false }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'DELETE',
+    route: '/projects/:slug/auth-profiles/:profileId',
+    url: (f) => `/projects/${f.sharedSlug}/auth-profiles/${f.profileId}`,
     fromOwnWorkspace: true,
   },
 ];
