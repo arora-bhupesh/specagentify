@@ -250,6 +250,14 @@ export const isolationCases: IsolationCase[] = [
     url: (f) => `/projects/${f.sharedSlug}/tools/${f.toolId}`,
     fromOwnWorkspace: true,
   },
+  // Tool execution (S09)
+  {
+    method: 'POST',
+    route: '/projects/:slug/tools/:toolId/execute',
+    url: (f) => `/projects/${f.sharedSlug}/tools/${f.toolId}/execute`,
+    body: () => ({ args: {}, confirmed: true }),
+    fromOwnWorkspace: true,
+  },
   // Upstream credentials (S07)
   {
     method: 'GET',

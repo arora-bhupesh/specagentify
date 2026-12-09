@@ -240,3 +240,12 @@ export {
   type CreatedApiKey,
   type UpdateApiKeyInput,
 } from './api-keys/api-key.schema';
+export {
+  executeToolRequestSchema,
+  executionErrorCatalogue,
+  executionErrorCodes,
+  executionResultSchema,
+  type ExecuteToolRequest,
+  type ExecutionErrorCode,
+  type ExecutionResult,
+} from './execution/execution.schema';

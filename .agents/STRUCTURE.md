@@ -124,6 +124,15 @@ specagentify/
 - **Web:** `apps/web/src/features/api-keys/` (create, show-once, rotate,
   revoke).
 
+## Tool execution (S09)
+
+- **API:** `apps/api/src/execution/` — `ExecutionService.execute()` (exported
+  for S11; returns results, throws only for not found/forbidden), pure units
+  `schema-validator.ts`, `environment.ts`, `credential-merge.ts`,
+  `response-parser.ts`, `resilience.ts`, plus `InvocationRecorder`
+  (`ToolInvocation` rows). Redaction helpers: `apps/api/src/common/redaction.ts`.
+- **Web:** `apps/web/src/features/tools/try-it.tsx` (tool detail "Try it" tab).
+
 ## Cross-package dependencies
 
 | Consumer               | Producer               | Notes                                        |

@@ -2,6 +2,7 @@
 export {
   EnrichmentState,
   IdempotencyState,
+  InvocationCaller,
   OperationStatus,
   OperationType,
   ToolSource,
@@ -13,6 +14,7 @@ export {
 export type {
   ApiKey,
   ApiKeyProject,
+  ToolInvocation,
   AuditEvent,
   IdempotencyRecord,
   ImportPreview,

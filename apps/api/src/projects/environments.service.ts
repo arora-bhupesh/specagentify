@@ -235,6 +235,16 @@ export class EnvironmentsService {
             });
           }
         }
+        // A key limited to this environment would otherwise silently fall back
+        // to the project default (often production).
+        const pinnedKeys = await tx.apiKeyProject.count({
+          where: { workspaceId: context.workspaceId, environmentId: current.id },
+        });
+        if (pinnedKeys > 0) {
+          throw new AppException('ENVIRONMENT_IN_USE', {
+            details: { apiKeys: pinnedKeys },
+          });
+        }
         const { count } = await tx.projectEnvironment.deleteMany({
           where: {
             id: current.id,

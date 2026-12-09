@@ -26,3 +26,10 @@ attack in review). After writing such code, scan with
 `grep -rnP '[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{FEFF}]' src test`
 and build the pattern with `new RegExp('[\\u200B-…]')` instead of a regex
 literal.
+
+## 2026-12-10 — `prisma migrate diff` drops hand-written constraints
+
+Constraints Prisma can't model (S10's `ApiKeyProject` FK with
+`ON DELETE SET NULL ("environmentId")`) live only in raw SQL. The next
+`migrate diff --from-schema-datasource` emits a `DROP CONSTRAINT` for them.
+Always read the generated SQL and delete those lines before `migrate deploy`.

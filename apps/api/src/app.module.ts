@@ -3,6 +3,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ApiKeysModule } from './api-keys/api-keys.module';
 import { AuditModule } from './audit/audit.module';
+import { ExecutionModule } from './execution/execution.module';
 import { AuthModule } from './auth/auth.module';
 import { AuthzGuard } from './authz/authz.guard';
 import { AuthzModule } from './authz/authz.module';
@@ -45,6 +46,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     ToolsModule,
     UpstreamAuthModule,
     ApiKeysModule,
+    ExecutionModule,
     HealthModule,
     StorageModule,
   ],

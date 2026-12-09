@@ -35,6 +35,7 @@ export const errorCodes = [
   'CREDENTIAL_UNAVAILABLE',
   'API_KEY_INVALID',
   'API_KEY_NOT_ROTATABLE',
+  'ENVIRONMENT_IN_USE',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -164,6 +165,11 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 409,
     message: 'Only active keys can be rotated',
     hint: 'Create a new key instead.',
+  },
+  ENVIRONMENT_IN_USE: {
+    status: 409,
+    message: 'API keys are limited to this environment',
+    hint: 'Change or revoke those keys first, then delete the environment.',
   },
   CREDENTIAL_UNAVAILABLE: {
     status: 503,

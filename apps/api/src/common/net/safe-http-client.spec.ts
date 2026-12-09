@@ -243,6 +243,23 @@ describe('SafeHttpClient — against a local server', () => {
     expect(same.json()).toEqual({ auth: 'Bearer upstream-secret' });
   });
 
+  it('drops custom credential headers on cross-origin redirects', async () => {
+    const target = await startServer((req, res) => {
+      res.end(JSON.stringify({ key: req.headers['x-api-key'] ?? null }));
+    });
+    const origin = await startServer((_req, res) => {
+      res.writeHead(302, { location: `http://127.0.0.1:${target.port}/` }).end();
+    });
+    const client = makeClient({ addressPolicy: loopbackOnly });
+    const response = await client.request({
+      url: origin.url('/cross'),
+      egress,
+      headers: { 'X-API-Key': 'upstream-secret' },
+      sensitiveHeaders: ['X-API-Key'],
+    });
+    expect(response.json()).toEqual({ key: null });
+  });
+
   it('stops redirect loops', async () => {
     const server = await startServer((_req, res) => {
       res.writeHead(302, { location: '/again' }).end();

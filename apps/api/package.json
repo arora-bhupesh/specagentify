@@ -32,6 +32,8 @@
     "@specagentify/database": "workspace:*",
     "@specagentify/shared": "workspace:*",
     "@specagentify/tool-engine": "workspace:^",
+    "ajv": "^8.18.0",
+    "ajv-formats": "^3.0.1",
     "amqp-connection-manager": "^4.1.15",
     "amqplib": "^2.4.3",
     "helmet": "^8.0.0",
