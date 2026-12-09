@@ -74,18 +74,21 @@ pnpm test:integration   # needs `pnpm db:up`
 
 ## CI (`.github/workflows/`)
 
-| Workflow / job           | What it enforces                                                                       |
-| ------------------------ | -------------------------------------------------------------------------------------- |
-| `ci.yml` → `verify`      | format, typecheck, lint, unit tests, build                                             |
-| `ci.yml` → `integration` | API integration tests against a Postgres service                                       |
-| `ci.yml` → `security`    | gitleaks over full git history; `pnpm audit --prod --audit-level high`                 |
-| `ci.yml` → `images`      | builds API + web images, Trivy fails on fixable HIGH/CRITICAL, uploads CycloneDX SBOMs |
-| `codeql.yml`             | CodeQL (`security-extended`) for TypeScript and workflow files; weekly too             |
+| Workflow / job           | What it enforces                                                                   |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| `ci.yml` → `verify`      | format, typecheck, lint, unit tests, build, `pnpm audit --prod --audit-level high` |
+| `ci.yml` → `integration` | API integration tests against a Postgres service                                   |
+| `codeql.yml`             | CodeQL (`security-extended`) for TypeScript and workflow files; weekly too         |
+| GitHub repo settings     | secret scanning + push protection (blocks pushes that contain secrets)             |
 
 All actions and images are pinned by commit SHA / digest; workflows default to
 `permissions: contents: read`. `renovate.json` keeps pins and dependencies
 current (install the Renovate GitHub app to activate it). Intentional fake
-secrets in tests carry an inline `gitleaks:allow` comment.
+secrets in tests carry an inline `gitleaks:allow` comment for local gitleaks runs.
+
+Container image scanning (Trivy) and SBOMs are not part of PR CI: no workflow
+ships the images yet. Add them to the release/deploy workflow so they scan the
+image that is actually deployed.
 
 Dependency overrides in the root `package.json` (`pnpm.overrides`) pin patched
 transitive versions flagged by `pnpm audit`; remove an entry once the parent
