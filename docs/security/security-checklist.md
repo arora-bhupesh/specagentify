@@ -125,16 +125,16 @@ progress), later stories as named in the product plan.
 
 ### SUPPLY — supply chain, CI and containers
 
-| ID            | Control                                                                         | Status  | Evidence                                                       | Story  |
-| ------------- | ------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------- | ------ |
-| SEC-SUPPLY-01 | Secret scanning with push protection (GitHub, replaces gitleaks in CI)          | done    | GitHub repo settings → Code security                           | S01    |
-| SEC-SUPPLY-02 | `pnpm audit --prod --audit-level high` fails CI                                 | done    | `.github/workflows/ci.yml`                                     | S01    |
-| SEC-SUPPLY-03 | CodeQL analysis for JS/TS                                                       | done    | `.github/workflows/codeql.yml`                                 | S01    |
-| SEC-SUPPLY-04 | Trivy image scan and CycloneDX SBOM artifact for both images                    | planned | — (moved out of PR CI; add to the release workflow)            | deploy |
-| SEC-SUPPLY-05 | Third-party GitHub Actions pinned by SHA; workflows default to `contents: read` | done    | `.github/workflows/ci.yml`, `.github/actions/setup/action.yml` | S01    |
-| SEC-SUPPLY-06 | Renovate dependency updates                                                     | done    | `renovate.json`                                                | S01    |
-| SEC-SUPPLY-07 | Containers run as non-root with healthchecks                                    | done    | `apps/api/Dockerfile`, `apps/web/Dockerfile`                   | S01    |
-| SEC-SUPPLY-08 | Read-only root filesystem in deployment                                         | planned | — (no deployment manifests yet)                                | deploy |
+| ID            | Control                                                                         | Status  | Evidence                                                                                                         | Story  |
+| ------------- | ------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- | ------ |
+| SEC-SUPPLY-01 | Secret scanning with push protection (GitHub, replaces gitleaks in CI)          | done    | GitHub repo settings → Code security                                                                             | S01    |
+| SEC-SUPPLY-02 | `pnpm audit --prod --audit-level high` fails CI                                 | done    | `.github/workflows/ci.yml`                                                                                       | S01    |
+| SEC-SUPPLY-03 | CodeQL analysis for JS/TS                                                       | done    | `.github/workflows/codeql.yml`                                                                                   | S01    |
+| SEC-SUPPLY-04 | Trivy image scan and CycloneDX SBOM artifact for both images                    | planned | — (moved out of PR CI; add to the release workflow)                                                              | deploy |
+| SEC-SUPPLY-05 | Third-party GitHub Actions pinned by SHA; workflows default to `contents: read` | done    | `.github/workflows/ci.yml`, `.github/actions/setup/action.yml`                                                   | S01    |
+| SEC-SUPPLY-06 | Automated dependency update PRs                                                 | planned | — (`renovate.json` removed: the app was never installed; enable Dependabot security updates or install Renovate) | S01    |
+| SEC-SUPPLY-07 | Containers run as non-root with healthchecks                                    | done    | `apps/api/Dockerfile`, `apps/web/Dockerfile`                                                                     | S01    |
+| SEC-SUPPLY-08 | Read-only root filesystem in deployment                                         | planned | — (no deployment manifests yet)                                                                                  | deploy |
 
 ## Per-story Definition of Done
 

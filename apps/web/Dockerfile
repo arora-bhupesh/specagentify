@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Pinned by digest; Renovate keeps them current (renovate.json).
+# Pinned by digest.
 ARG NODE_IMAGE=node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
 ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
 
