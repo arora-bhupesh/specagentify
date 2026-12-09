@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { LoggerModule } from 'nestjs-pino';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { AuthzGuard } from './authz/authz.guard';
@@ -11,12 +9,12 @@ import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
 import { CryptoModule } from './common/crypto/crypto.module';
 import { IdempotencyInterceptor } from './common/idempotency/idempotency.interceptor';
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
-import { buildLoggerParams } from './common/logging/logger.config';
+import { AppLoggerModule } from './common/logging/logger.module';
 import { NetModule } from './common/net/net.module';
 import { RequestContextInterceptor } from './common/request-context/request-context.interceptor';
 import { AppConfigModule } from './config/config.module';
-import type { AppEnv } from './config/env';
 import { HealthModule } from './health/health.module';
+import { OperationsModule } from './jobs/operations/operations.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProjectsModule } from './projects/projects.module';
@@ -26,14 +24,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
 @Module({
   imports: [
     AppConfigModule,
-    LoggerModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<AppEnv, true>) =>
-        buildLoggerParams({
-          level: config.get('LOG_LEVEL', { infer: true }),
-          pretty: config.get('NODE_ENV', { infer: true }) === 'development',
-        }),
-    }),
+    AppLoggerModule,
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     ObservabilityModule,
     PrismaModule,
@@ -45,6 +36,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     AuthzModule,
     WorkspacesModule,
     ProjectsModule,
+    OperationsModule,
     HealthModule,
     StorageModule,
   ],

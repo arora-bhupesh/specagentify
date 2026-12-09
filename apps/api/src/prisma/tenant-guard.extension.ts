@@ -7,6 +7,7 @@ import { Prisma } from '@specagentify/database';
 export const TENANT_MODELS: ReadonlySet<string> = new Set([
   'Project',
   'ProjectEnvironment',
+  'Operation',
 ]);
 
 /** Thrown when a query on a tenant model is not scoped to a workspace. */

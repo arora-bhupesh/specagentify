@@ -66,11 +66,12 @@ export function renderWithProviders(ui: ReactElement, options: Options = {}) {
 export function mockApi(
   handlers: Record<string, (init: RequestInit) => { status?: number; body?: unknown }>,
 ) {
-  const calls: Array<{ key: string; init: RequestInit; headers: Headers }> = [];
+  const calls: Array<{ key: string; url: URL; init: RequestInit; headers: Headers }> =
+    [];
   const fetchMock = async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = new URL(String(input), 'http://localhost');
     const key = `${init.method ?? 'GET'} ${url.pathname.replace(/^\/api/, '')}`;
-    calls.push({ key, init, headers: new Headers(init.headers) });
+    calls.push({ key, url, init, headers: new Headers(init.headers) });
     const handler = handlers[key];
     const { status = 200, body = null } = handler
       ? handler(init)

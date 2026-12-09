@@ -8,12 +8,15 @@ Copy `apps/api/env.example` → `apps/api/.env` (every variable is documented
 there). The API validates env at boot and **refuses to start in production**
 with `DISABLE_AUTH=true`, `OUTBOUND_ALLOW_PRIVATE=true`, an HS256
 `SUPABASE_JWT_SECRET`, missing `SUPABASE_URL`, missing
-`SECRETS_ENCRYPTION_KEYS`, or `CORS_ORIGIN=*` — all problems are listed at once.
+`SECRETS_ENCRYPTION_KEYS`, `CORS_ORIGIN=*`, or a non-TLS `RABBITMQ_URL`
+(`amqp://` instead of `amqps://`) — all problems are listed at once. The
+worker also refuses to start in production without `RABBITMQ_URL`.
 
 ## Scripts
 
 ```bash
-pnpm --filter @specagentify/api dev
+pnpm --filter @specagentify/api dev                # API (port 3000)
+pnpm --filter @specagentify/api dev:worker         # worker (health on 3002); `pnpm dev` runs both
 pnpm --filter @specagentify/api test               # unit (Jest)
 pnpm --filter @specagentify/api test:integration   # real Postgres, see below
 pnpm --filter @specagentify/api build
@@ -25,6 +28,8 @@ pnpm --filter @specagentify/api build
 Each run migrates a throwaway schema (`it_<id>`) and drops it afterwards
 (`KEEP_INTEGRATION_SCHEMA=1` keeps it for inspection). Defaults to the
 compose database (`pnpm db:up`); override with `INTEGRATION_DATABASE_URL`.
+The job suite (`jobs.int-spec.ts`) also needs RabbitMQ (compose, or
+`INTEGRATION_RABBITMQ_URL`); it uses its own topology prefix and deletes it.
 Use `createTestApp([TestController])` to mount test-only controllers.
 
 ## Security primitives (S01) — use these, don't re-invent them
@@ -65,6 +70,40 @@ Guards run in order: rate limit → `SupabaseAuthGuard` (who) → `AuthzGuard`
    `test/integration/tenant-isolation/registry.ts` (attacker in another
    workspace must get 404 with the victim's ids).
 
+## Background jobs (S04) — outbox, worker, Operations
+
+The API **never talks to RabbitMQ**. It writes an `Operation` row and an
+`OutboxMessage` in the caller's transaction; the worker (`main.worker.ts`)
+relays outbox rows to the broker, consumes them, and runs the scheduler.
+ESLint blocks broker imports outside `src/messaging/` and publishing outside
+the relay (D16).
+
+| Need                     | Use                                                                    | Notes                                                                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Define a job             | `defineJob({ type: '<queue>.<name>.v1', operationType, input })`       | Queue = first segment (`import`, `enrichment`, `maintenance`, `notifications`). `input` is a Zod schema; stored on `Operation.input` (≤ 16 KB, refs only). |
+| Start background work    | `outbox.enqueue(tx, job, input, { workspaceId, projectId?, summary })` | **Must** be inside `prisma.$transaction` (compile error otherwise). Rolled back → nothing runs.                                                            |
+| Implement it             | `@Injectable() @JobHandler(job) class X { run(ctx) }`                  | Return small stats (→ `output`, ≤ 16 KB). Register the providing module in `WorkerModule.forRoot({ handlers })`.                                           |
+| Retry or fail            | throw `RetryableJobError` / `NonRetryableJobError`                     | Retries: 10 s / 1 m / 10 m (or `Retry-After`), then FAILED + dead-lettered (admins requeue). Unknown errors retry; their text never reaches users.         |
+| Non-idempotent DB effect | `ctx.once('step', (tx) => …)`                                          | Runs once per operation + step across retries and redeliveries.                                                                                            |
+| Long job                 | `ctx.setProgress(done, total)`, `ctx.throwIfCancelled()`               | Progress bar in the UI; cooperative cancel. Finish within RabbitMQ's 30 min `consumer_timeout` or split the work.                                          |
+
+Delivery is at-least-once; the runner makes it effectively once: every state
+change matches `(status, attempt)`, stale/duplicate messages are acked and
+skipped, and the **reaper** (every minute, advisory-lock leader) restarts runs
+whose heartbeat stopped (worker crash) or whose message was lost. Retention
+(daily) deletes finished operations after `OPERATIONS_RETENTION_DAYS`.
+
+**Adding a job:** contract with `defineJob` → handler with `@JobHandler` →
+handler module in `WorkerModule.forRoot({ handlers })` → enqueue from a
+service inside its transaction → unit-test the handler; add a scenario to
+`jobs.int-spec.ts` if it has new failure modes.
+
+Topology: `sa.jobs` (direct, routing key = queue name) → `sa.import`,
+`sa.enrichment`, `sa.maintenance`, `sa.notifications`; exhausted messages go
+via `sa.jobs.dlx` to `sa.dead` (14 days). Declared on every connect.
+Changing `RABBITMQ_QUEUE_TYPE` on an existing broker fails with
+`PRECONDITION_FAILED`: delete the queues first.
+
 ### Encryption keys
 
 ```bash
@@ -73,7 +112,8 @@ openssl rand -base64 32
 
 Rotation: add a new key id to `SECRETS_ENCRYPTION_KEYS`, set
 `SECRETS_ACTIVE_KID` to it, deploy; old ciphertext still opens. A re-encrypt
-job (S04) rewrites rows where `needsRotation()` is true; then remove the old key.
+job (S07, on the S04 job pipeline) rewrites rows where `needsRotation()` is true;
+then remove the old key.
 
 ### Observability
 
@@ -83,7 +123,9 @@ host/status only; 5xx errors recorded on the request span without bodies,
 headers or query strings). Tag environment/version with
 `OTEL_RESOURCE_ATTRIBUTES`. Logs (pino) are single-line and coloured via
 `pino-pretty` when `NODE_ENV=development`, JSON otherwise, with `traceId` when
-tracing is on, and only the status code of responses; auth headers, cookies,
+tracing is on, and only the status code of responses (the worker logs as
+`OTEL_SERVICE_NAME=specagentify-worker` and emits a `jobs.stats` line every
+minute: outbox backlog, oldest unsent message, dead letters in 24 h); auth headers, cookies,
 idempotency keys, common secret fields and query strings are redacted.
 
 ## Container
@@ -92,6 +134,9 @@ idempotency keys, common secret fields and query strings are redacted.
 production dependencies only, npm/corepack removed, `HEALTHCHECK` on
 `/api/health/live`, no runtime writes — run with `--read-only --cap-drop ALL`.
 Run migrations as a separate release step (`prisma migrate deploy`), not on
-container start.
+container start. The default target is the API; `--target worker` builds the
+worker (same image layers, `dist/main.worker.js`, health on `WORKER_PORT`
+3002). Give the worker a stop grace period of at least 15 s so in-flight jobs
+drain.
 
 Skills: `nestjs-standards`, `prisma-postgres`. Learnings: [`.agents/repos/api/LESSONS.md`](./LESSONS.md).

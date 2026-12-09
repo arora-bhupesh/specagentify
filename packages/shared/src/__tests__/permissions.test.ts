@@ -42,6 +42,7 @@ describe('RBAC matrix', () => {
   it('names the least privileged role holding a permission', () => {
     expect(minimumRoleFor('projects:write')).toBe('EDITOR');
     expect(minimumRoleFor('credentials:write')).toBe('ADMIN');
+    expect(minimumRoleFor('operations:manage')).toBe('ADMIN');
     expect(minimumRoleFor('workspace:manage')).toBe('OWNER');
     expect(minimumRoleFor('workspace:read')).toBe('VIEWER');
   });
@@ -52,6 +53,9 @@ describe('RBAC matrix', () => {
     );
     expect(permissionDeniedReason('projects:write')).toBe(
       'Only owners, admins and editors can create or change projects.',
+    );
+    expect(permissionDeniedReason('operations:manage')).toBe(
+      'Only owners and admins can requeue dead-lettered operations.',
     );
     expect(permissionDeniedReason('workspace:manage')).toBe(
       'Only owners can change workspace settings.',

@@ -54,6 +54,20 @@ COPY --from=builder /app/apps/api/package.json ./apps/api/package.json
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
 WORKDIR /app/apps/api
 USER node
+
+# Background worker: job consumers, outbox relay, scheduler. Same build.
+#   docker build --target worker -f apps/api/Dockerfile .
+# Give it a stop grace period above the 8 s job drain (e.g. 15 s).
+FROM runner AS worker
+ENV OTEL_SERVICE_NAME=specagentify-worker \
+    WORKER_PORT=3002
+EXPOSE 3002
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- "http://127.0.0.1:${WORKER_PORT}/api/health/live" >/dev/null || exit 1
+CMD ["node", "--enable-source-maps", "dist/main.worker.js"]
+
+# HTTP API. Last stage, so it is the default build target.
+FROM runner AS api
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD wget -qO- "http://127.0.0.1:${PORT}/api/health/live" >/dev/null || exit 1

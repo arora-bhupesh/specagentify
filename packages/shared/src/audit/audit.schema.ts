@@ -18,6 +18,9 @@ export const auditActions = [
   'environment.created',
   'environment.updated',
   'environment.deleted',
+  'operation.retried',
+  'operation.requeued',
+  'operation.cancelled',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

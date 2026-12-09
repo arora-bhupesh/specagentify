@@ -14,6 +14,8 @@ export type IsolationFixtures = {
   sharedSlug: string;
   /** Environment of A's `sharedSlug` project. */
   environmentId: string;
+  /** A FAILED operation in A: retry would succeed if isolation broke. */
+  operationId: string;
 };
 
 export type IsolationCase = {
@@ -131,5 +133,36 @@ export const isolationCases: IsolationCase[] = [
     url: () => '/storage/presign-upload',
     body: () => ({ filename: 'spec.yaml', contentType: 'application/yaml' }),
     fromOwnWorkspace: false,
+  },
+  // Operations (S04)
+  {
+    method: 'GET',
+    route: '/operations',
+    url: (f) => `/operations?projectSlug=${f.projectSlug}`,
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'GET',
+    route: '/operations/:id',
+    url: (f) => `/operations/${f.operationId}`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/operations/:id/retry',
+    url: (f) => `/operations/${f.operationId}/retry`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/operations/:id/requeue',
+    url: (f) => `/operations/${f.operationId}/requeue`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/operations/:id/cancel',
+    url: (f) => `/operations/${f.operationId}/cancel`,
+    fromOwnWorkspace: true,
   },
 ];

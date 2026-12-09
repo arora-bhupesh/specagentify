@@ -1,0 +1,111 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, Interval, SchedulerRegistry } from '@nestjs/schedule';
+import { PrismaService } from '../prisma/prisma.service';
+import { ReaperService } from './reaper.service';
+import { RetentionService } from './retention.service';
+
+const REAPER = 'jobs.reaper';
+const RETENTION = 'jobs.retention';
+
+interface JobsStats {
+  outboxBacklog: number;
+  oldestUnsentSeconds: number | null;
+  deadLettered24h: number;
+}
+
+/**
+ * Periodic maintenance in the worker. Every worker runs the timers; a
+ * transaction-scoped Postgres advisory lock makes exactly one of them do the
+ * work per tick (a session lock is unreliable through Prisma's pool). The
+ * lock key includes the schema, so parallel test schemas don't contend.
+ *
+ * Maintenance runs inline rather than as queued jobs: it has no workspace,
+ * hence no `Operation` row, and both tasks are idempotent. A missed tick is
+ * simply caught up by the next one.
+ */
+@Injectable()
+export class SchedulerService {
+  private readonly logger = new Logger(SchedulerService.name);
+  private stopped = false;
+  private readonly active = new Set<Promise<unknown>>();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registry: SchedulerRegistry,
+    private readonly reaper: ReaperService,
+    private readonly retention: RetentionService,
+  ) {}
+
+  @Interval(REAPER, 60_000)
+  reaperTick(): Promise<void> {
+    return this.track(REAPER, async () => {
+      await this.reaper.reap();
+      this.logger.log({ event: 'jobs.stats', ...(await this.stats()) }, 'jobs.stats');
+    });
+  }
+
+  @Cron('17 3 * * *', { name: RETENTION, timeZone: 'UTC' })
+  retentionTick(): Promise<void> {
+    return this.track(RETENTION, async () => {
+      const result = await this.retention.sweep();
+      this.logger.log(
+        { event: 'jobs.retention', ...result },
+        'Retention sweep finished',
+      );
+    });
+  }
+
+  /** Stops the timers and waits for a running tick (shutdown step 1). */
+  async stop(): Promise<void> {
+    this.stopped = true;
+    for (const name of this.registry.getIntervals()) {
+      if (name === REAPER) this.registry.deleteInterval(name);
+    }
+    if (this.registry.doesExist('cron', RETENTION)) {
+      void this.registry.getCronJob(RETENTION).stop();
+    }
+    await Promise.allSettled([...this.active]);
+  }
+
+  /** Runs `task` only if this worker wins the lock for it this tick. */
+  async asLeader(name: string, task: () => Promise<void>): Promise<boolean> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const [row] = await tx.$queryRaw<{ locked: boolean }[]>`
+          SELECT pg_try_advisory_xact_lock(hashtext(current_schema() || ':' || ${name})) AS locked`;
+        if (!row?.locked) return false;
+        await task();
+        return true;
+      },
+      // The lock lives as long as this transaction; the task itself uses
+      // other connections.
+      { maxWait: 5_000, timeout: 15 * 60_000 },
+    );
+  }
+
+  async stats(): Promise<JobsStats> {
+    const [row] = await this.prisma.$queryRaw<JobsStats[]>`
+      SELECT
+        (SELECT count(*) FROM "OutboxMessage" WHERE "sentAt" IS NULL)::int AS "outboxBacklog",
+        (SELECT extract(epoch FROM timezone('UTC', now()) - min("availableAt"))::int
+           FROM "OutboxMessage"
+           WHERE "sentAt" IS NULL AND "availableAt" <= timezone('UTC', now())) AS "oldestUnsentSeconds",
+        (SELECT count(*) FROM "Operation"
+           WHERE "status" = 'FAILED'
+             AND "deadLetteredAt" > timezone('UTC', now()) - interval '1 day')::int AS "deadLettered24h"`;
+    return row ?? { outboxBacklog: 0, oldestUnsentSeconds: null, deadLettered24h: 0 };
+  }
+
+  private async track(name: string, task: () => Promise<void>): Promise<void> {
+    if (this.stopped) return;
+    const run = this.asLeader(name, task).catch((error: unknown) => {
+      this.logger.error({ err: error }, `${name} failed`);
+    });
+    this.active.add(run);
+    try {
+      await run;
+    } finally {
+      this.active.delete(run);
+    }
+  }
+}

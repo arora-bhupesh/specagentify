@@ -30,6 +30,8 @@ export const permissions = [
   /** Request/response payloads in activity. */
   'activity:read:payloads',
   'audit:read',
+  /** Requeue dead-lettered operations (jobs that ran out of retries). */
+  'operations:manage',
 ] as const;
 
 export type Permission = (typeof permissions)[number];
@@ -52,6 +54,7 @@ const admin: readonly Permission[] = [
   'credentials:write',
   'apikeys:manage',
   'audit:read',
+  'operations:manage',
 ];
 
 export const rolePermissions: Readonly<Record<WorkspaceRole, readonly Permission[]>> = {
@@ -115,4 +118,5 @@ const permissionActions: Record<Permission, string> = {
   'activity:read': 'view activity',
   'activity:read:payloads': 'view request and response payloads',
   'audit:read': 'view the audit log',
+  'operations:manage': 'requeue dead-lettered operations',
 };

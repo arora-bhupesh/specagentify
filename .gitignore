@@ -9,6 +9,7 @@ dist
 .DS_Store
 coverage
 apps/api/dist
+apps/api/dist-worker
 apps/web/dist
 packages/database/prisma/generated
 *.tsbuildinfo

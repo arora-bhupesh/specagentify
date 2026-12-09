@@ -26,6 +26,23 @@ services:
       - localstack_data:/var/lib/localstack
       - ./infra/localstack/init-s3.sh:/etc/localstack/init/ready.d/init-s3.sh
 
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: specagentify
+      RABBITMQ_DEFAULT_PASS: specagentify
+    ports:
+      - '55672:5672'
+      - '15672:15672'
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   postgres_data:
   localstack_data:
+  rabbitmq_data:

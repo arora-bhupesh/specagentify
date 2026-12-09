@@ -7,7 +7,7 @@
 | Directory               | npm name                    | Role                                  |
 | ----------------------- | --------------------------- | ------------------------------------- |
 | `apps/web/`             | `@specagentify/web`         | React/Vite SPA                        |
-| `apps/api/`             | `@specagentify/api`         | NestJS HTTP API                       |
+| `apps/api/`             | `@specagentify/api`         | NestJS HTTP API + background worker   |
 | `packages/shared/`      | `@specagentify/shared`      | Types, Zod, constants                 |
 | `packages/database/`    | `@specagentify/database`    | Prisma schema + client                |
 | `packages/tool-engine/` | `@specagentify/tool-engine` | OpenAPI → MCP tool definitions (pure) |
@@ -17,7 +17,7 @@
 ```text
 specagentify/
 ├── apps/
-│   ├── api/src/          # Nest modules
+│   ├── api/src/          # Nest modules (main.ts = API, main.worker.ts = worker)
 │   └── web/src/          # React SPA
 ├── packages/
 │   ├── database/prisma/  # schema + migrations
@@ -25,13 +25,16 @@ specagentify/
 │   └── tool-engine/src/  # OpenAPI → MCP tool definitions (pure)
 ├── docs/agents/          # specs + plans (workflows)
 ├── docs/security/        # living security docs (checklist, threat model, secrets)
-├── docker-compose.yml    # local Postgres + LocalStack
+├── docker-compose.yml    # local Postgres + LocalStack + RabbitMQ
 └── .agents/              # agent skills + LESSONS
 ```
 
 ## Boundaries
 
 - **HTTP only** between `apps/web` and `apps/api`.
+- **Only the worker touches RabbitMQ.** The API hands work over through outbox
+  rows in its own transaction (D16); `src/messaging/` is the only place broker
+  libraries are imported (ESLint).
 - **Web** may depend on `@specagentify/shared` only—not database or Nest code.
 - **API** may depend on `@specagentify/shared` and `@specagentify/database`.
 - **Contracts** for both clients live in `packages/shared`.
@@ -72,6 +75,21 @@ specagentify/
   `usePermission`), `apps/web/src/features/shell/` (app shell, ⌘K),
   `apps/web/src/components/` (design system).
 
+## Background jobs (S04)
+
+- **Two processes, one codebase:** `apps/api/src/main.ts` (HTTP) and
+  `apps/api/src/main.worker.ts` (`WorkerModule`: outbox relay, job consumers,
+  scheduler; HTTP only for `/api/health/*`).
+- **API side:** `apps/api/src/jobs/` — `OutboxService.enqueue(tx, …)`,
+  `OperationLifecycleService` (conditional transitions), Operations API in
+  `jobs/operations/`.
+- **Worker side:** `apps/api/src/messaging/` (connection, topology, publisher,
+  consumer) and `jobs/` (`OutboxRelay`, `JobRunner`, `ReaperService`,
+  `RetentionService`, `SchedulerService`, `WorkerLifecycle`).
+- **Web:** `apps/web/src/features/operations/` (list, detail, retry, cancel,
+  requeue).
+- Design: [`docs/agents/plans/2026-12-09-s04-jobs-and-operations.md`](../docs/agents/plans/2026-12-09-s04-jobs-and-operations.md).
+
 ## Cross-package dependencies
 
 | Consumer               | Producer               | Notes                                              |
@@ -80,6 +98,7 @@ specagentify/
 | `apps/web`             | `apps/api`             | HTTP `/api/*` (dev proxy in Vite)                  |
 | `apps/api`             | `packages/shared`      | DTOs / version constants                           |
 | `apps/api`             | `packages/database`    | Prisma client                                      |
+| `apps/api` (worker)    | RabbitMQ               | `amqplib` via `src/messaging/` only                |
 | `apps/api`             | `packages/tool-engine` | Tool generation, request building, lint (from S05) |
 | `packages/tool-engine` | —                      | Pure; Node built-ins only (`node:crypto`)          |
 | `packages/database`    | —                      | Prisma only                                        |
