@@ -524,6 +524,7 @@ and `search` with identical arguments under one resource).
 | ----------------------- | ----- | ------------------------------------- |
 | Operations per document | 2000  | extras skipped, `too_many_operations` |
 | Schema depth            | 32    | cut with `schema_depth_exceeded`      |
+| Schema nodes per walk   | 20000 | truncated with `schema_too_large`     |
 | Properties per object   | 500   | extras dropped, `too_many_properties` |
 
 **Recursive schemas** (dereferenced documents contain object cycles) are cut at
@@ -535,7 +536,7 @@ the **first re-entry of an ancestor** with
 (`no_paths`, `invalid_document`, `invalid_operation`, `invalid_parameter`,
 `unresolved_ref`, `unsupported_cookie_param`, `ignored_header_param`,
 `unsupported_multipart`, `unsupported_body_content_type`,
-`stripped_invisible_chars`, `recursive_schema`, `schema_depth_exceeded`,
+`stripped_invisible_chars`, `recursive_schema`, `schema_depth_exceeded`, `schema_too_large`,
 `too_many_properties`, `too_many_operations`).
 
 Generation is deterministic: operations are sorted by `(canonicalPath, method)`

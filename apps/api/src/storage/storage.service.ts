@@ -1,10 +1,33 @@
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  GetObjectCommand,
+  NoSuchKey,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import type { AppEnv } from '../config/env';
 
+export class ObjectTooLargeError extends Error {
+  constructor(readonly maxBytes: number) {
+    super(`Object exceeds ${maxBytes} bytes`);
+    this.name = 'ObjectTooLargeError';
+  }
+}
+
+export class ObjectNotFoundError extends Error {
+  constructor() {
+    super('Object not found');
+    this.name = 'ObjectNotFoundError';
+  }
+}
+
+/**
+ * S3 access. Keys are always namespaced by workspace (`workspaces/<id>/…`);
+ * callers that take a key from a client must check that prefix first.
+ */
 @Injectable()
 export class StorageService {
   private readonly client: S3Client;
@@ -45,5 +68,48 @@ export class StorageService {
 
     const uploadUrl = await getSignedUrl(this.client, command, { expiresIn });
     return { uploadUrl, key, expiresIn };
+  }
+
+  /** Reads a whole object, refusing anything over `maxBytes`. */
+  async getObject(key: string, maxBytes: number): Promise<Buffer> {
+    let response;
+    try {
+      response = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket(), Key: key }),
+      );
+    } catch (error) {
+      if (
+        error instanceof NoSuchKey ||
+        (error as { name?: string }).name === 'NoSuchKey'
+      ) {
+        throw new ObjectNotFoundError();
+      }
+      throw error;
+    }
+    if ((response.ContentLength ?? 0) > maxBytes)
+      throw new ObjectTooLargeError(maxBytes);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of response.Body as AsyncIterable<Uint8Array>) {
+      size += chunk.byteLength;
+      if (size > maxBytes) throw new ObjectTooLargeError(maxBytes);
+      chunks.push(Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+  }
+
+  async putObject(key: string, body: Buffer, contentType: string): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket(),
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+      }),
+    );
+  }
+
+  private bucket(): string {
+    return this.config.get('S3_BUCKET', { infer: true });
   }
 }

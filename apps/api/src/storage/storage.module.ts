@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { StorageController } from './storage.controller';
-import { StorageService } from './storage.service';
+import { StorageCoreModule } from './storage-core.module';
 
 @Module({
+  imports: [StorageCoreModule],
   controllers: [StorageController],
-  providers: [StorageService],
 })
 export class StorageModule {}

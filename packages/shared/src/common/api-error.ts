@@ -22,6 +22,11 @@ export const errorCodes = [
   'SERVICE_UNAVAILABLE',
   'OPERATION_NOT_RETRYABLE',
   'OPERATION_NOT_CANCELLABLE',
+  'IMPORT_IN_PROGRESS',
+  'PREVIEW_EXPIRED',
+  'SPEC_INVALID',
+  'SPEC_TOO_LARGE',
+  'SPEC_FETCH_FAILED',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -101,6 +106,31 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 409,
     message: 'This operation has already finished',
     hint: 'Reload to see its final status.',
+  },
+  IMPORT_IN_PROGRESS: {
+    status: 409,
+    message: 'Another import is already running for this project',
+    hint: 'Wait for it to finish (see Operations), then run the preview again.',
+  },
+  PREVIEW_EXPIRED: {
+    status: 409,
+    message: 'This preview is no longer valid',
+    hint: 'Run the preview again to see the current changes.',
+  },
+  SPEC_INVALID: {
+    status: 400,
+    message: 'This is not a valid OpenAPI document',
+    hint: 'Use an OpenAPI 3.x or Swagger 2.0 document in JSON or YAML.',
+  },
+  SPEC_TOO_LARGE: {
+    status: 413,
+    message: 'The spec is too large',
+    hint: 'Specs can be up to 10 MB. Paste is limited to about 900 KB; upload larger files.',
+  },
+  SPEC_FETCH_FAILED: {
+    status: 422,
+    message: 'The spec could not be downloaded',
+    hint: 'Check that the URL is public and returns the spec, or upload the file instead.',
   },
 };
 

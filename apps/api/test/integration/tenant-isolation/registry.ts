@@ -16,6 +16,8 @@ export type IsolationFixtures = {
   environmentId: string;
   /** A FAILED operation in A: retry would succeed if isolation broke. */
   operationId: string;
+  /** An uncommitted import preview of A's `sharedSlug` project. */
+  previewId: string;
 };
 
 export type IsolationCase = {
@@ -24,6 +26,8 @@ export type IsolationCase = {
   route: string;
   url: (f: IsolationFixtures) => string;
   body?: (f: IsolationFixtures) => object;
+  /** Extra headers a real client sends (e.g. Idempotency-Key). */
+  headers?: Record<string, string>;
   /**
    * Also attack from the attacker's own workspace (B header) using A's
    * identifiers. False for routes that address the workspace by path or that
@@ -163,6 +167,29 @@ export const isolationCases: IsolationCase[] = [
     method: 'POST',
     route: '/operations/:id/cancel',
     url: (f) => `/operations/${f.operationId}/cancel`,
+    fromOwnWorkspace: true,
+  },
+  // Imports (S05)
+  {
+    method: 'GET',
+    route: '/projects/:slug/imports',
+    url: (f) => `/projects/${f.projectSlug}/imports`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/imports/preview',
+    url: (f) => `/projects/${f.projectSlug}/imports/preview`,
+    body: () => ({ source: { kind: 'paste', text: '{"openapi":"3.0.0","paths":{}}' } }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/imports/:previewId/commit',
+    // The attacker also has a `sharedSlug` project: the preview id must still 404.
+    url: (f) => `/projects/${f.sharedSlug}/imports/${f.previewId}/commit`,
+    body: () => ({}),
+    headers: { 'Idempotency-Key': 'isolation-commit' },
     fromOwnWorkspace: true,
   },
 ];

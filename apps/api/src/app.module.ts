@@ -14,6 +14,7 @@ import { NetModule } from './common/net/net.module';
 import { RequestContextInterceptor } from './common/request-context/request-context.interceptor';
 import { AppConfigModule } from './config/config.module';
 import { HealthModule } from './health/health.module';
+import { ImportsModule } from './imports/imports.module';
 import { OperationsModule } from './jobs/operations/operations.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -37,6 +38,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     WorkspacesModule,
     ProjectsModule,
     OperationsModule,
+    ImportsModule,
     HealthModule,
     StorageModule,
   ],

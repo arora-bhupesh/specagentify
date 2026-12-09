@@ -46,6 +46,8 @@ COPY --from=prod-deps /app/packages/database/node_modules ./packages/database/no
 COPY --from=prod-deps /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=builder /app/packages/shared/package.json ./packages/shared/package.json
 COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
+COPY --from=builder /app/packages/tool-engine/package.json ./packages/tool-engine/package.json
+COPY --from=builder /app/packages/tool-engine/dist ./packages/tool-engine/dist
 COPY --from=builder /app/packages/database/package.json ./packages/database/package.json
 COPY --from=builder /app/packages/database/dist ./packages/database/dist
 # Schema, migrations and the generated client (incl. the musl query engine).

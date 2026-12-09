@@ -22,7 +22,11 @@ export interface JobContext<Input = unknown> {
    * redeliveries, in one transaction with the marker. Use it for
    * non-idempotent database effects. Returns `undefined` when already done.
    */
-  once<T>(step: string, fn: (tx: JobTx) => Promise<T>): Promise<T | undefined>;
+  once<T>(
+    step: string,
+    fn: (tx: JobTx) => Promise<T>,
+    options?: { timeoutMs?: number },
+  ): Promise<T | undefined>;
 }
 
 /**

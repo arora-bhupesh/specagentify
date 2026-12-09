@@ -299,14 +299,19 @@ export class JobRunner {
         });
         if (row?.cancelRequested) throw new JobCancelledError();
       },
-      once: (step, fn) =>
-        this.prisma.$transaction(async (tx) => {
-          const { count } = await tx.processedMessage.createMany({
-            data: [{ key: `${operation.id}:${step}` }],
-            skipDuplicates: true,
-          });
-          return count === 0 ? undefined : fn(tx);
-        }),
+      once: (step, fn, options) =>
+        this.prisma.$transaction(
+          async (tx) => {
+            const { count } = await tx.processedMessage.createMany({
+              data: [{ key: `${operation.id}:${step}` }],
+              skipDuplicates: true,
+            });
+            return count === 0 ? undefined : fn(tx);
+          },
+          options?.timeoutMs
+            ? { timeout: options.timeoutMs, maxWait: 10_000 }
+            : undefined,
+        ),
     };
   }
 

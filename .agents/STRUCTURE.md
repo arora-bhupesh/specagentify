@@ -90,18 +90,29 @@ specagentify/
   requeue).
 - Design: [`docs/agents/plans/2026-12-09-s04-jobs-and-operations.md`](../docs/agents/plans/2026-12-09-s04-jobs-and-operations.md).
 
+## OpenAPI import (S05)
+
+- **API:** `apps/api/src/imports/` — `spec-parse.ts` (pure parsing/hardening,
+  internal-only `$ref`s), `import-plan.ts` (pure diff + naming), preview and
+  commit request (`ImportsService`), worker apply (`ImportCommitService`,
+  `ImportJobsModule` registered in `main.worker.ts`).
+- **Data:** `Tool` (base ⊕ enrichment ⊕ overrides, D9), `ImportPreview`,
+  `SpecImport`, `Project.toolsVersion`; specs in S3, never Postgres.
+- **Web:** `apps/web/src/features/import/` (Source → Review → Done) under the
+  project's Import tab.
+
 ## Cross-package dependencies
 
-| Consumer               | Producer               | Notes                                              |
-| ---------------------- | ---------------------- | -------------------------------------------------- |
-| `apps/web`             | `packages/shared`      | Shared types and validation                        |
-| `apps/web`             | `apps/api`             | HTTP `/api/*` (dev proxy in Vite)                  |
-| `apps/api`             | `packages/shared`      | DTOs / version constants                           |
-| `apps/api`             | `packages/database`    | Prisma client                                      |
-| `apps/api` (worker)    | RabbitMQ               | `amqplib` via `src/messaging/` only                |
-| `apps/api`             | `packages/tool-engine` | Tool generation, request building, lint (from S05) |
-| `packages/tool-engine` | —                      | Pure; Node built-ins only (`node:crypto`)          |
-| `packages/database`    | —                      | Prisma only                                        |
+| Consumer               | Producer               | Notes                                        |
+| ---------------------- | ---------------------- | -------------------------------------------- |
+| `apps/web`             | `packages/shared`      | Shared types and validation                  |
+| `apps/web`             | `apps/api`             | HTTP `/api/*` (dev proxy in Vite)            |
+| `apps/api`             | `packages/shared`      | DTOs / version constants                     |
+| `apps/api`             | `packages/database`    | Prisma client                                |
+| `apps/api` (worker)    | RabbitMQ               | `amqplib` via `src/messaging/` only          |
+| `apps/api`             | `packages/tool-engine` | Tool generation, naming, lint (imports, S05) |
+| `packages/tool-engine` | —                      | Pure; Node built-ins only (`node:crypto`)    |
+| `packages/database`    | —                      | Prisma only                                  |
 
 When a field or route changes on the API, update **shared + api + web** together
 or document deferral in [`.agents/repos/shared/LESSONS.md`](repos/shared/LESSONS.md).

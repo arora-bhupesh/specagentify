@@ -58,12 +58,30 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       },
     });
 
+    const sharedProject = await prisma.project.findFirstOrThrow({
+      where: { workspaceId: victimWs, slug: sharedSlug },
+    });
+    const importPreview = await prisma.importPreview.create({
+      data: {
+        workspaceId: victimWs,
+        projectId: sharedProject.id,
+        specSha256: '0'.repeat(64),
+        objectKey: `workspaces/${victimWs}/specs/${sharedProject.id}/${'0'.repeat(64)}.json`,
+        sourceKind: 'paste',
+        generateOptions: {},
+        diff: { added: [], changed: [], removed: [], reappeared: [] },
+        baseToolsVersion: 0,
+        expiresAt: new Date(Date.now() + 30 * 60_000),
+      },
+    });
+
     fixtures = {
       workspaceId: victimWs,
       projectSlug,
       sharedSlug,
       environmentId: shared.body.environments[0].id,
       operationId: operation.id,
+      previewId: importPreview.id,
     };
   });
 
@@ -93,6 +111,9 @@ describe('Tenant isolation (generated from the route inventory)', () => {
           testCase.url(fixtures),
           workspace,
         );
+        for (const [name, value] of Object.entries(testCase.headers ?? {})) {
+          req.set(name, `${value}-${workspace}`);
+        }
         return testCase.body ? req.send(testCase.body(fixtures)) : req;
       };
 

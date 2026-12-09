@@ -23,7 +23,9 @@ import { OperationLifecycleService } from '../operation-lifecycle.service';
 type OperationListQuery = z.output<typeof operationListQuerySchema>;
 
 const withProject = { project: { select: { slug: true } } } as const;
-type OperationWithProject = Prisma.OperationGetPayload<{ include: typeof withProject }>;
+export type OperationWithProject = Prisma.OperationGetPayload<{
+  include: typeof withProject;
+}>;
 
 const MAX_CHILDREN = 100;
 
@@ -202,7 +204,8 @@ export class OperationsService {
   }
 }
 
-function toOperation(row: OperationWithProject): Operation {
+/** Wire shape of an operation row (with its project's slug, if any). */
+export function toOperation(row: OperationWithProject): Operation {
   return {
     id: row.id,
     type: row.type,
