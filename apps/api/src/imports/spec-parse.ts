@@ -178,17 +178,32 @@ export function dereferenceInternal(document: SpecDocument): SpecDocument {
     const node = stack.pop();
     if (node === null || typeof node !== 'object' || visited.has(node)) continue;
     visited.add(node);
-    const entries: Array<[string | number, unknown]> = Array.isArray(node)
-      ? node.map((v, i) => [i, v])
-      : Object.entries(node);
-    for (const [key, child] of entries) {
-      const target = resolveRef(document, child);
-      if (target !== undefined) {
-        (node as Record<string | number, unknown>)[key] = target;
-        stack.push(target);
-      } else {
-        stack.push(child);
+    if (Array.isArray(node)) {
+      for (let index = 0; index < node.length; index++) {
+        const target = resolveRef(document, node[index]);
+        if (target !== undefined) node[index] = target;
+        stack.push(target ?? node[index]);
       }
+      continue;
+    }
+    for (const [key, child] of Object.entries(node)) {
+      const target = resolveRef(document, child);
+      if (target === undefined) {
+        stack.push(child);
+        continue;
+      }
+      // Replace an EXISTING own key only, and never through a setter:
+      // defineProperty can't hit `__proto__`, and prototype keys were
+      // already dropped by `harden` (skipped again here for safety).
+      if (DANGEROUS_KEYS.has(key) || !Object.prototype.hasOwnProperty.call(node, key))
+        continue;
+      Object.defineProperty(node, key, {
+        value: target,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+      stack.push(target);
     }
   }
   return document;
