@@ -26,18 +26,27 @@ describe('shared schemas', () => {
     expect(parsed.checks.db?.status).toBe('down');
   });
 
-  it('parses presign request', () => {
+  it('parses presign request for a spec file', () => {
     const parsed = presignUploadRequestSchema.parse({
-      filename: 'doc.pdf',
-      contentType: 'application/pdf',
+      filename: 'openapi.yaml',
+      contentType: 'application/yaml',
     });
-    expect(parsed.filename).toBe('doc.pdf');
+    expect(parsed.filename).toBe('openapi.yaml');
+  });
+
+  it('only presigns JSON/YAML spec uploads', () => {
+    expect(
+      presignUploadRequestSchema.safeParse({
+        filename: 'doc.pdf',
+        contentType: 'application/pdf',
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects unknown keys on presign request', () => {
     const result = presignUploadRequestSchema.safeParse({
-      filename: 'doc.pdf',
-      contentType: 'application/pdf',
+      filename: 'openapi.json',
+      contentType: 'application/json',
       key: 'workspaces/other/uploads/x',
     });
     expect(result.success).toBe(false);

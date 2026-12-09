@@ -8,6 +8,7 @@ module.exports = {
   moduleNameMapper: {
     '^@specagentify/shared$': '<rootDir>/../../packages/shared/src/index.ts',
     '^@specagentify/database$': '<rootDir>/../../packages/database/src/index.ts',
+    '^@specagentify/tool-engine$': '<rootDir>/../../packages/tool-engine/src/index.ts',
   },
   rootDir: '.',
   testMatch: ['<rootDir>/test/integration/**/*.int-spec.ts'],

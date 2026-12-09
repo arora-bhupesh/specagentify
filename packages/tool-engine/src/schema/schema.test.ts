@@ -807,3 +807,36 @@ describe('output schema', () => {
     ).toBe('result');
   });
 });
+
+describe('node budget', () => {
+  /** 30 levels, each with two properties pointing at the SAME next level. */
+  function convergingRefs(levels: number): Record<string, unknown> {
+    let node: Record<string, unknown> = { type: 'string' };
+    for (let i = 0; i < levels; i++) {
+      node = { type: 'object', properties: { left: node, right: node } };
+    }
+    return node;
+  }
+
+  it('truncates schemas whose shared refs would explode exponentially', () => {
+    const o = opts();
+    const started = performance.now();
+    const out = transformSchema(convergingRefs(30), o);
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(JSON.stringify(out)).toContain('(schema too large)');
+    const codes = o.diagnostics.items.map((d) => d.code);
+    expect(codes.filter((c) => c === 'schema_too_large')).toHaveLength(1);
+  });
+
+  it('caps plain copies of shared values too', () => {
+    const started = performance.now();
+    plainCopy(convergingRefs(30), new Set(), 0);
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(LIMITS.maxSchemaNodes).toBe(20_000);
+  });
+
+  it('leaves normal schemas untouched', () => {
+    const out = transformSchema(convergingRefs(5), opts());
+    expect(JSON.stringify(out)).not.toContain('too large');
+  });
+});

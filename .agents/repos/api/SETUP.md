@@ -104,6 +104,27 @@ via `sa.jobs.dlx` to `sa.dead` (14 days). Declared on every connect.
 Changing `RABBITMQ_QUEUE_TYPE` on an existing broker fails with
 `PRECONDITION_FAILED`: delete the queues first.
 
+## OpenAPI import (S05) — `src/imports/`
+
+Two phases. `POST /projects/:slug/imports/preview` loads the spec (upload key
+scoped to the workspace, URL via SafeHttpClient, or paste ≤ 900 KB), parses
+and hardens it (`spec-parse.ts`, pure), stores normalised JSON in S3 under
+`workspaces/<ws>/specs/<projectId>/<sha256>.json`, and saves an
+`ImportPreview` with the diff (30 min). `POST …/:previewId/commit`
+(Idempotency-Key) enqueues `import.openapi-commit.v1`; the worker
+(`ImportCommitService`) regenerates from the stored bytes and applies the diff
+in one transaction, refusing if `Project.toolsVersion` moved.
+
+- Planning is pure and shared by preview and worker: `import-plan.ts`
+  (`analyzeSpec`, `computeImportPlan`). Same bytes + stored options → same
+  names and buckets.
+- Tool names are stable: existing refs keep theirs; new tools are suffixed
+  past every name in the project.
+- Every tool write bumps `Project.toolsVersion` (S11 cache key); a no-op
+  import writes nothing.
+- Integration tests swap `StorageService` for `test/integration/memory-storage.ts`
+  via `createTestApp([], (b) => b.overrideProvider(StorageService).useValue(…))`.
+
 ### Encryption keys
 
 ```bash

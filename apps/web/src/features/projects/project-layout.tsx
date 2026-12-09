@@ -8,6 +8,7 @@ import { useProject } from './api';
 const tabs = [
   { to: '', label: 'Overview', end: true },
   { to: 'tools', label: 'Tools', end: false },
+  { to: 'import', label: 'Import', end: false },
   { to: 'settings', label: 'Settings', end: false },
 ];
 

@@ -20,6 +20,7 @@ import { ProjectsPage } from '@/features/projects/projects-page';
 import { TrashPage } from '@/features/projects/trash-page';
 import { AppShell } from '@/features/shell/app-shell';
 import { ComingSoonPage } from '@/features/shell/coming-soon-page';
+import { ImportPage } from '@/features/import/import-page';
 import { OperationsPage } from '@/features/operations/operations-page';
 import { NotFoundPage } from '@/features/shell/not-found-page';
 import { WorkspaceProvider } from '@/features/workspaces/workspace-context';
@@ -62,6 +63,7 @@ export const routes: RouteObject[] = [
                   />
                 ),
               },
+              { path: 'import', element: <ImportPage /> },
               { path: 'settings', element: <ProjectSettingsPage /> },
             ],
           },

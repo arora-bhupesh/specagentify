@@ -17,6 +17,12 @@ export const MAX_POLICY_BLOCK_PER_TOOL = 1000;
 export const LIMITS = {
   maxOperations: 2000,
   maxSchemaDepth: 32,
+  /**
+   * Nodes visited per schema walk. Dereferenced documents share objects, so a
+   * schema whose branches keep converging on the same `$ref` targets
+   * explodes exponentially; the walk truncates instead.
+   */
+  maxSchemaNodes: 20_000,
   maxPropertiesPerObject: 500,
   maxArgNameLength: 64,
   maxTextLength: 2000,

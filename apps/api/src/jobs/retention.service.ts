@@ -8,11 +8,14 @@ import { PrismaService } from '../prisma/prisma.service';
 const BATCH = 1_000;
 const SENT_OUTBOX_RETENTION_DAYS = 7;
 const PROCESSED_MESSAGE_RETENTION_DAYS = 14;
+/** Uncommitted import previews are useless after expiry; keep a day for support. */
+const EXPIRED_PREVIEW_GRACE_DAYS = 1;
 
 export interface RetentionResult {
   operations: number;
   outboxMessages: number;
   processedMessages: number;
+  importPreviews: number;
   idempotencyRecords: number;
 }
 
@@ -59,8 +62,22 @@ export class RetentionService {
           WHERE "processedAt" < timezone('UTC', now()) - ${PROCESSED_MESSAGE_RETENTION_DAYS}::int * interval '1 day'
           LIMIT ${limit})`,
     );
+    const importPreviews = await this.deleteInBatches(
+      (limit) => this.prisma.$executeRaw`
+        DELETE FROM "ImportPreview" WHERE "id" IN (
+          SELECT "id" FROM "ImportPreview"
+          WHERE "committedAt" IS NULL
+            AND "expiresAt" < timezone('UTC', now()) - ${EXPIRED_PREVIEW_GRACE_DAYS}::int * interval '1 day'
+          LIMIT ${limit})`,
+    );
     const idempotencyRecords = await this.idempotency.purgeExpired();
-    return { operations, outboxMessages, processedMessages, idempotencyRecords };
+    return {
+      operations,
+      outboxMessages,
+      processedMessages,
+      importPreviews,
+      idempotencyRecords,
+    };
   }
 
   private async deleteInBatches(

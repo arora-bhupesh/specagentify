@@ -21,6 +21,7 @@ export {
 export { renderToolDescription } from './description/render';
 export { compactDescription } from './description/wire-compact';
 export { toWireName } from './naming/wire-name';
+export { uniqueCanonicalName } from './naming/canonical-name';
 export {
   renderWireTool,
   type WireContext,
@@ -41,3 +42,4 @@ export {
   type LintResult,
 } from './lint';
 export { sanitizeText } from './util/text';
+export { stableStringify } from './util/json';

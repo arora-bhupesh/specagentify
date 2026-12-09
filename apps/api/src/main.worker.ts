@@ -12,9 +12,11 @@ async function bootstrap(): Promise<void> {
   // Imported lazily so env validation errors reach the handler below.
   const { WorkerModule } = await import('./worker.module');
   const { WorkerLifecycle } = await import('./jobs/worker-lifecycle.service');
-  const app = await NestFactory.create<NestExpressApplication>(WorkerModule.forRoot(), {
-    bufferLogs: true,
-  });
+  const { ImportJobsModule } = await import('./imports/import-jobs.module');
+  const app = await NestFactory.create<NestExpressApplication>(
+    WorkerModule.forRoot({ handlers: [ImportJobsModule] }),
+    { bufferLogs: true },
+  );
   app.useLogger(app.get(PinoLogger));
   app.setGlobalPrefix('api');
 

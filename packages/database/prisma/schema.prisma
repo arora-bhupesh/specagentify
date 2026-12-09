@@ -48,6 +48,9 @@ model Workspace {
   projects        Project[]
   environments    ProjectEnvironment[]
   operations      Operation[]
+  tools           Tool[]
+  importPreviews  ImportPreview[]
+  specImports     SpecImport[]
 }
 
 model WorkspaceMember {
@@ -79,12 +82,18 @@ model Project {
   settings       Json                 @default("{}")
   /// Optimistic concurrency: every update must send the version it read.
   version        Int                  @default(1)
+  /// Bumped in every transaction that changes the project's tools (S05);
+  /// cache key for the MCP server (S11) and staleness check for imports.
+  toolsVersion   Int                  @default(0)
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   /// Soft delete; restorable for 7 days.
   deletedAt      DateTime?
   environments   ProjectEnvironment[]
   operations     Operation[]
+  tools          Tool[]
+  importPreviews ImportPreview[]
+  specImports    SpecImport[]
 
   @@unique([workspaceId, slug])
   /// Target of the environment's composite foreign key (same-tenant guarantee).
@@ -261,4 +270,124 @@ model ProcessedMessage {
   processedAt DateTime @default(now())
 
   @@index([processedAt])
+}
+
+enum ToolSource {
+  OPENAPI
+  MANUAL
+}
+
+enum EnrichmentState {
+  NONE
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+  SKIPPED
+}
+
+/// One MCP tool of a project (S05). Effective definition = base ⊕ enrichment ⊕
+/// overrides (D9). Tenant-owned.
+model Tool {
+  id                   String          @id @default(uuid()) @db.Uuid
+  workspaceId          String          @db.Uuid
+  workspace            Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId            String          @db.Uuid
+  project              Project         @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  createdById          String?         @db.Uuid
+  source               ToolSource
+  /// "GET /pets/{petId}": the re-import match key (D8). Null for manual tools.
+  sourceOperationRef   String?
+  lastImportId         String?         @db.Uuid
+  /// tool-engine contentHash of `base`.
+  contentHash          String?
+  /// Stable once assigned: re-imports never rename an existing tool.
+  canonicalName        String
+  wireName             String
+  method               String
+  canonicalPath        String
+  /// GeneratedTool snapshot from tool-engine.
+  base                 Json
+  /// Accepted enrichment layer (S15).
+  enrichment           Json?
+  /// User edits layer (S06).
+  overrides            Json?
+  enrichmentState      EnrichmentState @default(NONE)
+  enabled              Boolean         @default(true)
+  /// Set when the operation vanished from the spec; the tool is kept, disabled.
+  removedFromSpecAt    DateTime?
+  /// `enabled` at the moment of removal, restored if the operation comes back.
+  enabledBeforeRemoval Boolean?
+  /// tool-engine lint score (0–100); findings are recomputed on read.
+  qualityScore         Int?
+  /// A critical lint finding (e.g. poisoning) disabled it; a human must review.
+  reviewRequired       Boolean         @default(false)
+  version              Int             @default(1)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  @@unique([projectId, sourceOperationRef])
+  @@unique([projectId, canonicalName])
+  @@unique([projectId, wireName])
+  @@index([workspaceId])
+  @@index([projectId, enabled])
+}
+
+/// A computed import diff awaiting confirmation (S05). The spec itself lives
+/// in object storage (`objectKey`), never in Postgres. Tenant-owned.
+model ImportPreview {
+  id               String    @id @default(uuid()) @db.Uuid
+  workspaceId      String    @db.Uuid
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId        String    @db.Uuid
+  project          Project   @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  createdById      String?   @db.Uuid
+  specSha256       String
+  objectKey        String
+  /// upload | url | paste
+  sourceKind       String
+  sourceUrl        String?
+  title            String?
+  specVersion      String?
+  /// Inputs that make regeneration deterministic: { projectSlug,
+  /// includeProjectPrefix, engineVersion }.
+  generateOptions  Json
+  /// Refs per bucket + counts + diagnostics (no spec text beyond tool names).
+  diff             Json
+  /// `Project.toolsVersion` the diff was computed against.
+  baseToolsVersion Int
+  /// Commit choices: { enableNewTools, excludeRefs }.
+  options          Json?
+  committedAt      DateTime?
+  operationId      String?   @db.Uuid
+  expiresAt        DateTime
+  createdAt        DateTime  @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([workspaceId])
+  @@index([expiresAt])
+}
+
+/// History: one row per applied import (S05). Tenant-owned.
+model SpecImport {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId   String    @db.Uuid
+  project     Project   @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  createdById String?   @db.Uuid
+  previewId   String    @unique @db.Uuid
+  title       String?
+  version     String?
+  specSha256  String
+  objectKey   String
+  sourceKind  String
+  sourceUrl   String?
+  /// { added, changed, removed, reappeared, unchanged, excluded }
+  stats       Json
+  operationId String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([workspaceId])
 }

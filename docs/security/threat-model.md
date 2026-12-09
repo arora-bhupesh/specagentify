@@ -103,14 +103,21 @@ check membership + role.
 | `PATCH /api/projects/:slug/environments/:environmentId`  | `projects:write`                          | `updateEnvironmentSchema`    |
 | `DELETE /api/projects/:slug/environments/:environmentId` | `projects:write`                          | —                            |
 | `POST /api/storage/presign-upload`                       | `import:run`                              | `presignUploadRequestSchema` |
+| `GET /api/projects/:slug/imports`                        | `workspace:read`                          | —                            |
+| `POST /api/projects/:slug/imports/preview`               | `import:run`                              | `previewImportSchema`        |
+| `POST /api/projects/:slug/imports/:previewId/commit`     | `import:run` (+ `Idempotency-Key`)        | `commitImportSchema`         |
 | `GET /api/operations`                                    | `workspace:read`                          | `operationListQuerySchema`   |
 | `GET /api/operations/:id`                                | `workspace:read`                          | — (id must be a UUID)        |
 | `POST /api/operations/:id/retry`                         | `import:run`                              | —                            |
 | `POST /api/operations/:id/cancel`                        | `import:run`                              | —                            |
 | `POST /api/operations/:id/requeue`                       | `operations:manage`                       | —                            |
 
-`packages/tool-engine` is a library with no entry points; the API routes that
-call it arrive with S05 (import) and S09/S11 (execution, MCP).
+`packages/tool-engine` is a library with no entry points; the import routes
+(S05) call it, as will execution and MCP (S09/S11). Spec URLs are fetched
+through SafeHttpClient with `purpose: spec.fetch` and no project allowlist
+(the spec host is not an upstream): private and metadata addresses stay
+blocked (SEC-NET-01). The `import.openapi-commit.v1` worker job re-reads the
+stored spec; it never fetches.
 
 Non-HTTP and worker entry points (S04):
 
@@ -150,9 +157,9 @@ grep -rnE "@(Controller|Get|Post|Put|Patch|Delete)\(" apps/api/src --exclude='*.
 | TM-12 | XSS / clickjacking in the web app                                                                                                                 | SEC-NET-06, SEC-INPUT-08                               | Low; `style-src 'unsafe-inline'` remains                                                                                                                   | S02         |
 | TM-13 | Compromised dependency, image or CI action                                                                                                        | SEC-SUPPLY-01 to SEC-SUPPLY-07                         | Medium (inherent)                                                                                                                                          | S01         |
 | TM-14 | Repudiation: no record of who changed what                                                                                                        | SEC-AUDIT-01, SEC-AUDIT-02, SEC-AUDIT-03, SEC-AUDIT-04 | Medium until append-only + full event coverage                                                                                                             | S18         |
-| TM-15 | Malicious OpenAPI spec (YAML bombs, external `$ref`, huge files)                                                                                  | SEC-INPUT-07                                           | Planned                                                                                                                                                    | S05         |
+| TM-15 | Malicious OpenAPI spec (YAML bombs, external `$ref`, huge files)                                                                                  | SEC-INPUT-07                                           | Low; schema node budget bounds shared-ref explosions                                                                                                       | S05         |
 | TM-16 | Tool poisoning: spec text with instructions aimed at client LLMs                                                                                  | SEC-MCP-01                                             | Planned; lint rules exist (S03), wiring is S05/S06; linting can't catch everything — reviewed import                                                       | S03/S05/S06 |
-| TM-17 | Rug pull: upstream spec silently changes a trusted tool                                                                                           | SEC-MCP-02                                             | Planned                                                                                                                                                    | S05         |
+| TM-17 | Rug pull: upstream spec silently changes a trusted tool                                                                                           | SEC-MCP-02                                             | Low; changes need an explicit reviewed commit; scheduled checks (S21) only notify                                                                          | S05         |
 | TM-18 | Confused deputy / over-broad agent access                                                                                                         | SEC-MCP-03, SEC-AUTHN-06, SEC-AUTHN-07                 | Planned                                                                                                                                                    | S10/S19     |
 | TM-19 | Agent triggers destructive upstream actions                                                                                                       | SEC-MCP-04                                             | Planned                                                                                                                                                    | S11/S13     |
 | TM-20 | Prompt injection in upstream responses relayed to agents                                                                                          | SEC-MCP-05                                             | Planned; accepted residual risk, documented to users                                                                                                       | S09/S14     |
@@ -166,3 +173,4 @@ grep -rnE "@(Controller|Get|Post|Put|Patch|Delete)\(" apps/api/src --exclude='*.
 | TM-28 | Secrets or internals leak through job error messages shown in the Operations UI                                                                   | SEC-INPUT-10, SEC-DATA-05                              | Low; handler authors must not put secrets in `RetryableJobError`/`NonRetryableJobError` messages                                                           | S04         |
 | TM-29 | Cross-tenant maintenance SQL (outside the tenant guard) deletes or changes the wrong rows                                                         | SEC-AUTHZ-08                                           | Low; limited to terminal rows by age (retention) and workspace-scoped transitions (reaper); covered by integration tests                                   | S04         |
 | TM-30 | Low-privilege member requeues work an admin parked after exhausted retries                                                                        | SEC-AUTHZ-09                                           | Low                                                                                                                                                        | S04         |
+| TM-31 | Importing another tenant's uploaded file by guessing or crafting an object key                                                                    | SEC-DATA-12                                            | Low; keys are random UUIDs and must match the caller's workspace prefix exactly                                                                            | S05         |

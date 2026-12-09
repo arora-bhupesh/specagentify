@@ -43,10 +43,22 @@ const SCHEMA_MAP_KEYS = new Set([
 ]);
 const TEXT_KEYS = new Set(['description', 'title']);
 
+/** Shared by every node of one walk (see `LIMITS.maxSchemaNodes`). */
+export interface NodeBudget {
+  left: number;
+  reported: boolean;
+}
+
+export const newNodeBudget = (): NodeBudget => ({
+  left: LIMITS.maxSchemaNodes,
+  reported: false,
+});
+
 interface State {
   ancestors: Set<object>;
   depth: number;
   label: string;
+  budget: NodeBudget;
 }
 
 /**
@@ -55,8 +67,12 @@ interface State {
  * first re-entry of an ancestor.
  */
 export function transformSchema(schema: unknown, opts: WalkOptions): JsonSchemaObject {
-  const out = walk(schema, opts, { ancestors: new Set(), depth: 0, label: 'schema' });
-  return out;
+  return walk(schema, opts, {
+    ancestors: new Set(),
+    depth: 0,
+    label: 'schema',
+    budget: newNodeBudget(),
+  });
 }
 
 function report(opts: WalkOptions, code: string, message: string, path: string): void {
@@ -73,6 +89,20 @@ function walk(node: unknown, opts: WalkOptions, state: State): JsonSchemaObject 
   if (node === true) return {};
   if (node === false) return { not: {} };
   if (!isPlainObject(node)) return {};
+
+  state.budget.left -= 1;
+  if (state.budget.left < 0) {
+    if (!state.budget.reported) {
+      state.budget.reported = true;
+      report(
+        opts,
+        'schema_too_large',
+        `Schema has more than ${LIMITS.maxSchemaNodes} nodes; truncated at ${state.label}`,
+        state.label,
+      );
+    }
+    return { description: '(schema too large)' };
+  }
 
   if (typeof node.$ref === 'string' && Object.keys(node).length === 1) {
     report(opts, 'unresolved_ref', `Unresolved $ref ${node.$ref}`, state.label);
@@ -101,7 +131,12 @@ function walk(node: unknown, opts: WalkOptions, state: State): JsonSchemaObject 
   state.ancestors.add(node);
   try {
     const child = (value: unknown, label: string): JsonSchemaObject =>
-      walk(value, opts, { ancestors: state.ancestors, depth: state.depth + 1, label });
+      walk(value, opts, {
+        ancestors: state.ancestors,
+        depth: state.depth + 1,
+        label,
+        budget: state.budget,
+      });
 
     let out: JsonSchemaObject = {};
     const dropped = new Set<string>();
@@ -162,7 +197,7 @@ function walk(node: unknown, opts: WalkOptions, state: State): JsonSchemaObject 
         }
         out[key] = s.text;
       } else {
-        out[key] = plainCopy(value, new Set(), 0);
+        out[key] = plainCopy(value, new Set(), 0, state.budget);
       }
     }
 
@@ -194,7 +229,10 @@ export function plainCopy(
   value: unknown,
   ancestors: Set<object>,
   depth: number,
+  budget: NodeBudget = newNodeBudget(),
 ): unknown {
+  budget.left -= 1;
+  if (budget.left < 0) return undefined;
   if (value === null || typeof value !== 'object') {
     return typeof value === 'function' ||
       typeof value === 'symbol' ||
@@ -206,12 +244,12 @@ export function plainCopy(
   ancestors.add(value);
   try {
     if (Array.isArray(value)) {
-      return value.map((v) => plainCopy(v, ancestors, depth + 1));
+      return value.map((v) => plainCopy(v, ancestors, depth + 1, budget));
     }
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
       if (isDangerousKey(k)) continue;
-      const copied = plainCopy(v, ancestors, depth + 1);
+      const copied = plainCopy(v, ancestors, depth + 1, budget);
       if (copied !== undefined) out[k] = copied;
     }
     return out;
