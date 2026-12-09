@@ -43,9 +43,13 @@ describe('parseEnv', () => {
   });
 
   it('treats blank values as unset', () => {
-    const env = parseEnv({ ...devBase, SUPABASE_URL: '', SENTRY_DSN: '  ' });
+    const env = parseEnv({
+      ...devBase,
+      SUPABASE_URL: '',
+      OTEL_EXPORTER_OTLP_ENDPOINT: '  ',
+    });
     expect(env.SUPABASE_URL).toBeUndefined();
-    expect(env.SENTRY_DSN).toBeUndefined();
+    expect(env.OTEL_EXPORTER_OTLP_ENDPOINT).toBeUndefined();
   });
 
   it('strips a trailing slash from SUPABASE_URL', () => {

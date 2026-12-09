@@ -26,7 +26,6 @@
     "@opentelemetry/instrumentation-nestjs-core": "^0.73.1",
     "@opentelemetry/sdk-node": "^0.302.0",
     "@prisma/instrumentation": "6.19.3",
-    "@sentry/node": "^11.24.0",
     "@specagentify/database": "workspace:*",
     "@specagentify/shared": "workspace:*",
     "helmet": "^8.0.0",
