@@ -32,10 +32,24 @@ function pathOnly(url: string | undefined): string | undefined {
   return url?.split('?')[0];
 }
 
-export function buildLoggerParams(options: { level: string }): Params {
+/** Readable single-line output for local development; JSON everywhere else. */
+const PRETTY_TRANSPORT = {
+  target: 'pino-pretty',
+  options: {
+    singleLine: true,
+    translateTime: 'SYS:HH:MM:ss',
+    ignore: 'pid,hostname',
+  },
+};
+
+export function buildLoggerParams(options: {
+  level: string;
+  pretty?: boolean;
+}): Params {
   return {
     pinoHttp: {
       level: options.level,
+      ...(options.pretty ? { transport: PRETTY_TRANSPORT } : {}),
       redact: { paths: REDACT_PATHS, censor: '[redacted]' },
       genReqId: (req: IncomingMessage, res: ServerResponse) =>
         resolveRequestId(req, res),
@@ -56,6 +70,8 @@ export function buildLoggerParams(options: { level: string }): Params {
           url: pathOnly(req.url),
           userAgent: req.headers?.['user-agent'],
         }),
+        // Status only: response headers are noise (and may carry cookies).
+        res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
       },
       autoLogging: {
         ignore: (req: IncomingMessage) => req.url?.startsWith('/api/health') ?? false,

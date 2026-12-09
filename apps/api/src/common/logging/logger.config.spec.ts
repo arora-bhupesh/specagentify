@@ -66,4 +66,24 @@ describe('logger redaction', () => {
     });
     expect(serialized.url).toBe('/api/x');
   });
+
+  it('logs only the status code of responses', () => {
+    const pinoHttp = buildLoggerParams({ level: 'info' }).pinoHttp as {
+      serializers: { res: (res: unknown) => unknown };
+    };
+    expect(
+      pinoHttp.serializers.res({ statusCode: 200, headers: { 'set-cookie': 'sid=1' } }),
+    ).toEqual({ statusCode: 200 });
+  });
+
+  it('pretty-prints only when asked (development)', () => {
+    const pretty = buildLoggerParams({ level: 'info', pretty: true }).pinoHttp as {
+      transport?: { target: string };
+    };
+    const json = buildLoggerParams({ level: 'info', pretty: false }).pinoHttp as {
+      transport?: unknown;
+    };
+    expect(pretty.transport?.target).toBe('pino-pretty');
+    expect(json.transport).toBeUndefined();
+  });
 });
