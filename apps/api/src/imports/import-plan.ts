@@ -4,15 +4,22 @@
  * worker (commit), so both see the same names and buckets.
  */
 import {
+  type EditableLayer,
   type GeneratedTool,
   generateTools,
   lintTool,
+  resolveEffectiveTool,
   stableStringify,
   TOOL_DEFINITION_SPEC_VERSION,
   toWireName,
   uniqueCanonicalName,
 } from '@specagentify/tool-engine';
-import type { ImportDiagnostic, ImportDiffItem } from '@specagentify/shared';
+import type {
+  ImportDiagnostic,
+  ImportDiffItem,
+  ToolOverrides,
+} from '@specagentify/shared';
+import { overridesToLayer } from '../tools/effective';
 import {
   dereferenceInternal,
   extractServers,
@@ -111,6 +118,8 @@ export interface ExistingTool {
   enabledBeforeRemoval: boolean | null;
   reviewRequired: boolean;
   base: unknown;
+  enrichment?: unknown;
+  overrides?: unknown;
 }
 
 export interface PlannedTool {
@@ -236,14 +245,30 @@ export function enabledOnAdd(candidate: Candidate, choices: CommitChoices): bool
   );
 }
 
+/**
+ * Whether an updated tool needs review: lint of what agents will actually
+ * see (new base ⊕ the user's existing enrichment and overrides), so a tool a
+ * user already fixed with an override isn't flagged on every re-import.
+ */
+export function reviewRequiredAfterUpdate(update: PlannedUpdate): boolean {
+  const { enrichment, overrides } = update.existing;
+  if (!enrichment && !overrides) return update.candidate.reviewRequired;
+  const effective = resolveEffectiveTool(
+    update.candidate.tool,
+    (enrichment as EditableLayer | null) ?? undefined,
+    overridesToLayer(overrides as ToolOverrides | null),
+  );
+  return lintTool(effective).recommendDisabled;
+}
+
 /** Enabled state after a changed tool is updated (poisoning disables it). */
 export function enabledOnChange(update: PlannedUpdate): boolean {
-  return update.candidate.reviewRequired ? false : update.existing.enabled;
+  return reviewRequiredAfterUpdate(update) ? false : update.existing.enabled;
 }
 
 /** Enabled state when a removed operation comes back. */
 export function enabledOnReappear(update: PlannedUpdate): boolean {
-  return update.candidate.reviewRequired
+  return reviewRequiredAfterUpdate(update)
     ? false
     : (update.existing.enabledBeforeRemoval ?? false);
 }

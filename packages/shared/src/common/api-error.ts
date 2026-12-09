@@ -27,6 +27,10 @@ export const errorCodes = [
   'SPEC_INVALID',
   'SPEC_TOO_LARGE',
   'SPEC_FETCH_FAILED',
+  'TOOL_NAME_TAKEN',
+  'TOOL_DEFINITION_UNSAFE',
+  'TOOL_REVIEW_REQUIRED',
+  'TOOL_NOT_DELETABLE',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -126,6 +130,26 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 413,
     message: 'The spec is too large',
     hint: 'Specs can be up to 10 MB. Paste is limited to about 900 KB; upload larger files.',
+  },
+  TOOL_NAME_TAKEN: {
+    status: 409,
+    message: 'Another tool in this project already uses this name',
+    hint: 'Pick a different name.',
+  },
+  TOOL_DEFINITION_UNSAFE: {
+    status: 400,
+    message: 'This change looks like an attempt to instruct the AI agent',
+    hint: 'Describe what the tool does; do not tell the agent what to do or hide instructions.',
+  },
+  TOOL_REVIEW_REQUIRED: {
+    status: 409,
+    message: 'This tool must be reviewed before it can be enabled',
+    hint: 'Check its description and parameters, then mark it as reviewed.',
+  },
+  TOOL_NOT_DELETABLE: {
+    status: 409,
+    message: 'Tools that are still in the spec can’t be deleted',
+    hint: 'Disable it instead; delete it after a re-import removes it from the spec.',
   },
   SPEC_FETCH_FAILED: {
     status: 422,

@@ -20,7 +20,11 @@ export function compactDescription(
   const full = description.trim();
   if (full.length <= MCP_WIRE_DESCRIPTION_BODY_MAX) return { text: full };
 
-  const constraints = sd && sd.constraints.length > 0 ? sd.constraints : undefined;
+  // The structured form only stands in for a description it actually
+  // produced; a hand-written (override) description is truncated instead.
+  const fromStructured = sd !== undefined && renderToolDescription(sd).trim() === full;
+  const constraints =
+    fromStructured && sd.constraints.length > 0 ? sd.constraints : undefined;
   if (sd && constraints) {
     const withoutConstraints = renderToolDescription({ ...sd, constraints: [] }).trim();
     if (withoutConstraints.length <= MCP_WIRE_DESCRIPTION_BODY_MAX) {

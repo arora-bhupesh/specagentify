@@ -19,7 +19,6 @@ export interface EditableLayer {
   tags?: string[];
   intent?: string;
   deprecated?: boolean;
-  enabled?: boolean;
   safety?: Partial<ToolSafety>;
   metadata?: Record<string, unknown>;
   /** MCP argument name → description. */
@@ -37,12 +36,12 @@ export type EffectiveField =
   | 'tags'
   | 'intent'
   | 'deprecated'
-  | 'enabled'
   | 'safety'
   | 'metadata'
   | 'argDescriptions';
 
 export type EffectiveTool = GeneratedToolLike & {
+  /** From the stored tool (a column), never from a layer. */
   enabled: boolean;
   /** Which layer produced each field ("why does this description look like this?"). */
   sources: Record<EffectiveField, LayerSource>;
@@ -90,6 +89,7 @@ export function resolveEffectiveTool(
   base: GeneratedToolLike,
   enrichment?: EnrichmentLayer,
   overrides?: OverrideLayer,
+  options: { enabled?: boolean } = {},
 ): EffectiveTool {
   const sources: Record<EffectiveField, LayerSource> = {
     description: 'generated',
@@ -97,7 +97,6 @@ export function resolveEffectiveTool(
     tags: 'generated',
     intent: 'generated',
     deprecated: 'generated',
-    enabled: 'generated',
     safety: 'generated',
     metadata: 'generated',
     argDescriptions: 'generated',
@@ -134,11 +133,9 @@ export function resolveEffectiveTool(
   const tags = pick('tags', enrichment, overrides);
   const intent = pick('intent', enrichment, overrides);
   const deprecated = pick('deprecated', enrichment, overrides);
-  const enabled = pick('enabled', enrichment, overrides);
   if (tags) sources.tags = tags.source;
   if (intent) sources.intent = intent.source;
   if (deprecated) sources.deprecated = deprecated.source;
-  if (enabled) sources.enabled = enabled.source;
 
   // ---- safety / metadata: per-key merge ----
   const safety: ToolSafety = {
@@ -172,7 +169,7 @@ export function resolveEffectiveTool(
     tags: tags?.value ?? base.tags,
     intent: intent?.value ?? base.intent,
     deprecated: deprecated?.value ?? base.deprecated,
-    enabled: enabled?.value ?? true,
+    enabled: options.enabled ?? true,
     safety,
     metadata,
     mcpInputSchema,

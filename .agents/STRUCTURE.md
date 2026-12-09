@@ -101,6 +101,14 @@ specagentify/
 - **Web:** `apps/web/src/features/import/` (Source → Review → Done) under the
   project's Import tab.
 
+## Tool management (S06)
+
+- **API:** `apps/api/src/tools/` — `effective.ts` (effective + wire rendering,
+  shared with S11), `manual-tool.ts` (builder → OpenAPI → tool-engine),
+  `ToolsService`.
+- **Web:** `apps/web/src/features/tools/` — list with filters and bulk bar,
+  detail tabs (Overview / Schema / Edit), manual tool builder.
+
 ## Cross-package dependencies
 
 | Consumer               | Producer               | Notes                                        |

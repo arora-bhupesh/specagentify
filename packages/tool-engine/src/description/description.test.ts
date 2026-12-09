@@ -180,6 +180,20 @@ describe('compactDescription (wire)', () => {
     expect(out.selectionConstraints).toEqual(['C.']);
   });
 
+  it('never swaps a hand-written description for the structured one', () => {
+    const sd: StructuredDescription = {
+      action: 'list',
+      resource: 'pets',
+      context: 'List the pets in the store. Endpoint: GET /pets.',
+      constraints: ['Query parameters: ' + 'a, '.repeat(60) + 'z.'],
+    };
+    const mine = `My own words about pets. ${'Detail. '.repeat(40)}`;
+    const out = compactDescription(mine, sd);
+    expect(out.text.startsWith('My own words about pets.')).toBe(true);
+    expect(out.text.endsWith('…')).toBe(true);
+    expect(out.selectionConstraints).toBeUndefined();
+  });
+
   it('truncates without constraints when none exist', () => {
     const out = compactDescription('z'.repeat(500));
     expect(out.text).toHaveLength(MCP_WIRE_DESCRIPTION_BODY_MAX);

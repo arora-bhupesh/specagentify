@@ -18,6 +18,7 @@ import {
   type ExistingTool,
   type GenerateOptions,
   type PlannedTool,
+  reviewRequiredAfterUpdate,
 } from './import-plan';
 
 /** Applying ~2,000 tools in one transaction needs more than Prisma's 5 s. */
@@ -36,6 +37,8 @@ export const existingToolSelect = {
   enabledBeforeRemoval: true,
   reviewRequired: true,
   base: true,
+  enrichment: true,
+  overrides: true,
 } satisfies Prisma.ToolSelect;
 
 type ToolRow = Pick<Tool, keyof typeof existingToolSelect>;
@@ -144,8 +147,7 @@ export class ImportCommitService {
           writes += await this.updateTool(tx, workspaceId, update.existing.id, {
             ...this.definition(update, importId),
             enabled: enabledOnChange(update),
-            reviewRequired:
-              update.existing.reviewRequired || update.candidate.reviewRequired,
+            reviewRequired: reviewRequiredAfterUpdate(update),
           });
         }
         for (const update of plan.reappeared) {
@@ -154,8 +156,7 @@ export class ImportCommitService {
           writes += await this.updateTool(tx, workspaceId, update.existing.id, {
             ...this.definition(update, importId),
             enabled: enabledOnReappear(update),
-            reviewRequired:
-              update.existing.reviewRequired || update.candidate.reviewRequired,
+            reviewRequired: reviewRequiredAfterUpdate(update),
             removedFromSpecAt: null,
             enabledBeforeRemoval: null,
           });
