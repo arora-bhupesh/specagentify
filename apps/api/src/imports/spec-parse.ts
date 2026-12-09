@@ -165,48 +165,44 @@ export function normalizedBytes(document: SpecDocument): Buffer {
 }
 
 /**
- * Replaces internal `{ "$ref": "#/…" }` objects with their (shared) targets,
- * in place. External, file and URL refs are left untouched, so tool-engine
- * reports `unresolved_ref` and nothing is ever fetched. Cycles become object
- * cycles, which tool-engine cuts; shared targets are bounded by its node
- * budget. Linear: every node is visited once.
+ * Returns a copy of the document with internal `{ "$ref": "#/…" }` objects
+ * replaced by their targets. Nothing is mutated or written by a spec-chosen
+ * key: objects are rebuilt with `Object.fromEntries` (prototype keys dropped).
+ * External, file and URL refs stay as they are, so tool-engine reports
+ * `unresolved_ref` and nothing is ever fetched. A ref back into a node that is
+ * still being built (a recursive schema) also stays a `$ref`. Each source
+ * node is rebuilt once and shared, so this is linear; tool-engine's node
+ * budget bounds walks over the shared result.
  */
 export function dereferenceInternal(document: SpecDocument): SpecDocument {
-  const visited = new Set<object>();
-  const stack: unknown[] = [document];
-  while (stack.length > 0) {
-    const node = stack.pop();
-    if (node === null || typeof node !== 'object' || visited.has(node)) continue;
-    visited.add(node);
-    if (Array.isArray(node)) {
-      for (let index = 0; index < node.length; index++) {
-        const target = resolveRef(document, node[index]);
-        if (target !== undefined) node[index] = target;
-        stack.push(target ?? node[index]);
-      }
-      continue;
+  const done = new Map<object, unknown>();
+  const active = new Set<object>();
+  const visit = (value: unknown): unknown => {
+    const node = resolveRef(document, value) ?? value;
+    if (node === null || typeof node !== 'object') return node;
+    const cached = done.get(node);
+    if (cached !== undefined) return cached;
+    if (active.has(node)) return value;
+    active.add(node);
+    const rebuilt = Array.isArray(node)
+      ? node.map(visit)
+      : Object.fromEntries(
+          Object.entries(node)
+            .filter(([key]) => !DANGEROUS_KEYS.has(key))
+            .map(([key, child]) => [key, visit(child)]),
+        );
+    active.delete(node);
+    done.set(node, rebuilt);
+    return rebuilt;
+  };
+  try {
+    return visit(document) as SpecDocument;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      throw new SpecInvalidError('The document’s references are nested too deeply.');
     }
-    for (const [key, child] of Object.entries(node)) {
-      const target = resolveRef(document, child);
-      if (target === undefined) {
-        stack.push(child);
-        continue;
-      }
-      // Replace an EXISTING own key only, and never through a setter:
-      // defineProperty can't hit `__proto__`, and prototype keys were
-      // already dropped by `harden` (skipped again here for safety).
-      if (DANGEROUS_KEYS.has(key) || !Object.prototype.hasOwnProperty.call(node, key))
-        continue;
-      Object.defineProperty(node, key, {
-        value: target,
-        writable: true,
-        enumerable: true,
-        configurable: true,
-      });
-      stack.push(target);
-    }
+    throw error;
   }
-  return document;
 }
 
 function resolveRef(document: SpecDocument, value: unknown): unknown {

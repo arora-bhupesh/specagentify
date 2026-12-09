@@ -104,22 +104,10 @@ describe('parseSpecText', () => {
 });
 
 describe('dereferenceInternal', () => {
-  it('inlines internal refs, sharing targets, and survives cycles', () => {
+  it('inlines internal refs, shares targets, and leaves recursion as $ref', () => {
     const doc: Record<string, unknown> = {
       openapi: '3.0.0',
-      paths: {
-        '/n': {
-          get: {
-            responses: {
-              200: {
-                content: {
-                  'application/json': { schema: { $ref: '#/components/schemas/Node' } },
-                },
-              },
-            },
-          },
-        },
-      },
+      paths: {},
       components: {
         schemas: {
           Node: {
@@ -127,6 +115,7 @@ describe('dereferenceInternal', () => {
             properties: {
               child: { $ref: '#/components/schemas/Node' },
               alias: { $ref: '#/components/schemas/Alias' },
+              again: { $ref: '#/components/schemas/Leaf' },
             },
           },
           Alias: { $ref: '#/components/schemas/Leaf' },
@@ -134,14 +123,17 @@ describe('dereferenceInternal', () => {
         },
       },
     };
-    dereferenceInternal(doc);
-    const node = (
-      doc.components as {
-        schemas: Record<string, { properties: Record<string, unknown> }>;
-      }
-    ).schemas.Node!;
-    expect(node.properties.child).toBe(node);
+    const out = dereferenceInternal(doc) as {
+      components: { schemas: Record<string, { properties: Record<string, unknown> }> };
+    };
+    const node = out.components.schemas.Node!;
+    expect(node.properties.child).toEqual({ $ref: '#/components/schemas/Node' });
     expect(node.properties.alias).toEqual({ type: 'string' });
+    expect(node.properties.alias).toBe(node.properties.again);
+    // The input is never mutated.
+    expect((doc.components as typeof out.components).schemas.Alias).toEqual({
+      $ref: '#/components/schemas/Leaf',
+    });
   });
 
   it('never resolves external, file or URL refs (no I/O)', () => {
@@ -154,12 +146,12 @@ describe('dereferenceInternal', () => {
       d: { $ref: '#/__proto__/polluted' },
       e: { $ref: '#/does/not/exist' },
     };
-    dereferenceInternal(doc);
-    expect(doc.a).toEqual({ $ref: '/etc/passwd' });
-    expect(doc.b).toEqual({ $ref: 'http://169.254.169.254/latest/meta-data' });
-    expect(doc.c).toEqual({ $ref: 'other.yaml#/components/schemas/X' });
-    expect(doc.d).toEqual({ $ref: '#/__proto__/polluted' });
-    expect(doc.e).toEqual({ $ref: '#/does/not/exist' });
+    const out = dereferenceInternal(doc);
+    expect(out.a).toEqual({ $ref: '/etc/passwd' });
+    expect(out.b).toEqual({ $ref: 'http://169.254.169.254/latest/meta-data' });
+    expect(out.c).toEqual({ $ref: 'other.yaml#/components/schemas/X' });
+    expect(out.d).toEqual({ $ref: '#/__proto__/polluted' });
+    expect(out.e).toEqual({ $ref: '#/does/not/exist' });
   });
 });
 

@@ -58,10 +58,10 @@ export function generateOptionsFor(project: {
 
 /** `bytes` are the normalised JSON stored in object storage. */
 export function analyzeSpec(bytes: Buffer, options: GenerateOptions): SpecAnalysis {
-  const document = JSON.parse(bytes.toString('utf8')) as SpecDocument;
-  const meta = specMeta(document);
-  const servers = extractServers(document);
-  dereferenceInternal(document);
+  const parsed = JSON.parse(bytes.toString('utf8')) as SpecDocument;
+  const meta = specMeta(parsed);
+  const servers = extractServers(parsed);
+  const document = dereferenceInternal(parsed);
   const result = generateTools(document, {
     projectSlug: options.projectSlug,
     includeProjectPrefix: options.includeProjectPrefix,
