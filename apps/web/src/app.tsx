@@ -31,6 +31,7 @@ import { ToolEdit } from '@/features/tools/tool-edit';
 import { ToolOverview } from '@/features/tools/tool-overview';
 import { ToolSchema } from '@/features/tools/tool-schema';
 import { ToolsPage } from '@/features/tools/tools-page';
+import { CredentialsPage } from '@/features/upstream-auth/credentials-page';
 import { NotFoundPage } from '@/features/shell/not-found-page';
 import { WorkspaceProvider } from '@/features/workspaces/workspace-context';
 import { WorkspaceSettingsPage } from '@/features/workspaces/workspace-settings-page';
@@ -74,6 +75,7 @@ export const routes: RouteObject[] = [
                 ],
               },
               { path: 'import', element: <ImportPage /> },
+              { path: 'credentials', element: <CredentialsPage /> },
               { path: 'settings', element: <ProjectSettingsPage /> },
             ],
           },

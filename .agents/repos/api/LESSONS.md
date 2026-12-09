@@ -6,6 +6,15 @@ Newest first.
 **Lifecycle:** triage storage per [`.agents/MAINTENANCE.md`](../../MAINTENANCE.md);
 promote rule-shaped content into `.agents/skills/api/`.
 
+## 2026-12-09 — CodeQL: never write user-chosen keys into plain objects
+
+`js/remote-property-injection` (high) flags `obj[key] = …`,
+`Object.defineProperty(obj, key, …)` and computed literal keys
+(`{ [key]: … }`) whenever `key` can come from a request (spec keys, argument
+names, paths). Guards like "skip `__proto__`" don't clear it. Build such
+objects from a `Map` and return `Object.fromEntries(map)`, or rebuild with
+`Object.fromEntries(entries.map(…))`; keep fixed keys in a literal list.
+
 ## 2026-12-09 — ESM-only dependencies break Jest (CommonJS)
 
 Node 22 can `require()` an ESM package, so the app runs, but Jest's CommonJS

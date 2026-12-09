@@ -341,6 +341,15 @@ export const toolDetailSchema = toolSummarySchema.extend({
     })
     .nullable(),
   manualDefinition: z.unknown().nullable(),
+  /** Credentials calls will use (default environment), or null. */
+  credential: z
+    .object({
+      id: z.uuid(),
+      name: z.string(),
+      type: z.string(),
+      scope: z.string(),
+    })
+    .nullable(),
 });
 
 export type ToolDetail = z.infer<typeof toolDetailSchema>;

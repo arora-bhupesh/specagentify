@@ -141,6 +141,18 @@ in one transaction, refusing if `Project.toolsVersion` moved.
   `generateTools`, so their argMap matches imports. Only manual tools and
   tools no longer in the spec can be deleted.
 
+## Upstream credentials (S07) — `src/upstream-auth/`
+
+- Secrets are sealed with `SecretBoxService` (AAD from `profileAad(id)`) and
+  leave the API only as `hasSecret` + `secretHint` (`toAuthProfile`).
+- PATCH: omitted `secret` keeps it, `null` clears it, a string replaces it.
+- `AuthResolver.describe()` says which profile applies (no secret);
+  `resolve()` opens it and returns lower-case `headers` / `query` that S09
+  must **set**, overriding any same-named tool argument. It fails closed
+  (`CREDENTIAL_UNAVAILABLE`).
+- The daily `jobs.secret-rotation` tick re-seals rows under the active key;
+  add new sealed tables to `SecretRotationService`.
+
 ### Encryption keys
 
 ```bash
@@ -149,8 +161,8 @@ openssl rand -base64 32
 
 Rotation: add a new key id to `SECRETS_ENCRYPTION_KEYS`, set
 `SECRETS_ACTIVE_KID` to it, deploy; old ciphertext still opens. A re-encrypt
-job (S07, on the S04 job pipeline) rewrites rows where `needsRotation()` is true;
-then remove the old key.
+job (`jobs.secret-rotation`, daily in the worker) re-seals them under the
+active key; once it reports no failures, remove the old key.
 
 ### Observability
 

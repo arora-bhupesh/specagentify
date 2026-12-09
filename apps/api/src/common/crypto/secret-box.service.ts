@@ -47,6 +47,11 @@ export class SecretBoxService {
     return this.keys.activeKid !== null;
   }
 
+  /** Key id new ciphertext is sealed with (null when no keys are set). */
+  get activeKid(): string | null {
+    return this.keys.activeKid;
+  }
+
   seal(plaintext: string, aad: string): string {
     const kid = this.keys.activeKid;
     if (kid === null) {
