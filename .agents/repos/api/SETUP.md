@@ -171,7 +171,7 @@ in one transaction, refusing if `Project.toolsVersion` moved.
 ## Tool execution (S09) — `src/execution/`
 
 - `ExecutionService.execute(call)` is the only way to call an upstream tool
-  (console now, MCP in S11). Tool-level failures are **results**
+  (console and MCP). Tool-level failures are **results**
   (`ExecutionResult.error.code`, typed in shared); it throws only for
   not found / forbidden.
 - Arguments are validated with Ajv 2020 (lenient regexes, OAS formats); a
@@ -185,6 +185,64 @@ in one transaction, refusing if `Project.toolsVersion` moved.
   concurrency (`maxConcurrentCalls`) and a per-origin circuit breaker live in
   memory per instance.
 - Tests talk to a fake upstream on 127.0.0.1 (`OUTBOUND_ALLOW_PRIVATE=true`).
+
+## MCP server (S11) — `src/mcp/`
+
+`POST /mcp/<project-slug>` (outside the `/api` prefix), `Authorization: Bearer
+sa_…`. Stateless Streamable HTTP with JSON responses: one low-level SDK
+`Server` + web-standard transport per request. `GET`/`DELETE` → 405 (no SSE
+stream, no sessions), so there are no `list_changed` notifications: clients
+compare `_meta.specagentify.definitionHash`.
+
+- Access (`McpGuard`): a non-allowlisted `Origin` → 403
+  (`MCP_ALLOWED_ORIGINS`); bad key → 401 with
+  `WWW-Authenticate: Bearer …, resource_metadata="…/.well-known/oauth-protected-resource/mcp/<slug>"`
+  (document served by S19); project not in the key's scope → 404.
+- `tools/list` needs `mcp:tools:list` and shows only the tools the key may
+  call (read-only = GET/HEAD/OPTIONS). 200 per page; cursors expire when
+  `toolsVersion` or the key's capabilities change.
+- `ToolRegistryCache` keeps each project's wire tools in memory keyed by
+  `Project.toolsVersion`: **every tool write must bump it** or agents keep
+  seeing the old list. Wire JSON = the S06 preview (`renderWireTool`).
+- `tools/call` → `ExecutionService` (S09), mapped to MCP results: failures,
+  output-schema mismatches and over-cap structured results are `isError`
+  results with code, message and hint; long text is cut at
+  `MCP_MAX_RESULT_CHARS` with a notice. Handler exceptions never reach the
+  agent (`-32603 Internal error (request <id>)`).
+- Limits (in memory, per instance): `MCP_RATE_LIMIT_PER_MINUTE` per key
+  (HTTP 429, throttler `mcp`), `MCP_TOOL_RATE_LIMIT_PER_MINUTE` per key and
+  tool (`RATE_LIMITED` result), 10 concurrent calls per key, 6 000 requests
+  per IP per minute.
+- Shutdown: Nest's `app.close()` stops accepting and waits for in-flight
+  requests; calls are bounded by the project timeout.
+- Why the web-standard transport: the SDK's Node wrapper loads `hono`, which
+  is ESM-only and breaks Jest.
+
+### Connecting a client
+
+```bash
+# Claude Code
+claude mcp add --transport http pets http://localhost:3000/mcp/pets \
+  --header "Authorization: Bearer sa_test_…"
+# MCP Inspector (CLI)
+npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp/pets \
+  --transport http --header "Authorization: Bearer sa_test_…" --method tools/list
+```
+
+Cursor (`.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "pets": {
+      "url": "http://localhost:3000/mcp/pets",
+      "headers": { "Authorization": "Bearer sa_test_…" }
+    }
+  }
+}
+```
+
+A browser-based client must have its origin in `MCP_ALLOWED_ORIGINS`.
 
 ### Encryption keys
 

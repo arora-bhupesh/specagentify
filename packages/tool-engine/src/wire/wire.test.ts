@@ -6,6 +6,7 @@ import { renderToolDescription } from '../description/render';
 import { definitionHash } from './definition-hash';
 import { renderWireTool } from './render-wire-tool';
 import { shapeOutput } from './shape-output';
+import { wireSafeSchema } from './wire-schema';
 
 const pets = () => generate('petstore-3.0').tools;
 const base = () => toolByRef(pets(), 'GET /pets');
@@ -154,8 +155,8 @@ describe('renderWireTool', () => {
     const t = base();
     const wire = renderWireTool(t);
     expect(wire.name).toBe('petstore_pets_list');
-    expect(wire.inputSchema).toBe(t.mcpInputSchema);
-    expect(wire.outputSchema).toBe(t.mcpOutputSchema);
+    expect(wire.inputSchema).toEqual(t.mcpInputSchema);
+    expect(wire.outputSchema).toEqual(t.mcpOutputSchema);
     expect(wire.annotations).toEqual({
       readOnlyHint: true,
       openWorldHint: true,
@@ -393,6 +394,59 @@ describe('shapeOutput', () => {
     ]);
     expect(shapeOutput(list.outputWrap, [{ id: 1 }]).structured).toEqual({
       items: [{ id: 1 }],
+    });
+  });
+});
+
+describe('wireSafeSchema', () => {
+  it('turns OAS 3.0 boolean exclusive bounds into the numeric form', () => {
+    expect(
+      wireSafeSchema({
+        type: 'object',
+        properties: {
+          age: { type: 'integer', minimum: 0, exclusiveMinimum: true },
+          score: { type: 'number', maximum: 10, exclusiveMaximum: false },
+          bad: { type: 'number', exclusiveMaximum: true },
+        },
+      }),
+    ).toEqual({
+      type: 'object',
+      properties: {
+        age: { type: 'integer', exclusiveMinimum: 0 },
+        score: { type: 'number', maximum: 10 },
+        bad: { type: 'number' },
+      },
+    });
+  });
+
+  it('drops patterns that are not valid unicode regexes and keeps the rest', () => {
+    const out = wireSafeSchema({
+      type: 'object',
+      properties: {
+        ok: { type: 'string', pattern: '^[a-z]+$' },
+        broken: { type: 'string', pattern: '^[\\w-.]+$' },
+      },
+      default: { pattern: '(' },
+    });
+    expect(out.properties).toEqual({
+      ok: { type: 'string', pattern: '^[a-z]+$' },
+      broken: { type: 'string' },
+    });
+    expect(out.default).toEqual({ pattern: '(' });
+  });
+
+  it('is applied to the wire schemas', () => {
+    const t = base();
+    const wire = renderWireTool({
+      ...t,
+      mcpInputSchema: {
+        type: 'object',
+        properties: { n: { type: 'integer', minimum: 1, exclusiveMinimum: true } },
+      },
+    });
+    expect(wire.inputSchema).toEqual({
+      type: 'object',
+      properties: { n: { type: 'integer', exclusiveMinimum: 1 } },
     });
   });
 });

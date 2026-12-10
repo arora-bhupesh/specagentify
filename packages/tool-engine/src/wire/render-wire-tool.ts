@@ -9,6 +9,7 @@ import {
 import type { JsonSchemaObject } from '../types';
 import { isPlainObject } from '../util/json';
 import { definitionHash } from './definition-hash';
+import { wireSafeSchema } from './wire-schema';
 
 export interface WireTool {
   name: string;
@@ -200,19 +201,23 @@ export function renderWireTool(t: GeneratedToolLike, ctx: WireContext = {}): Wir
     (policy ? `\n\n--- Policy ---\n${policy}` : '');
 
   const annotations = toMcpAnnotations(t.safety);
+  const inputSchema = wireSafeSchema(t.mcpInputSchema);
+  const outputSchema = t.mcpOutputSchema
+    ? wireSafeSchema(t.mcpOutputSchema)
+    : undefined;
   const hash = definitionHash({
     name: t.wireName,
     description,
-    inputSchema: t.mcpInputSchema,
-    outputSchema: t.mcpOutputSchema,
+    inputSchema,
+    outputSchema,
     annotations,
   });
 
   return {
     name: t.wireName,
     description,
-    inputSchema: t.mcpInputSchema,
-    ...(t.mcpOutputSchema ? { outputSchema: t.mcpOutputSchema } : {}),
+    inputSchema,
+    ...(outputSchema ? { outputSchema } : {}),
     annotations,
     _meta: { specagentify: buildMeta(t, compacted.selectionConstraints, hash) },
   };

@@ -29,6 +29,7 @@ export {
 } from './wire/render-wire-tool';
 export { shapeOutput, type ShapedOutput } from './wire/shape-output';
 export { definitionHash } from './wire/definition-hash';
+export { wireSafeSchema } from './wire/wire-schema';
 export {
   toMcpAnnotations,
   formatSafetyPrefix,

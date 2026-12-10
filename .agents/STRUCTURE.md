@@ -133,6 +133,16 @@ specagentify/
   (`ToolInvocation` rows). Redaction helpers: `apps/api/src/common/redaction.ts`.
 - **Web:** `apps/web/src/features/tools/try-it.tsx` (tool detail "Try it" tab).
 
+## MCP server (S11)
+
+- **API:** `apps/api/src/mcp/` — `McpController` (`POST /mcp/:projectSlug`,
+  outside `/api`), `McpGuard` (origin → key → project scope), `McpService`
+  (per-request SDK `Server`, `tools/list` + `tools/call`),
+  `ToolRegistryCache` (wire tools per `toolsVersion`), pure
+  `call-result.mapper.ts`, `instructions.builder.ts`, `rate-limiter.ts`,
+  `mcp-throttle.ts` (per-key throttler). Wire schemas are made client-safe
+  by tool-engine `wireSafeSchema`.
+
 ## Cross-package dependencies
 
 | Consumer               | Producer               | Notes                                        |
