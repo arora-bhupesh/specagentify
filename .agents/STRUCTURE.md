@@ -133,6 +133,17 @@ specagentify/
   (`ToolInvocation` rows). Redaction helpers: `apps/api/src/common/redaction.ts`.
 - **Web:** `apps/web/src/features/tools/try-it.tsx` (tool detail "Try it" tab).
 
+## Activity log (S12)
+
+- **API:** `apps/api/src/activity/` — `ActivityController`/`ActivityService`
+  (list, detail, export, stats), `activity-csv.ts`; payload redaction in
+  `common/redaction.ts` (`redactPayload`), storage in
+  `execution/invocation-recorder.service.ts`, retention in
+  `jobs/retention.service.ts`.
+- **Web:** `apps/web/src/features/activity/` (workspace page + project tab,
+  filters in the URL, detail dialog with replay into Try it); settings in
+  `features/projects/general-settings-form.tsx`.
+
 ## MCP server (S11)
 
 - **API:** `apps/api/src/mcp/` — `McpController` (`POST /mcp/:projectSlug`,

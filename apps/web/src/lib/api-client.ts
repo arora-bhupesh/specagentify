@@ -71,7 +71,11 @@ export type ApiRequestInit = Omit<RequestInit, 'body'> & {
   workspaceId?: string | null;
 };
 
-export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
+async function send(
+  path: string,
+  init: ApiRequestInit,
+  accept: string,
+): Promise<Response> {
   const { body, workspaceId, ...rest } = init;
   const base = webEnv.VITE_API_BASE_URL.replace(/\/$/, '');
   const url = `${base}${path.startsWith('/') ? path : `/${path}`}`;
@@ -80,28 +84,42 @@ export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Prom
     headers.set(key, value);
   if (workspaceId) headers.set(WORKSPACE_HEADER, workspaceId);
   if (body !== undefined) headers.set('Content-Type', 'application/json');
-  headers.set('Accept', 'application/json');
-
-  const response = await fetch(url, {
+  headers.set('Accept', accept);
+  return fetch(url, {
     ...rest,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+
+function errorFrom(response: Response, json: unknown): ApiClientError {
+  const parsed = apiErrorSchema.safeParse(json);
+  if (parsed.success) return new ApiClientError(parsed.data);
+  return new ApiClientError({
+    statusCode: response.status,
+    code: response.status >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST',
+    message: response.statusText || 'Request failed',
+    requestId: response.headers.get('x-request-id') ?? 'unknown',
+  });
+}
+
+export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
+  const response = await send(path, init, 'application/json');
   const text = await response.text();
   const json = text ? parseJson(text) : null;
-
-  if (!response.ok) {
-    const parsed = apiErrorSchema.safeParse(json);
-    if (parsed.success) {
-      throw new ApiClientError(parsed.data);
-    }
-    throw new ApiClientError({
-      statusCode: response.status,
-      code: response.status >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST',
-      message: response.statusText || 'Request failed',
-      requestId: response.headers.get('x-request-id') ?? 'unknown',
-    });
-  }
-
+  if (!response.ok) throw errorFrom(response, json);
   return json as T;
+}
+
+/** A file from the API (exports), with the same auth and errors as `apiFetch`. */
+export async function apiDownload(
+  path: string,
+  init: ApiRequestInit = {},
+): Promise<Blob> {
+  const response = await send(path, init, '*/*');
+  if (!response.ok) {
+    const text = await response.text();
+    throw errorFrom(response, text ? parseJson(text) : null);
+  }
+  return response.blob();
 }

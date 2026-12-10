@@ -37,6 +37,7 @@ export const auditActions = [
   'apikey.rotated',
   'apikey.revoked',
   'apikey.deleted',
+  'activity.exported',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

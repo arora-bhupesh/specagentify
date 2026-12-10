@@ -531,7 +531,8 @@ model ToolInvocation {
   requestId        String?
   createdAt        DateTime         @default(now())
 
-  @@index([projectId, createdAt])
-  @@index([workspaceId, createdAt])
+  /// Keyset order of the activity list (S12): (createdAt, id) descending.
+  @@index([projectId, createdAt, id])
+  @@index([workspaceId, createdAt, id])
   @@index([toolId, createdAt])
 }

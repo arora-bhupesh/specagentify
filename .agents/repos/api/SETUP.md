@@ -186,6 +186,28 @@ in one transaction, refusing if `Project.toolsVersion` moved.
   memory per instance.
 - Tests talk to a fake upstream on 127.0.0.1 (`OUTBOUND_ALLOW_PRIVATE=true`).
 
+## Activity log (S12) — `src/activity/`, `InvocationRecorder`
+
+- Every tool call writes a `ToolInvocation` row (`InvocationRecorder`).
+  Payloads only when the project's `settings.logPayloads` is on (default
+  off); then `redactPayload` (credential and PII keys, the call's credential
+  header/query names, `settings.redactPaths`, credential-looking values,
+  echoes), cap at `payloadCapKb`, and optional SecretBox sealing
+  (`encryptPayloads`, AAD `ToolInvocation:<id>:input|output`). A seal
+  failure stores no payload, never plaintext.
+- Project settings updates use `projectSettingsPatchSchema` (only the keys
+  sent). Never `.partial()` a schema with defaults for a PATCH: Zod fills the
+  defaults in and resets the other settings.
+- `GET /api/activity` (filters + keyset on `(createdAt, id)`), `/:id`
+  (payloads only with `activity:read:payloads`), `/export` (metadata only,
+  CSV/JSON, ≤ 10 000 rows, streamed, audited `activity.exported`), `/stats`
+  (S16). Indexes `(workspaceId|projectId, createdAt, id)`.
+- Retention: the daily `RetentionService` sweep deletes rows older than each
+  project's `activityRetentionDays` (5 000-row batches). Past ~10M rows the
+  next step is monthly partitioning.
+- Activity rows are not re-sealed on key rotation: keep retired encryption
+  keys at least 365 days.
+
 ## MCP server (S11) — `src/mcp/`
 
 `POST /mcp/<project-slug>` (outside the `/api` prefix), `Authorization: Bearer

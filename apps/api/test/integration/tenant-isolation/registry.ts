@@ -26,6 +26,8 @@ export type IsolationFixtures = {
   sharedProjectId: string;
   /** An agent API key in A, scoped to `sharedSlug`. */
   apiKeyId: string;
+  /** A tool invocation (activity row, with a payload) in A. */
+  invocationId: string;
 };
 
 export type IsolationCase = {
@@ -327,6 +329,32 @@ export const isolationCases: IsolationCase[] = [
     method: 'DELETE',
     route: '/api-keys/:id',
     url: (f) => `/api-keys/${f.apiKeyId}`,
+    fromOwnWorkspace: true,
+  },
+  // Activity (S12)
+  {
+    method: 'GET',
+    route: '/activity',
+    // The slug exists only in A: from B it must 404, never list A's rows.
+    url: (f) => `/activity?projectSlug=${f.projectSlug}`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'GET',
+    route: '/activity/export',
+    url: (f) => `/activity/export?projectSlug=${f.projectSlug}`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'GET',
+    route: '/activity/stats',
+    url: (f) => `/activity/stats?projectSlug=${f.projectSlug}`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'GET',
+    route: '/activity/:id',
+    url: (f) => `/activity/${f.invocationId}`,
     fromOwnWorkspace: true,
   },
 ];

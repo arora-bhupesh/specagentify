@@ -1,6 +1,7 @@
 import { executionErrorCatalogue, type ExecutionResult } from '@specagentify/shared';
 import { Play } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Can } from '@/components/can';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyButton } from '@/components/copy-button';
@@ -9,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import type { ReplayState } from '@/features/activity/activity-detail-dialog';
 import { useProject } from '@/features/projects/api';
 import { describeError } from '@/lib/error-actions';
 import { formatDuration } from '@/lib/format';
@@ -107,8 +109,11 @@ export function ToolTryIt({ initialArgs }: { initialArgs?: Record<string, unknow
   const project = useProject(slug);
   const execute = useExecuteTool(slug, tool.id);
   const ids = { args: useId(), env: useId() };
+  // A replay from the activity log arrives in router state (never the URL:
+  // arguments can hold personal data).
+  const replay = (useLocation().state as Partial<ReplayState> | null)?.replay;
   const [argsText, setArgsText] = useState(() =>
-    JSON.stringify(initialArgs ?? {}, null, 2),
+    JSON.stringify(replay?.args ?? initialArgs ?? {}, null, 2),
   );
   const [environmentId, setEnvironmentId] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -160,6 +165,13 @@ export function ToolTryIt({ initialArgs }: { initialArgs?: Record<string, unknow
         <h2 id={`${ids.args}-title`} className="text-sm font-semibold">
           Arguments
         </h2>
+        {replay && (
+          <p role="status" className="rounded-md border bg-muted/50 p-3 text-sm">
+            Replaying a logged call.
+            {replay.masked.length > 0 &&
+              ` Re-enter the values that were redacted: ${replay.masked.join(', ')}.`}
+          </p>
+        )}
         {examples.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-muted-foreground">Examples:</span>

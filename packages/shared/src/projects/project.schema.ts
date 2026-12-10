@@ -58,17 +58,53 @@ export function slugify(name: string): string {
     : slug;
 }
 
+export const MAX_REDACT_PATHS = 50;
+
+/** `customer.email`, `items.*.ssn`: segments of letters, digits, `_`, `-` or `*`. */
+export const redactPathSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(
+    /^(\*|[\w-]+)(\.(\*|[\w-]+))*$/,
+    'Use dot paths like customer.email or items.*.ssn',
+  );
+
+/** Each setting's rule, without defaults (shared by the full and patch schemas). */
+const settingRules = {
+  /** Upstream request timeout per tool call. */
+  requestTimeoutMs: z.number().int().min(1_000).max(120_000),
+  /** Concurrent upstream calls for this project. */
+  maxConcurrentCalls: z.number().int().min(1).max(100),
+  /** How long activity rows are kept. */
+  activityRetentionDays: z.number().int().min(1).max(365),
+  /** Store redacted request/response bodies in activity. */
+  logPayloads: z.boolean(),
+  /** Largest stored payload per side, in KB (larger ones keep a preview). */
+  payloadCapKb: z.number().int().min(1).max(512),
+  /** Extra fields to redact: dot paths, `*` = any key or array index. */
+  redactPaths: z.array(redactPathSchema).max(MAX_REDACT_PATHS),
+  /** Encrypt stored payloads at rest (needs encryption keys). */
+  encryptPayloads: z.boolean(),
+};
+
 /** Typed `Project.settings`. Later stories add keys with defaults. */
 export const projectSettingsSchema = z.object({
-  /** Upstream request timeout per tool call. */
-  requestTimeoutMs: z.number().int().min(1_000).max(120_000).default(30_000),
-  /** Concurrent upstream calls for this project. */
-  maxConcurrentCalls: z.number().int().min(1).max(100).default(10),
-  /** How long activity rows are kept. */
-  activityRetentionDays: z.number().int().min(1).max(90).default(30),
-  /** Store redacted request/response bodies in activity. */
-  logPayloads: z.boolean().default(false),
+  requestTimeoutMs: settingRules.requestTimeoutMs.default(30_000),
+  maxConcurrentCalls: settingRules.maxConcurrentCalls.default(10),
+  activityRetentionDays: settingRules.activityRetentionDays.default(30),
+  logPayloads: settingRules.logPayloads.default(false),
+  payloadCapKb: settingRules.payloadCapKb.default(64),
+  redactPaths: settingRules.redactPaths.default([]),
+  encryptPayloads: settingRules.encryptPayloads.default(false),
 });
+
+/**
+ * A settings update: only the keys sent. (A `.partial()` of the schema above
+ * would fill in every default and reset settings the client didn't send.)
+ */
+export const projectSettingsPatchSchema = z.object(settingRules).partial().strict();
 
 export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
 
@@ -239,7 +275,7 @@ export const updateProjectSchema = z
     name: projectNameSchema.optional(),
     description: descriptionSchema.optional(),
     toolNamePrefix: z.boolean().optional(),
-    settings: projectSettingsSchema.partial().strict().optional(),
+    settings: projectSettingsPatchSchema.optional(),
   })
   .strict();
 

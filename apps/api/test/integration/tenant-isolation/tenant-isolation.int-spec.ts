@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { listRoutes } from '../../../src/authz/route-inventory';
 import { PrismaService } from '../../../src/prisma/prisma.service';
 import { clientFor, newUser, type TestClient, useHs256Auth } from '../auth-helpers';
@@ -95,6 +95,20 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       .send({ name: 'Victim agent', projects: [{ projectId: sharedProject.id }] })
       .expect(201);
 
+    const invocation = await prisma.toolInvocation.create({
+      data: {
+        id: randomUUID(),
+        workspaceId: victimWs,
+        projectId: sharedProject.id,
+        toolId: victimTool.body.id,
+        toolNameSnapshot: 'victim_tool',
+        caller: 'CONSOLE',
+        ok: true,
+        durationMs: 1,
+        input: { note: 'victim payload' },
+      },
+    });
+
     fixtures = {
       workspaceId: victimWs,
       projectSlug,
@@ -106,6 +120,7 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       profileId: victimProfile.body.id,
       sharedProjectId: sharedProject.id,
       apiKeyId: victimKey.body.apiKey.id,
+      invocationId: invocation.id,
     };
   });
 

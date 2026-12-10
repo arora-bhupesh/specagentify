@@ -1,3 +1,4 @@
+import { SecretBoxService } from '../common/crypto/secret-box.service';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { type Prisma } from '@specagentify/database';
@@ -55,6 +56,7 @@ export class ProjectsService {
     private readonly prisma: PrismaService,
     private readonly access: ProjectAccessService,
     private readonly audit: AuditService,
+    private readonly secretBox: SecretBoxService,
     config: ConfigService<AppEnv, true>,
   ) {
     this.isProduction = config.get('NODE_ENV', { infer: true }) === 'production';
@@ -211,6 +213,9 @@ export class ProjectsService {
       fields.push('toolNamePrefix');
     }
     if (input.settings !== undefined) {
+      if (input.settings.encryptPayloads === true && !this.secretBox.isConfigured) {
+        throw new AppException('ENCRYPTION_NOT_CONFIGURED');
+      }
       data.settings = { ...parseProjectSettings(project.settings), ...input.settings };
       fields.push(...Object.keys(input.settings).map((key) => `settings.${key}`));
     }

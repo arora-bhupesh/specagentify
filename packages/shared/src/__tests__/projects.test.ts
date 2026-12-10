@@ -5,6 +5,7 @@ import {
   createProjectSchema,
   hostPatternSchema,
   projectSettingsSchema,
+  redactPathSchema,
   projectSlugSchema,
   slugify,
   updateProjectSchema,
@@ -93,7 +94,31 @@ describe('write schemas', () => {
       maxConcurrentCalls: 10,
       activityRetentionDays: 30,
       logPayloads: false,
+      payloadCapKb: 64,
+      redactPaths: [],
+      encryptPayloads: false,
     });
     expect(projectSettingsSchema.parse({ logPayloads: true }).logPayloads).toBe(true);
+  });
+
+  it('updates only the settings that were sent (no defaults filled in)', () => {
+    const parsed = updateProjectSchema.parse({
+      version: 1,
+      settings: { requestTimeoutMs: 5_000 },
+    });
+    expect(parsed.settings).toEqual({ requestTimeoutMs: 5_000 });
+  });
+
+  it('accepts dot paths with wildcards for redaction and rejects others', () => {
+    for (const path of ['customer.email', 'items.*.ssn', 'x-trace', '*']) {
+      expect(redactPathSchema.safeParse(path).success).toBe(true);
+    }
+    for (const path of ['', 'a..b', '.a', 'a.', 'a b', '/a/b', 'a[0]']) {
+      expect(redactPathSchema.safeParse(path).success).toBe(false);
+    }
+    expect(
+      projectSettingsSchema.safeParse({ activityRetentionDays: 366 }).success,
+    ).toBe(false);
+    expect(projectSettingsSchema.safeParse({ payloadCapKb: 513 }).success).toBe(false);
   });
 });

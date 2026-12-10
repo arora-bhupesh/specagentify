@@ -2,12 +2,19 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   permissionDeniedReason,
   type ProjectDetail,
+  MAX_REDACT_PATHS,
   projectNameSchema,
+  redactPathSchema,
   type UpdateProjectInput,
 } from '@specagentify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import {
+  type Control,
+  Controller,
+  useForm,
+  type UseFormRegister,
+} from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Can } from '@/components/can';
@@ -34,7 +41,39 @@ const formSchema = z.object({
     .int('Use whole seconds')
     .min(1, 'At least 1 second')
     .max(120, 'At most 120 seconds'),
+  logPayloads: z.boolean(),
+  encryptPayloads: z.boolean(),
+  retentionDays: z.coerce
+    .number<string | number>({ message: 'Enter a number of days' })
+    .int('Use whole days')
+    .min(1, 'At least 1 day')
+    .max(365, 'At most 365 days'),
+  payloadCapKb: z.coerce
+    .number<string | number>({ message: 'Enter a size in KB' })
+    .int('Use whole KB')
+    .min(1, 'At least 1 KB')
+    .max(512, 'At most 512 KB'),
+  redactPaths: z.string().superRefine((text, ctx) => {
+    const paths = linesOf(text);
+    if (paths.length > MAX_REDACT_PATHS) {
+      ctx.addIssue({ code: 'custom', message: `At most ${MAX_REDACT_PATHS} paths` });
+    }
+    const bad = paths.find((path) => !redactPathSchema.safeParse(path).success);
+    if (bad) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `"${bad}" isn’t a dot path like customer.email or items.*.ssn`,
+      });
+    }
+  }),
 });
+
+function linesOf(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
 
 type FormInput = z.input<typeof formSchema>;
 type FormValues = z.output<typeof formSchema>;
@@ -45,6 +84,11 @@ function toForm(project: ProjectDetail): FormInput {
     description: project.description ?? '',
     toolNamePrefix: project.toolNamePrefix,
     timeoutSeconds: String(Math.round(project.settings.requestTimeoutMs / 1000)),
+    logPayloads: project.settings.logPayloads,
+    encryptPayloads: project.settings.encryptPayloads,
+    retentionDays: String(project.settings.activityRetentionDays),
+    payloadCapKb: String(project.settings.payloadCapKb),
+    redactPaths: project.settings.redactPaths.join('\n'),
   };
 }
 
@@ -53,10 +97,17 @@ const labels: Record<keyof FormInput, string> = {
   description: 'Description',
   toolNamePrefix: 'Prefix tool names',
   timeoutSeconds: 'Request timeout (s)',
+  logPayloads: 'Store arguments and results',
+  encryptPayloads: 'Encrypt stored payloads',
+  retentionDays: 'Keep activity (days)',
+  payloadCapKb: 'Payload limit (KB)',
+  redactPaths: 'Extra fields to redact',
 };
 
 function display(value: unknown): string {
   if (typeof value === 'boolean') return value ? 'On' : 'Off';
+  if (typeof value === 'string' && value.includes('\n'))
+    return linesOf(value).join(', ');
   return String(value ?? '');
 }
 
@@ -70,6 +121,11 @@ export function GeneralSettingsForm({ project }: { project: ProjectDetail }) {
     description: useId(),
     prefix: useId(),
     timeout: useId(),
+    logPayloads: useId(),
+    encrypt: useId(),
+    retention: useId(),
+    cap: useId(),
+    paths: useId(),
   };
   const [baseVersion, setBaseVersion] = useState(project.version);
   const [conflict, setConflict] = useState<{
@@ -101,8 +157,14 @@ export function GeneralSettingsForm({ project }: { project: ProjectDetail }) {
     if (dirty.name) input.name = values.name;
     if (dirty.description) input.description = values.description || null;
     if (dirty.toolNamePrefix) input.toolNamePrefix = values.toolNamePrefix;
-    if (dirty.timeoutSeconds)
-      input.settings = { requestTimeoutMs: values.timeoutSeconds * 1000 };
+    const settings: NonNullable<UpdateProjectInput['settings']> = {};
+    if (dirty.timeoutSeconds) settings.requestTimeoutMs = values.timeoutSeconds * 1000;
+    if (dirty.logPayloads) settings.logPayloads = values.logPayloads;
+    if (dirty.encryptPayloads) settings.encryptPayloads = values.encryptPayloads;
+    if (dirty.retentionDays) settings.activityRetentionDays = values.retentionDays;
+    if (dirty.payloadCapKb) settings.payloadCapKb = values.payloadCapKb;
+    if (dirty.redactPaths) settings.redactPaths = linesOf(values.redactPaths);
+    if (Object.keys(settings).length > 0) input.settings = settings;
 
     try {
       const saved = await update.mutateAsync(input);
@@ -233,6 +295,72 @@ export function GeneralSettingsForm({ project }: { project: ProjectDetail }) {
                 </p>
               )}
             </div>
+
+            <section
+              aria-labelledby={`${ids.logPayloads}-title`}
+              className="space-y-5 border-t pt-5"
+            >
+              <div>
+                <h3 id={`${ids.logPayloads}-title`} className="text-sm font-semibold">
+                  Activity log
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Every tool call is listed on the Activity tab. Secrets and personal
+                  data are always redacted before anything is stored.
+                </p>
+              </div>
+              <SwitchRow
+                id={ids.logPayloads}
+                label="Store arguments and results"
+                help="Off: only status, timing and errors are kept."
+                control={control}
+                name="logPayloads"
+              />
+              <SwitchRow
+                id={ids.encrypt}
+                label="Encrypt stored arguments and results"
+                help="For APIs that return personal data. Needs encryption keys on the server."
+                control={control}
+                name="encryptPayloads"
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <NumberField
+                  id={ids.retention}
+                  label="Keep activity for (days)"
+                  maxValue={365}
+                  error={formState.errors.retentionDays?.message}
+                  {...register('retentionDays')}
+                />
+                <NumberField
+                  id={ids.cap}
+                  label="Payload limit per side (KB)"
+                  maxValue={512}
+                  error={formState.errors.payloadCapKb?.message}
+                  {...register('payloadCapKb')}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={ids.paths}>Extra fields to redact</Label>
+                <Textarea
+                  id={ids.paths}
+                  rows={3}
+                  className="font-mono text-xs"
+                  placeholder={'customer.email\nitems.*.phone'}
+                  aria-invalid={Boolean(formState.errors.redactPaths)}
+                  aria-describedby={`${ids.paths}-help`}
+                  {...register('redactPaths')}
+                />
+                <p id={`${ids.paths}-help`} className="text-xs text-muted-foreground">
+                  One dot path per line, in arguments or results; * matches any key or
+                  list item.
+                </p>
+                {formState.errors.redactPaths && (
+                  <p className="text-sm text-destructive">
+                    {formState.errors.redactPaths.message}
+                  </p>
+                )}
+              </div>
+            </section>
           </fieldset>
 
           <div className="flex items-center gap-2">
@@ -280,5 +408,66 @@ export function GeneralSettingsForm({ project }: { project: ProjectDetail }) {
       />
       {guard}
     </Card>
+  );
+}
+
+function SwitchRow({
+  id,
+  label,
+  help,
+  control,
+  name,
+}: {
+  id: string;
+  label: string;
+  help: string;
+  control: Control<FormInput, unknown, FormValues>;
+  name: 'logPayloads' | 'encryptPayloads';
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div className="space-y-1">
+        <Label htmlFor={id}>{label}</Label>
+        <p className="text-xs text-muted-foreground">{help}</p>
+      </div>
+      <Controller
+        control={control}
+        name={name}
+        render={({ field }) => (
+          <Switch
+            id={id}
+            checked={field.value}
+            onCheckedChange={field.onChange}
+            onBlur={field.onBlur}
+          />
+        )}
+      />
+    </div>
+  );
+}
+
+function NumberField({
+  id,
+  label,
+  maxValue,
+  error,
+  ...input
+}: { id: string; label: string; maxValue: number; error?: string } & ReturnType<
+  UseFormRegister<FormInput>
+>) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={maxValue}
+        aria-invalid={Boolean(error)}
+        {...input}
+      />
+      {error && <p className="text-sm text-destructive">{error}</p>}
+    </div>
   );
 }
