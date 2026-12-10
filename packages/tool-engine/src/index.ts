@@ -38,6 +38,7 @@ export {
 export {
   lintTool,
   lintProject,
+  textSecurityFindings,
   type LintContext,
   type LintFinding,
   type LintResult,

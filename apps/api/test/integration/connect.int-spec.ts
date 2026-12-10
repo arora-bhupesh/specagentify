@@ -45,7 +45,7 @@ describe('Connect: MCP connection test and demo API (S16)', () => {
   };
 
   const createKey = async (
-    projects: Array<{ projectId: string }>,
+    projects: Array<{ projectId: string; toolsetIds?: string[] }>,
     capabilities = ['mcp:tools:list', 'mcp:tools:call:read'],
     client = owner,
   ) => {
@@ -168,6 +168,39 @@ describe('Connect: MCP connection test and demo API (S16)', () => {
         stranger,
       );
       expect(await test(foreign.key)).toMatchObject({ code: 'KEY_NOT_FOR_PROJECT' });
+    });
+
+    it('tests a toolset endpoint, and explains a key limited to other toolsets', async () => {
+      const listOnly = await owner
+        .post('/projects/pets/toolsets')
+        .send({
+          name: 'Owners',
+          slug: 'owners',
+          rules: [{ type: 'nameGlob', pattern: '*owners*' }],
+        })
+        .expect(201);
+      const wide = await createKey([{ projectId }]);
+      const scoped = await createKey([{ projectId, toolsetIds: [listOnly.body.id] }]);
+      const send = (apiKey: string, toolsetSlug?: string) =>
+        owner
+          .post('/projects/pets/mcp/test')
+          .send({ apiKey, ...(toolsetSlug ? { toolsetSlug } : {}) })
+          .expect(200)
+          .then((res) => mcpConnectionTestResultSchema.parse(res.body));
+
+      expect(await send(wide.key, 'owners')).toMatchObject({ ok: true, toolCount: 1 });
+      expect(await send(scoped.key, 'owners')).toMatchObject({
+        ok: true,
+        toolCount: 1,
+      });
+      expect(await send(scoped.key)).toMatchObject({
+        ok: false,
+        code: 'KEY_NOT_FOR_TOOLSET',
+      });
+      await owner
+        .post('/projects/pets/mcp/test')
+        .send({ apiKey: wide.key, toolsetSlug: 'missing' })
+        .expect(404);
     });
 
     it('validates the body and 404s unknown projects', async () => {

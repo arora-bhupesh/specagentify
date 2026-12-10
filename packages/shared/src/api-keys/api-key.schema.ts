@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_API_KEY_TOOLSETS } from '../toolsets/toolset.schema';
 
 export const apiKeyCapabilities = [
   'mcp:tools:list',
@@ -35,7 +36,20 @@ const nameSchema = z
 const projectsSchema = z
   .array(
     z
-      .object({ projectId: z.uuid(), environmentId: z.uuid().nullable().optional() })
+      .object({
+        projectId: z.uuid(),
+        environmentId: z.uuid().nullable().optional(),
+        /**
+         * Limit the key to these toolsets of the project (S20). Omitted = every
+         * tool of the project. Updates replace `projects` whole, so resend it.
+         */
+        toolsetIds: z
+          .array(z.uuid())
+          .min(1, 'Choose at least one toolset')
+          .max(MAX_API_KEY_TOOLSETS)
+          .refine((ids) => new Set(ids).size === ids.length, 'Each toolset once')
+          .optional(),
+      })
       .strict(),
   )
   .min(1, 'Choose at least one project')
@@ -89,6 +103,10 @@ export const apiKeySchema = z.object({
       projectName: z.string(),
       environmentId: z.uuid().nullable(),
       environmentName: z.string().nullable(),
+      /** `null` = every tool of the project; else only these toolsets. */
+      toolsets: z
+        .array(z.object({ id: z.uuid(), slug: z.string(), name: z.string() }))
+        .nullable(),
     }),
   ),
   capabilities: z.array(z.enum(apiKeyCapabilities)),
@@ -114,7 +132,11 @@ export const apiKeyWhoamiSchema = z.object({
   name: z.string(),
   workspaceId: z.uuid(),
   projects: z.array(
-    z.object({ projectId: z.uuid(), environmentId: z.uuid().nullable() }),
+    z.object({
+      projectId: z.uuid(),
+      environmentId: z.uuid().nullable(),
+      toolsetIds: z.array(z.uuid()).nullable(),
+    }),
   ),
   capabilities: z.array(z.enum(apiKeyCapabilities)),
   expiresAt: z.iso.datetime().nullable(),

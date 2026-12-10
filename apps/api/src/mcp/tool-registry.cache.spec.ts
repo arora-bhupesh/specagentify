@@ -48,6 +48,7 @@ const rows = candidates.map((candidate, i) => ({
   canonicalName: candidate.tool.canonicalName,
   wireName: candidate.tool.wireName,
   enabled: true,
+  qualityScore: 90,
 }));
 
 function setup() {

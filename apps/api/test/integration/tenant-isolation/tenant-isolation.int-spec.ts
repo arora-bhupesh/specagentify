@@ -109,6 +109,11 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       },
     });
 
+    await victim
+      .post(`/projects/${sharedSlug}/toolsets`)
+      .send({ name: 'Victim set', slug: 'victim-set', toolIds: [victimTool.body.id] })
+      .expect(201);
+
     fixtures = {
       workspaceId: victimWs,
       projectSlug,
@@ -121,6 +126,7 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       sharedProjectId: sharedProject.id,
       apiKeyId: victimKey.body.apiKey.id,
       invocationId: invocation.id,
+      toolsetSlug: 'victim-set',
     };
   });
 
@@ -223,6 +229,12 @@ describe('Tenant isolation (generated from the route inventory)', () => {
         rotatedToId: null,
       }),
     ]);
+    expect(
+      await prisma.toolset.findMany({
+        where: { workspaceId: fixtures.workspaceId },
+        select: { slug: true, name: true, version: true },
+      }),
+    ).toEqual([{ slug: 'victim-set', name: 'Victim set', version: 1 }]);
     const workspace = await prisma.workspace.findUniqueOrThrow({
       where: { id: fixtures.workspaceId },
     });

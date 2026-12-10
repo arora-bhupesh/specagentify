@@ -11,6 +11,7 @@ import { AppException } from '../common/errors/app-exception';
 import { RequestContext } from '../common/request-context/request-context';
 import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
+import { type McpToolset, parseStoredRules } from './toolset-scope';
 
 /** The project an MCP request addresses, resolved once by the guard. */
 export interface McpProject {
@@ -24,7 +25,12 @@ export interface McpProject {
 export type McpRequest = AuthenticatedRequest & {
   principal?: ApiKeyPrincipal;
   mcpProject?: McpProject;
+  /** Set on `/mcp/:projectSlug/:toolsetSlug` (S20). */
+  mcpToolset?: McpToolset;
 };
+
+/** One answer for "doesn't exist" and "not yours", so scope can't be probed. */
+const notFound = () => new AppException('NOT_FOUND', { message: 'Project not found' });
 
 const HOST = /^[A-Za-z0-9.\-:[\]]{1,255}$/;
 
@@ -41,7 +47,9 @@ export function resourceMetadataUrl(request: McpRequest): string | undefined {
  * 1. `Origin`, when sent, must be allowlisted (DNS-rebinding defence) → 403;
  * 2. a valid agent API key → 401 with `WWW-Authenticate`;
  * 3. the slug must name a live project the key may reach → 404 (the same
- *    answer whether it doesn't exist or isn't in scope).
+ *    answer whether it doesn't exist or isn't in scope);
+ * 4. (S20) a key limited to toolsets reaches only those toolset endpoints;
+ *    a toolset slug must name a toolset of the project the key may use → 404.
  */
 @Injectable()
 export class McpGuard implements CanActivate {
@@ -102,10 +110,50 @@ export class McpGuard implements CanActivate {
         toolsVersion: true,
       },
     });
-    if (!project) throw new AppException('NOT_FOUND', { message: 'Project not found' });
+    if (!project) throw notFound();
+
+    const allowed =
+      principal.projects.find((p) => p.projectId === project.id)?.toolsetIds ?? null;
+    const toolsetSlug = request.params.toolsetSlug;
+    let toolset: McpToolset | undefined;
+    if (toolsetSlug === undefined) {
+      if (allowed !== null) throw notFound();
+    } else {
+      const row = await this.prisma.toolset.findFirst({
+        where: {
+          workspaceId: principal.workspaceId,
+          projectId: project.id,
+          slug: String(toolsetSlug),
+          ...(allowed !== null ? { id: { in: allowed } } : {}),
+        },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          instructions: true,
+          version: true,
+          rules: true,
+          tools: { select: { toolId: true } },
+        },
+      });
+      if (!row) throw notFound();
+      const { rules, valid } = parseStoredRules(row.rules);
+      if (!valid)
+        this.logger.warn(`Toolset ${row.id} has unreadable rules; using picks only`);
+      toolset = {
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        instructions: row.instructions,
+        version: row.version,
+        rules,
+        pickIds: row.tools.map((t) => t.toolId),
+      };
+    }
 
     request.principal = principal;
     request.mcpProject = project;
+    request.mcpToolset = toolset;
     const store = RequestContext.get();
     if (store) {
       store.principal = principal;

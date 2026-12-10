@@ -75,7 +75,10 @@ export class ApiKeyAuthService {
       where: { publicId: parsed.publicId },
       include: {
         projects: {
-          include: { project: { select: { deletedAt: true } } },
+          include: {
+            project: { select: { deletedAt: true } },
+            toolsets: { select: { toolsetId: true } },
+          },
         },
         workspace: { select: { deletedAt: true } },
       },
@@ -105,7 +108,12 @@ export class ApiKeyAuthService {
     }
     const projects = key.projects
       .filter((p) => p.project.deletedAt === null)
-      .map((p) => ({ projectId: p.projectId, environmentId: p.environmentId }));
+      .map((p) => ({
+        projectId: p.projectId,
+        environmentId: p.environmentId,
+        // Fail closed: a scoped project with no toolsets left reaches nothing.
+        toolsetIds: p.toolsetScoped ? p.toolsets.map((t) => t.toolsetId) : null,
+      }));
     if (projects.length === 0) throw new ApiKeyRejected('NO_LIVE_PROJECTS');
 
     this.touch(key.id, key.workspaceId, ip);
@@ -118,7 +126,6 @@ export class ApiKeyAuthService {
       createdById: key.createdById,
       projects,
       capabilities: key.capabilities,
-      toolsetIds: [],
       expiresAt: key.expiresAt,
     };
   }

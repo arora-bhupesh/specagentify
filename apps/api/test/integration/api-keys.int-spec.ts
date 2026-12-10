@@ -115,6 +115,7 @@ describe('Agent API keys', () => {
             projectName: 'Agents',
             environmentId,
             environmentName: 'prod',
+            toolsets: null,
           },
         ],
       });
@@ -203,8 +204,8 @@ describe('Agent API keys', () => {
         name: 'Scoped',
         workspaceId: ws,
         projects: expect.arrayContaining([
-          { projectId, environmentId },
-          { projectId: otherProjectId, environmentId: null },
+          { projectId, environmentId, toolsetIds: null },
+          { projectId: otherProjectId, environmentId: null, toolsetIds: null },
         ]),
         capabilities: ['mcp:tools:list'],
         expiresAt: apiKey.expiresAt,
@@ -301,7 +302,9 @@ describe('Agent API keys', () => {
       await owner.delete('/projects/temp').expect(200);
       const res = await whoami(both.key);
       expect(res.status).toBe(200);
-      expect(res.body.projects).toEqual([{ projectId, environmentId: null }]);
+      expect(res.body.projects).toEqual([
+        { projectId, environmentId: null, toolsetIds: null },
+      ]);
       expect((await whoami(only.key)).status).toBe(401);
     });
 

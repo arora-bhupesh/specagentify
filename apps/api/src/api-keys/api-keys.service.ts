@@ -22,12 +22,31 @@ const DAY_MS = 86_400_000;
 const ROTATION_GRACE_MS = 24 * 3_600_000;
 
 const withProjects = {
-  projects: { include: { project: { select: { slug: true, name: true } } } },
+  projects: {
+    include: {
+      project: { select: { slug: true, name: true } },
+      toolsets: {
+        select: { toolset: { select: { id: true, slug: true, name: true } } },
+        orderBy: { toolsetId: 'asc' },
+      },
+    },
+  },
 } as const;
 type KeyRow = Prisma.ApiKeyGetPayload<{ include: typeof withProjects }>;
 
+/** One project of a key's scope (S20: `toolsetIds` null = every tool). */
+type Scope = {
+  projectId: string;
+  environmentId: string | null;
+  toolsetIds: string[] | null;
+};
+
 function keyNotFound(): AppException {
   return new AppException('NOT_FOUND', { message: 'API key not found' });
+}
+
+function toolsetNotFound(): AppException {
+  return new AppException('NOT_FOUND', { message: 'Toolset not found' });
 }
 
 /**
@@ -101,16 +120,11 @@ export class ApiKeysService {
       }
       if (body.projects) {
         const projects = await this.checkProjects(tx, context, body.projects);
+        // Cascades the old ApiKeyToolset rows; the new scope is written whole.
         await tx.apiKeyProject.deleteMany({
           where: { apiKeyId: row.id, workspaceId: context.workspaceId },
         });
-        await tx.apiKeyProject.createMany({
-          data: projects.map((p) => ({
-            apiKeyId: row.id,
-            workspaceId: context.workspaceId,
-            ...p,
-          })),
-        });
+        await this.writeScope(tx, context, row.id, projects);
         fields.push('projects');
       }
       const { count } = await tx.apiKey.updateMany({
@@ -138,9 +152,11 @@ export class ApiKeysService {
         name: row.name,
         capabilities: row.capabilities,
         expiresAt: successorExpiry,
+        // The successor keeps the toolset limits: never widen on rotation.
         projects: row.projects.map((p) => ({
           projectId: p.projectId,
           environmentId: p.environmentId,
+          toolsetIds: p.toolsetScoped ? p.toolsets.map((t) => t.toolset.id) : null,
         })),
       });
       const { count } = await tx.apiKey.updateMany({
@@ -242,12 +258,19 @@ export class ApiKeysService {
     return at;
   }
 
-  /** Projects must be live in this workspace; an environment must be the project's. */
+  /**
+   * Projects must be live in this workspace; an environment or toolset must be
+   * that project's (404 otherwise, like a project out of reach).
+   */
   private async checkProjects(
     tx: Tx,
     context: WorkspaceContext,
-    requested: Array<{ projectId: string; environmentId?: string | null }>,
-  ): Promise<Array<{ projectId: string; environmentId: string | null }>> {
+    requested: Array<{
+      projectId: string;
+      environmentId?: string | null;
+      toolsetIds?: string[];
+    }>,
+  ): Promise<Scope[]> {
     const ids = requested.map((p) => p.projectId);
     const live = await tx.project.findMany({
       where: { id: { in: ids }, workspaceId: context.workspaceId, deletedAt: null },
@@ -269,10 +292,55 @@ export class ApiKeysService {
       if (!env)
         throw new AppException('NOT_FOUND', { message: 'Environment not found' });
     }
+    for (const item of requested) {
+      if (!item.toolsetIds) continue;
+      const found = await tx.toolset.count({
+        where: {
+          id: { in: item.toolsetIds },
+          projectId: item.projectId,
+          workspaceId: context.workspaceId,
+        },
+      });
+      if (found !== item.toolsetIds.length) throw toolsetNotFound();
+    }
     return requested.map((p) => ({
       projectId: p.projectId,
       environmentId: p.environmentId ?? null,
+      toolsetIds: p.toolsetIds ?? null,
     }));
+  }
+
+  /** Project rows, then toolset rows (composite FKs keep them consistent). */
+  private async writeScope(
+    tx: Tx,
+    context: WorkspaceContext,
+    apiKeyId: string,
+    scopes: Scope[],
+  ): Promise<void> {
+    await tx.apiKeyProject.createMany({
+      data: scopes.map((p) => ({
+        apiKeyId,
+        workspaceId: context.workspaceId,
+        projectId: p.projectId,
+        environmentId: p.environmentId,
+        toolsetScoped: p.toolsetIds !== null,
+      })),
+    });
+    const toolsets = scopes.flatMap((p) =>
+      (p.toolsetIds ?? []).map((toolsetId) => ({
+        apiKeyId,
+        projectId: p.projectId,
+        toolsetId,
+      })),
+    );
+    if (toolsets.length === 0) return;
+    try {
+      await tx.apiKeyToolset.createMany({ data: toolsets });
+    } catch (error) {
+      // A toolset deleted since `checkProjects` (FK violation).
+      if ((error as { code?: string }).code === 'P2003') throw toolsetNotFound();
+      throw error;
+    }
   }
 
   private async insert(
@@ -282,7 +350,7 @@ export class ApiKeysService {
       name: string;
       capabilities: string[];
       expiresAt: Date | null;
-      projects: Array<{ projectId: string; environmentId: string | null }>;
+      projects: Scope[];
     },
   ): Promise<{ row: KeyRow; key: string }> {
     const generated = generateKey(this.auth.mode);
@@ -296,16 +364,15 @@ export class ApiKeysService {
         pepperVersion: this.auth.pepperVersion,
         capabilities: input.capabilities,
         expiresAt: input.expiresAt,
-        projects: {
-          create: input.projects.map((p) => ({
-            workspaceId: context.workspaceId,
-            ...p,
-          })),
-        },
       },
+      select: { id: true },
+    });
+    await this.writeScope(tx, context, row.id, input.projects);
+    const full = await tx.apiKey.findFirstOrThrow({
+      where: { id: row.id, workspaceId: context.workspaceId },
       include: withProjects,
     });
-    return { row, key: generated.key };
+    return { row: full, key: generated.key };
   }
 
   private async views(
@@ -341,6 +408,7 @@ export class ApiKeysService {
         environmentName: p.environmentId
           ? (envName.get(p.environmentId) ?? null)
           : null,
+        toolsets: p.toolsetScoped ? p.toolsets.map((t) => t.toolset) : null,
       })),
       capabilities: row.capabilities as ApiKeyView['capabilities'],
       status: row.revokedAt

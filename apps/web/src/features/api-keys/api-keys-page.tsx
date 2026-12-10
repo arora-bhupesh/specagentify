@@ -128,6 +128,9 @@ export function ApiKeysPage() {
             <Badge key={p.projectId} variant="outline">
               {p.projectName}
               {p.environmentName ? ` · ${p.environmentName}` : ''}
+              {p.toolsets
+                ? ` · ${p.toolsets.map((t) => t.name).join(', ') || 'no toolsets'}`
+                : ''}
             </Badge>
           ))}
         </div>

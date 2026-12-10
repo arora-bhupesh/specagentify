@@ -10,6 +10,11 @@ export interface RegisteredTool {
   wire: WireTool;
   /** GET/HEAD/OPTIONS: the rule `ExecutionService` enforces. */
   readOnly: boolean;
+  /** Toolset rules match these (S20). */
+  canonicalName: string;
+  /** Effective tags (overrides ⊕ enrichment ⊕ spec). */
+  tags: string[];
+  qualityScore: number | null;
 }
 
 /** One project's `tools/list`, precomputed (D5, W8). */
@@ -56,6 +61,7 @@ const toolSelect = {
   base: true,
   enrichment: true,
   overrides: true,
+  qualityScore: true,
 } as const;
 
 const MAX_PROJECTS = 100;
@@ -121,11 +127,17 @@ export class ToolRegistryCache {
       select: toolSelect,
     });
     const tools = rows
-      .map((row) => ({
-        id: row.id,
-        wire: wirePreview(effectiveTool(row as unknown as ToolRow)),
-        readOnly: READ_METHODS.includes(row.method.toUpperCase()),
-      }))
+      .map((row) => {
+        const effective = effectiveTool(row as unknown as ToolRow);
+        return {
+          id: row.id,
+          wire: wirePreview(effective),
+          readOnly: READ_METHODS.includes(row.method.toUpperCase()),
+          canonicalName: row.canonicalName,
+          tags: [...(effective.tags ?? [])],
+          qualityScore: row.qualityScore,
+        };
+      })
       .sort((a, b) =>
         a.wire.name < b.wire.name ? -1 : a.wire.name > b.wire.name ? 1 : 0,
       );

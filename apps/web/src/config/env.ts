@@ -62,7 +62,18 @@ export function publicApiUrl(
   return env.VITE_PUBLIC_API_URL ?? (import.meta.env.DEV ? DEV_PUBLIC_API_URL : null);
 }
 
-/** The project's MCP endpoint, or null when the public URL is unknown. */
-export function mcpUrl(slug: string, base = publicApiUrl()): string | null {
-  return base ? `${base}/mcp/${encodeURIComponent(slug)}` : null;
+/**
+ * The MCP endpoint of a project, or of one of its toolsets (S20); null when
+ * the public URL is unknown.
+ */
+export function mcpUrl(
+  slug: string,
+  toolsetSlug?: string | null,
+  base = publicApiUrl(),
+): string | null {
+  if (!base) return null;
+  const path = toolsetSlug
+    ? `${encodeURIComponent(slug)}/${encodeURIComponent(toolsetSlug)}`
+    : encodeURIComponent(slug);
+  return `${base}/mcp/${path}`;
 }

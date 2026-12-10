@@ -57,6 +57,8 @@ model Workspace {
   authProfiles          UpstreamAuthProfile[]
   apiKeys               ApiKey[]
   toolInvocations       ToolInvocation[]
+  toolsets              Toolset[]
+  toolsetTools          ToolsetTool[]
 }
 
 model WorkspaceMember {
@@ -103,6 +105,7 @@ model Project {
   authProfiles    UpstreamAuthProfile[]
   apiKeyProjects  ApiKeyProject[]
   toolInvocations ToolInvocation[]
+  toolsets        Toolset[]
 
   @@unique([workspaceId, slug])
   /// Target of the environment's composite foreign key (same-tenant guarantee).
@@ -342,6 +345,7 @@ model Tool {
   updatedAt            DateTime        @updatedAt
 
   authProfiles UpstreamAuthProfile[]
+  toolsets     ToolsetTool[]
 
   @@unique([projectId, sourceOperationRef])
   @@unique([projectId, canonicalName])
@@ -485,17 +489,76 @@ model ApiKey {
 
 /// A project an API key may reach, optionally pinned to one environment.
 model ApiKeyProject {
-  apiKeyId      String  @db.Uuid
-  apiKey        ApiKey  @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
-  workspaceId   String  @db.Uuid
-  projectId     String  @db.Uuid
-  project       Project @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  apiKeyId      String          @db.Uuid
+  apiKey        ApiKey          @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+  workspaceId   String          @db.Uuid
+  projectId     String          @db.Uuid
+  project       Project         @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
   /// FK (environmentId, projectId) → ProjectEnvironment with
   /// ON DELETE SET NULL ("environmentId") is written in the migration.
-  environmentId String? @db.Uuid
+  environmentId String?         @db.Uuid
+  /// false = every tool of the project; true = only the toolsets in
+  /// `toolsets` (none left → nothing). Fails closed (S20).
+  toolsetScoped Boolean         @default(false)
+  toolsets      ApiKeyToolset[]
 
   @@id([apiKeyId, projectId])
   @@index([projectId])
+}
+
+/// A curated subset of a project's tools with its own MCP endpoint (S20).
+/// Members = explicit picks ∪ tools matching every rule. Tenant-owned.
+model Toolset {
+  id           String          @id @default(uuid()) @db.Uuid
+  workspaceId  String          @db.Uuid
+  workspace    Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId    String          @db.Uuid
+  project      Project         @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  createdById  String?         @db.Uuid
+  name         String
+  /// Immutable: it is part of the MCP URL clients have configured.
+  slug         String
+  description  String?
+  instructions String?
+  /// `ToolsetRule[]` (packages/shared), AND-combined.
+  rules        Json            @default("[]")
+  version      Int             @default(1)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  tools        ToolsetTool[]
+  apiKeys      ApiKeyToolset[]
+
+  @@unique([projectId, slug])
+  @@unique([id, projectId])
+  @@index([workspaceId])
+}
+
+/// An explicitly picked tool of a toolset (same project). Tenant-owned.
+model ToolsetTool {
+  toolsetId   String    @db.Uuid
+  toolId      String    @db.Uuid
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId   String    @db.Uuid
+  toolset     Toolset   @relation(fields: [toolsetId, projectId], references: [id, projectId], onDelete: Cascade)
+  tool        Tool      @relation(fields: [toolId, projectId], references: [id, projectId], onDelete: Cascade)
+
+  @@id([toolsetId, toolId])
+  @@index([toolId])
+  @@index([workspaceId])
+}
+
+/// A toolset an API key is limited to (S20). Requires the key's project
+/// scope; see `ApiKeyProject.toolsetScoped`.
+model ApiKeyToolset {
+  apiKeyId      String        @db.Uuid
+  projectId     String        @db.Uuid
+  toolsetId     String        @db.Uuid
+  apiKeyProject ApiKeyProject @relation(fields: [apiKeyId, projectId], references: [apiKeyId, projectId], onDelete: Cascade)
+  toolset       Toolset       @relation(fields: [toolsetId, projectId], references: [id, projectId], onDelete: Cascade)
+
+  @@id([apiKeyId, toolsetId])
+  @@index([toolsetId])
 }
 
 enum InvocationCaller {

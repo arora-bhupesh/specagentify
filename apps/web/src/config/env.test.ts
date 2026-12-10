@@ -10,8 +10,11 @@ describe('VITE_PUBLIC_API_URL', () => {
       VITE_PUBLIC_API_URL: 'https://api.example.com/',
     });
     expect(env.VITE_PUBLIC_API_URL).toBe('https://api.example.com');
-    expect(mcpUrl('my project', env.VITE_PUBLIC_API_URL)).toBe(
+    expect(mcpUrl('my project', null, env.VITE_PUBLIC_API_URL)).toBe(
       'https://api.example.com/mcp/my%20project',
+    );
+    expect(mcpUrl('shop', 'support bot', env.VITE_PUBLIC_API_URL)).toBe(
+      'https://api.example.com/mcp/shop/support%20bot',
     );
   });
 
@@ -27,6 +30,6 @@ describe('VITE_PUBLIC_API_URL', () => {
         parseWebEnv({ ...base, VITE_PUBLIC_API_URL: value }).VITE_PUBLIC_API_URL,
       ).toBeUndefined();
     }
-    expect(mcpUrl('p', null)).toBeNull();
+    expect(mcpUrl('p', null, null)).toBeNull();
   });
 });

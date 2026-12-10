@@ -38,6 +38,9 @@ export const errorCodes = [
   'ENVIRONMENT_IN_USE',
   'ENCRYPTION_NOT_CONFIGURED',
   'DEMO_UNAVAILABLE',
+  'TOOLSET_IN_USE',
+  'TOOLSET_LIMIT',
+  'TOOLSET_INSTRUCTIONS_UNSAFE',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -197,6 +200,22 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 400,
     message: 'The demo API isn’t available on this server',
     hint: 'Import your own spec instead.',
+  },
+  TOOLSET_IN_USE: {
+    status: 409,
+    message: 'API keys are limited to this toolset',
+    hint: 'Edit or revoke those keys first, then delete the toolset.',
+  },
+  TOOLSET_LIMIT: {
+    status: 409,
+    message: 'This project has the maximum number of toolsets',
+    hint: 'Delete a toolset you no longer use.',
+  },
+  TOOLSET_INSTRUCTIONS_UNSAFE: {
+    status: 400,
+    message:
+      'The toolset’s name or instructions look like instructions to hijack an agent',
+    hint: 'Remove hidden characters and text telling the agent to ignore its rules.',
   },
 };
 
