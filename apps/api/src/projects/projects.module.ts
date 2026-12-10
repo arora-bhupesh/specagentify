@@ -8,7 +8,8 @@ import { ProjectsService } from './projects.service';
 @Module({
   controllers: [ProjectsController, EnvironmentsController],
   providers: [ProjectAccessService, ProjectsService, EnvironmentsService],
-  // Later modules load projects only through ProjectAccessService.
-  exports: [ProjectAccessService],
+  // Later modules load projects only through ProjectAccessService;
+  // ProjectsService is exported for creating one (the demo project, S16).
+  exports: [ProjectAccessService, ProjectsService],
 })
 export class ProjectsModule {}

@@ -2,8 +2,10 @@ import {
   Activity,
   FolderKanban,
   KeyRound,
+  LayoutDashboard,
   ListChecks,
   type LucideIcon,
+  Plug,
   Settings,
   Trash2,
 } from 'lucide-react';
@@ -21,10 +23,22 @@ export type NavItem = {
 /** Every section of the app; later stories fill the placeholders. */
 export const navItems: NavItem[] = [
   {
+    to: '/',
+    label: 'Dashboard',
+    icon: LayoutDashboard,
+    keywords: ['home', 'overview', 'getting started'],
+  },
+  {
     to: '/projects',
     label: 'Projects',
     icon: FolderKanban,
     keywords: ['apis', 'tools'],
+  },
+  {
+    to: '/connect',
+    label: 'Connect',
+    icon: Plug,
+    keywords: ['mcp', 'claude', 'cursor', 'vs code', 'setup'],
   },
   { to: '/activity', label: 'Activity', icon: Activity, keywords: ['logs', 'calls'] },
   {

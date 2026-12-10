@@ -4,6 +4,7 @@ import {
   LOCAL_RABBITMQ_URL,
   parseEnv,
   resolveActiveKid,
+  resolvePublicApiUrl,
   resolveRabbitUrl,
 } from './env';
 
@@ -27,6 +28,7 @@ const prodBase = {
   SUPABASE_URL: 'https://abc.supabase.co',
   SECRETS_ENCRYPTION_KEYS: JSON.stringify({ k1: key() }),
   API_KEY_PEPPER: key(),
+  PUBLIC_API_URL: 'https://api.example.com',
 };
 
 function problemsOf(config: Record<string, unknown>): string[] {
@@ -211,6 +213,37 @@ describe('parseEnv', () => {
       const invalid = problemsOf({ ...devBase, RABBITMQ_URL: 'not a url s3cret' });
       expect(invalid.join()).not.toContain('s3cret');
     });
+  });
+});
+
+describe('PUBLIC_API_URL', () => {
+  it('defaults to localhost outside production and strips a trailing slash', () => {
+    expect(resolvePublicApiUrl(parseEnv({ ...devBase, PORT: '4000' }))).toBe(
+      'http://localhost:4000',
+    );
+    expect(
+      resolvePublicApiUrl(
+        parseEnv({ ...devBase, PUBLIC_API_URL: 'https://a.example/x/' }),
+      ),
+    ).toBe('https://a.example/x');
+  });
+
+  it('is required and https in production', () => {
+    const { PUBLIC_API_URL: _omit, ...without } = prodBase;
+    expect(problemsOf(without)).toEqual([expect.stringContaining('PUBLIC_API_URL')]);
+    expect(
+      problemsOf({ ...prodBase, PUBLIC_API_URL: 'http://api.example.com' })[0],
+    ).toContain('https://');
+  });
+
+  it('rejects credentials, queries and other schemes', () => {
+    for (const value of [
+      'https://u:p@a.example',
+      'https://a.example?x=1',
+      'ftp://a.example',
+    ]) {
+      expect(problemsOf({ ...devBase, PUBLIC_API_URL: value })).toHaveLength(1);
+    }
   });
 });
 

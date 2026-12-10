@@ -1,11 +1,11 @@
 import type { ProjectDetail } from '@specagentify/shared';
-import { FileCode2, Globe, Settings } from 'lucide-react';
+import { FileCode2, Globe, Plug, Settings, Wrench } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { CopyButton } from '@/components/copy-button';
-import { EmptyState } from '@/components/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { mcpUrl } from '@/config/env';
 import { formatRelative } from '@/lib/format';
 
 export function ProjectOverviewPage() {
@@ -14,15 +14,13 @@ export function ProjectOverviewPage() {
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
-        <EmptyState
-          icon={FileCode2}
-          title="No tools yet"
-          description="Import this API’s OpenAPI or Swagger spec to generate tools. Spec import arrives in the next release."
-        />
+        <ConnectCard slug={project.slug} />
       </div>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Environments</CardTitle>
+          <CardTitle as="h2" className="text-base">
+            Environments
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           {project.environments.length === 0 ? (
@@ -70,5 +68,53 @@ export function ProjectOverviewPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** The project's MCP endpoint and the next steps toward an agent calling it. */
+function ConnectCard({ slug }: { slug: string }) {
+  const url = mcpUrl(slug);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle as="h2" className="text-base">
+          Connect an agent
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        {url ? (
+          <div className="flex gap-2">
+            <code className="block min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-md bg-muted p-2">
+              {url}
+            </code>
+            <CopyButton value={url} label="Copy MCP URL" />
+          </div>
+        ) : (
+          <p className="text-muted-foreground">
+            The MCP URL can’t be shown: this site has no public API address configured.
+          </p>
+        )}
+        <p className="text-muted-foreground">
+          Agents call this project’s enabled tools at this endpoint with an API key.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" asChild>
+            <Link to="connect">
+              <Plug aria-hidden /> Set up a client
+            </Link>
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link to="tools">
+              <Wrench aria-hidden /> Tools
+            </Link>
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link to="import">
+              <FileCode2 aria-hidden /> Import a spec
+            </Link>
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

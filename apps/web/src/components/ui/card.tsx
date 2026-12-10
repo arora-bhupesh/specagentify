@@ -22,10 +22,17 @@ export function CardHeader({
 
 export function CardTitle({
   className,
+  as: Heading = 'h3',
   ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) {
+}: React.HTMLAttributes<HTMLHeadingElement> & {
+  /** Keep heading levels in order: `h2` for cards directly under a page title. */
+  as?: 'h2' | 'h3';
+}) {
   return (
-    <h3 className={cn('text-lg font-semibold leading-none', className)} {...props} />
+    <Heading
+      className={cn('text-lg font-semibold leading-none', className)}
+      {...props}
+    />
   );
 }
 

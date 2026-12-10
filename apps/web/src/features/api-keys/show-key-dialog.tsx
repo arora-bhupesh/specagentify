@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { publicApiUrl } from '@/config/env';
 
 /**
  * The only time anyone sees the full key. It lives in this component's props
@@ -28,7 +29,10 @@ export function ShowKeyDialog({
 }) {
   const ids = { key: useId(), saved: useId() };
   const [saved, setSaved] = useState(false);
-  const curl = `curl -H "Authorization: Bearer ${secret}" ${window.location.origin}/api/agent/whoami`;
+  const base = publicApiUrl();
+  const curl = base
+    ? `curl -H "Authorization: Bearer ${secret}" ${base}/api/agent/whoami`
+    : null;
   return (
     <Dialog open onOpenChange={(open) => !open && saved && onDone()}>
       <DialogContent>
@@ -56,15 +60,17 @@ export function ShowKeyDialog({
               <CopyButton value={secret} label="Copy API key" />
             </div>
           </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium">Check that it works</p>
-            <div className="flex gap-2">
-              <code className="block min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-md bg-muted p-2 text-xs">
-                {curl}
-              </code>
-              <CopyButton value={curl} label="Copy test command" />
+          {curl && (
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Check that it works</p>
+              <div className="flex gap-2">
+                <code className="block min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-md bg-muted p-2 text-xs">
+                  {curl}
+                </code>
+                <CopyButton value={curl} label="Copy test command" />
+              </div>
             </div>
-          </div>
+          )}
           <label htmlFor={ids.saved} className="flex items-center gap-2 text-sm">
             <input
               id={ids.saved}

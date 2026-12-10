@@ -57,6 +57,23 @@ pnpm dev
 
 - Web: http://localhost:5173 (Vite proxies `/api` → API)
 - API: http://localhost:3000/api
+- MCP: http://localhost:3000/mcp/<project-slug>
+
+### Connecting an agent locally
+
+The Connect page (`/connect`) builds MCP URLs from `VITE_PUBLIC_API_URL`
+(web) and the API calls itself at `PUBLIC_API_URL`; both default to
+`http://localhost:3000` in dev. Production builds must set both (https).
+
+The **demo API** ("Try the demo API" on the dashboard) imports the API's own
+`/api/demo-upstream` bookshop. Locally that address is private, so set
+`OUTBOUND_ALLOW_PRIVATE=true` in `apps/api/.env` and restart, and keep the
+worker running (`pnpm dev` starts it): the import is a queued job.
+
+```bash
+claude mcp add --transport http demo-bookshop http://localhost:3000/mcp/demo-bookshop \
+  --header 'Authorization: Bearer <YOUR_API_KEY>'
+```
 
 ## Quality
 

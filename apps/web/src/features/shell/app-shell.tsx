@@ -42,6 +42,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               <li key={item.to}>
                 <NavLink
                   to={item.to}
+                  end={item.to === '/'}
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(

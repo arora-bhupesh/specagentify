@@ -3,6 +3,21 @@ import { z } from 'zod';
 const envSchema = z
   .object({
     VITE_API_BASE_URL: z.string().default('/api'),
+    /**
+     * Where AI clients reach the API (MCP endpoint origin), e.g.
+     * `https://api.example.com`. Never guessed from the page's own address.
+     * The build rejects a bad value (vite.config.ts); at runtime one degrades
+     * to "not configured" rather than taking the whole app down.
+     */
+    VITE_PUBLIC_API_URL: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z
+        .url({ protocol: /^https?$/ })
+        .refine((v) => !/[?#]/.test(v), 'must not contain a query or fragment')
+        .transform((v) => v.replace(/\/+$/, ''))
+        .optional()
+        .catch(undefined),
+    ),
     VITE_DISABLE_AUTH: z
       .string()
       .optional()
@@ -31,4 +46,23 @@ const envSchema = z
 
 export type WebEnv = z.infer<typeof envSchema>;
 
-export const webEnv: WebEnv = envSchema.parse(import.meta.env);
+/** Exported for tests. */
+export const parseWebEnv = (env: Record<string, unknown>): WebEnv =>
+  envSchema.parse(env);
+
+export const webEnv: WebEnv = parseWebEnv(import.meta.env);
+
+/** Local API in `pnpm dev` (see vite.config.ts). */
+const DEV_PUBLIC_API_URL = 'http://localhost:3000';
+
+/** Base URL AI clients use, or null when a production build wasn't given one. */
+export function publicApiUrl(
+  env: Pick<WebEnv, 'VITE_PUBLIC_API_URL'> = webEnv,
+): string | null {
+  return env.VITE_PUBLIC_API_URL ?? (import.meta.env.DEV ? DEV_PUBLIC_API_URL : null);
+}
+
+/** The project's MCP endpoint, or null when the public URL is unknown. */
+export function mcpUrl(slug: string, base = publicApiUrl()): string | null {
+  return base ? `${base}/mcp/${encodeURIComponent(slug)}` : null;
+}

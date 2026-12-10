@@ -2,7 +2,6 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   createBrowserRouter,
-  Navigate,
   RouterProvider,
   type RouteObject,
 } from 'react-router-dom';
@@ -32,6 +31,8 @@ import { ToolSchema } from '@/features/tools/tool-schema';
 import { ToolTryIt } from '@/features/tools/try-it';
 import { ToolsPage } from '@/features/tools/tools-page';
 import { ApiKeysPage } from '@/features/api-keys/api-keys-page';
+import { ConnectPage, ProjectConnectPage } from '@/features/connect/connect-page';
+import { DashboardPage } from '@/features/dashboard/dashboard-page';
 import { CredentialsPage } from '@/features/upstream-auth/credentials-page';
 import { NotFoundPage } from '@/features/shell/not-found-page';
 import { WorkspaceProvider } from '@/features/workspaces/workspace-context';
@@ -55,7 +56,8 @@ export const routes: RouteObject[] = [
       {
         element: <WorkspaceRoot />,
         children: [
-          { index: true, element: <Navigate to="/projects" replace /> },
+          { index: true, element: <DashboardPage /> },
+          { path: 'connect', element: <ConnectPage /> },
           { path: 'projects', element: <ProjectsPage /> },
           { path: 'projects/trash', element: <TrashPage /> },
           {
@@ -78,6 +80,7 @@ export const routes: RouteObject[] = [
               },
               { path: 'import', element: <ImportPage /> },
               { path: 'credentials', element: <CredentialsPage /> },
+              { path: 'connect', element: <ProjectConnectPage /> },
               { path: 'activity', element: <ProjectActivityPage /> },
               { path: 'settings', element: <ProjectSettingsPage /> },
             ],

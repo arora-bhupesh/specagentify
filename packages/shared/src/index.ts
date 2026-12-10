@@ -273,3 +273,23 @@ export {
   type InvocationCallerValue,
   type PayloadState,
 } from './activity/activity.schema';
+export {
+  attentionSchema,
+  dashboardSchema,
+  demoProjectSchema,
+  onboardingSchema,
+  onboardingStepIds,
+  type Attention,
+  type Dashboard,
+  type DemoProject,
+  type Onboarding,
+  type OnboardingStepId,
+} from './dashboard/dashboard.schema';
+export {
+  mcpConnectionTestFailures,
+  mcpConnectionTestResultSchema,
+  mcpConnectionTestSchema,
+  type McpConnectionTestFailure,
+  type McpConnectionTestInput,
+  type McpConnectionTestResult,
+} from './mcp/mcp-test.schema';

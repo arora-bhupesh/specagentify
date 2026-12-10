@@ -160,6 +160,23 @@ Non-HTTP and worker entry points (S04):
   `activity:read:payloads`; export is metadata only, throttled and audited
   (`activity.exported`).
 
+- **Dashboard** `GET /api/dashboard` (S16): `workspace:read`; counts only.
+  Expiring-key counts follow key visibility (all keys, own keys, or none).
+- **MCP self-test** `POST /api/projects/:slug/mcp/test` (S16):
+  `workspace:read`, 30/min per IP. The key travels in the JSON body (never a
+  URL or log) and is checked against the project before any request; the
+  server then calls only its own fixed MCP URL (`PUBLIC_API_URL` + slug,
+  `redirect: 'error'`, 10 s). The response never echoes the key.
+- **Demo upstream** `GET /api/demo-upstream/*`, `POST /api/demo-upstream/orders`
+  (S16): **public**, 300/min per IP, synthetic data only. Orders are
+  unsigned ids that encode the order (decoded, validated, 24 h TTL; forging one only shows synthetic data), so there is no
+  storage to fill. Calls made by agents arrive from the API's own address,
+  so the limit is effectively shared by every demo user.
+- **Demo project** `POST /api/onboarding/demo-project` (S16):
+  `projects:write` + `import:run`, 5/min. Creates or reuses one project and
+  queues the normal reviewed import; refused (`DEMO_UNAVAILABLE`) when the
+  API's public URL resolves to a private address and private egress is off.
+
 Planned: Supabase auth webhook (S18).
 
 Source of truth is the code; the route inventory test (SEC-AUTHZ-02) lists every
@@ -209,3 +226,4 @@ grep -rnE "@(Controller|Get|Post|Put|Patch|Delete)\(" apps/api/src --exclude='*.
 | TM-34 | Agent API key stolen from our database, logs or replay stores, guessed, or kept working after revocation, expiry or its creator losing access                                                                          | SEC-AUTHN-06, SEC-AUDIT-01                                     | Low; a leaked key works until revoked or expired (rotate keeps the old key for 24 h); capability enforcement and per-key rate limits arrive with S11                                                                                                  | Low; a leaked key works until revoked or expired (rotate keeps the old key for 24 h); capabilities and per-key rate limits enforced (S11)                           |
 | TM-35 | A tool call leaks the project's upstream credential (echoed response, redirect to another host, argument overriding the auth header/query, stored payloads, logs) or reaches a host outside the project's environments | SEC-MCP-06, SEC-MCP-12, SEC-NET-01, SEC-NET-03                 | Low; scrubbing replaces exact credential values only (an upstream that transforms the secret, e.g. hashes it, isn't caught); circuit breaker and concurrency limits are per API instance                                                              | S09                                                                                                                                                                 |
 | TM-36 | Activity log leaks secrets or personal data (stored payloads, exports, other roles or tenants), or keeps it forever                                                                                                    | SEC-DATA-09, SEC-AUTHZ-03                                      | Low: payloads off by default, redacted (credential/PII keys, credential names, custom paths, echoes) and capped before storage, optionally encrypted per row; Viewers get metadata only; exports are metadata only and audited; per-project retention | S12                                                                                                                                                                 |
+| TM-37 | Onboarding helpers misused: the MCP self-test as an SSRF or key-guessing oracle, or the public demo upstream as a storage or traffic sink                                                                              | SEC-NET-13, SEC-AUTHN-06                                       | Low: self-test targets only our own MCP URL, is throttled and needs a workspace member; demo data is synthetic and stateless                                                                                                                          | S16                                                                                                                                                                 |

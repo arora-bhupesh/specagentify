@@ -10,6 +10,7 @@ const tabs = [
   { to: 'tools', label: 'Tools', end: false },
   { to: 'import', label: 'Import', end: false },
   { to: 'credentials', label: 'Credentials', end: false },
+  { to: 'connect', label: 'Connect', end: false },
   { to: 'activity', label: 'Activity', end: false },
   { to: 'settings', label: 'Settings', end: false },
 ];
