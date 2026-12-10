@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ApiKeysModule } from './api-keys/api-keys.module';
@@ -16,8 +17,11 @@ import { NetModule } from './common/net/net.module';
 import { RequestContextInterceptor } from './common/request-context/request-context.interceptor';
 import { AppConfigModule } from './config/config.module';
 import { HealthModule } from './health/health.module';
+import type { AppEnv } from './config/env';
 import { ImportsModule } from './imports/imports.module';
 import { OperationsModule } from './jobs/operations/operations.module';
+import { McpModule } from './mcp/mcp.module';
+import { throttlers } from './mcp/mcp-throttle';
 import { ObservabilityModule } from './observability/observability.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProjectsModule } from './projects/projects.module';
@@ -30,7 +34,11 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
   imports: [
     AppConfigModule,
     AppLoggerModule,
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<AppEnv, true>) =>
+        throttlers(config.get('MCP_RATE_LIMIT_PER_MINUTE', { infer: true })),
+    }),
     ObservabilityModule,
     PrismaModule,
     CryptoModule,
@@ -47,6 +55,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     UpstreamAuthModule,
     ApiKeysModule,
     ExecutionModule,
+    McpModule,
     HealthModule,
     StorageModule,
   ],

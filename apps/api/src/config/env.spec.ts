@@ -92,6 +92,13 @@ describe('parseEnv', () => {
         'SUPABASE_JWT_SECRET',
       ],
       ['wildcard CORS', { CORS_ORIGIN: '*' }, 'CORS_ORIGIN'],
+      ['wildcard MCP origin', { MCP_ALLOWED_ORIGINS: '*' }, 'MCP_ALLOWED_ORIGINS'],
+      [
+        'MCP origin with a path',
+        { MCP_ALLOWED_ORIGINS: 'https://a.example/x' },
+        'MCP_ALLOWED_ORIGINS',
+      ],
+      ['tiny MCP result cap', { MCP_MAX_RESULT_CHARS: '10' }, 'MCP_MAX_RESULT_CHARS'],
     ])('%s', (_label, override, expectedPath) => {
       const problems = problemsOf({ ...prodBase, ...override });
       expect(problems.some((p) => p.startsWith(`${expectedPath}:`))).toBe(true);

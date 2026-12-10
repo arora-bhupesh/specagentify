@@ -134,6 +134,26 @@ const envSchema = z
     API_KEY_PEPPER: optionalString(),
     API_KEY_PEPPER_VERSION: positiveInt(1),
 
+    // MCP server (S11)
+    /** Longest text a tool result may return before it is truncated. */
+    MCP_MAX_RESULT_CHARS: z.preprocess(
+      blankToUndefined,
+      z.coerce.number().int().min(1_000).max(1_000_000).default(50_000),
+    ),
+    /** HTTP requests per API key per minute on `/mcp`. */
+    MCP_RATE_LIMIT_PER_MINUTE: positiveInt(600),
+    /** Calls of one tool per API key per minute. */
+    MCP_TOOL_RATE_LIMIT_PER_MINUTE: positiveInt(120),
+    /** Browser origins allowed to call `/mcp` (DNS-rebinding defence). Default none. */
+    MCP_ALLOWED_ORIGINS: z
+      .preprocess(blankToUndefined, z.string().optional())
+      .transform((raw) =>
+        (raw ?? '')
+          .split(',')
+          .map((origin) => origin.trim())
+          .filter((origin) => origin.length > 0),
+      ),
+
     // Jobs (RabbitMQ). Only the worker connects; the API writes outbox rows.
     /** Defaults to the docker-compose broker outside production. Contains credentials: never log it. */
     RABBITMQ_URL: optionalString(),
@@ -235,20 +255,22 @@ const envSchema = z
     if (env.CORS_ORIGIN.length === 0) {
       fail('CORS_ORIGIN', 'must list at least one origin');
     }
-    for (const origin of env.CORS_ORIGIN) {
-      if (origin === '*') {
-        fail('CORS_ORIGIN', 'wildcard "*" is not allowed (credentials are enabled)');
-        continue;
-      }
-      let parsed: URL;
-      try {
-        parsed = new URL(origin);
-      } catch {
-        fail('CORS_ORIGIN', `"${origin}" is not a valid origin`);
-        continue;
-      }
-      if (parsed.origin !== origin) {
-        fail('CORS_ORIGIN', `"${origin}" must be a bare origin like ${parsed.origin}`);
+    for (const name of ['CORS_ORIGIN', 'MCP_ALLOWED_ORIGINS'] as const) {
+      for (const origin of env[name]) {
+        if (origin === '*') {
+          fail(name, 'wildcard "*" is not allowed');
+          continue;
+        }
+        let parsed: URL;
+        try {
+          parsed = new URL(origin);
+        } catch {
+          fail(name, `"${origin}" is not a valid origin`);
+          continue;
+        }
+        if (parsed.origin !== origin) {
+          fail(name, `"${origin}" must be a bare origin like ${parsed.origin}`);
+        }
       }
     }
   });

@@ -52,6 +52,9 @@ import {
 } from './response-parser';
 import { SchemaValidator } from './schema-validator';
 
+/** In-flight calls one API key may have across all its projects. */
+const MAX_CONCURRENT_CALLS_PER_KEY = 10;
+
 /** Methods treated as read-only (the rule the UI shows, not an overridable hint). */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -159,10 +162,7 @@ export class ExecutionService {
 
     let credential: ResolvedCredential | null = null;
     let outcome: Outcome;
-    const release = this.bulkhead.tryAcquire(
-      `project:${project.id}`,
-      maxConcurrentCalls,
-    );
+    const release = this.acquire(call.principal, project.id, maxConcurrentCalls);
     if (!release) {
       outcome = fail('RATE_LIMITED', { details: { retryAfterMs: 1_000 } });
     } else {
@@ -261,6 +261,31 @@ export class ExecutionService {
         `(${outcome.httpStatus ?? '-'}, ${durationMs} ms)`,
     );
     return result;
+  }
+
+  /** Project slot, plus (for API keys) a per-key slot (S11); undefined when full. */
+  private acquire(
+    principal: Principal,
+    projectId: string,
+    maxConcurrentCalls: number,
+  ): (() => void) | undefined {
+    const releaseProject = this.bulkhead.tryAcquire(
+      `project:${projectId}`,
+      maxConcurrentCalls,
+    );
+    if (!releaseProject || principal.kind !== 'apiKey') return releaseProject;
+    const releaseKey = this.bulkhead.tryAcquire(
+      `key:${principal.keyId}`,
+      MAX_CONCURRENT_CALLS_PER_KEY,
+    );
+    if (!releaseKey) {
+      releaseProject();
+      return undefined;
+    }
+    return () => {
+      releaseKey();
+      releaseProject();
+    };
   }
 
   /** API keys only reach their own workspace and projects; system never calls tools. */

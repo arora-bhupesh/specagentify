@@ -1,3 +1,4 @@
+import { RequestMethod } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
@@ -21,7 +22,10 @@ export function configureApp(
   app.set('trust proxy', config.get('TRUST_PROXY', { infer: true }));
   app.use(helmet());
   app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
-  app.setGlobalPrefix('api');
+  // The MCP endpoint (S11) is `/mcp/:projectSlug`, outside `/api`.
+  app.setGlobalPrefix('api', {
+    exclude: [{ path: 'mcp/*path', method: RequestMethod.ALL }],
+  });
   app.useGlobalFilters(new HttpExceptionFilter());
   app.enableCors({
     origin: config.get('CORS_ORIGIN', { infer: true }),
