@@ -32,28 +32,31 @@ enum WorkspaceRole {
 
 /// The tenant (D14). Every tenant-owned row carries `workspaceId`.
 model Workspace {
-  id              String                @id @default(uuid()) @db.Uuid
-  name            String
-  slug            String                @unique
+  id                    String                @id @default(uuid()) @db.Uuid
+  name                  String
+  slug                  String                @unique
   /// Set only on a user's personal workspace; unique so concurrent first
   /// sign-ins can't create two.
-  personalOwnerId String?               @unique @db.Uuid
+  personalOwnerId       String?               @unique @db.Uuid
   /// Typed in @specagentify/shared (`workspaceSettingsSchema`).
-  settings        Json                  @default("{}")
-  version         Int                   @default(1)
-  createdAt       DateTime              @default(now())
-  updatedAt       DateTime              @updatedAt
-  deletedAt       DateTime?
-  members         WorkspaceMember[]
-  projects        Project[]
-  environments    ProjectEnvironment[]
-  operations      Operation[]
-  tools           Tool[]
-  importPreviews  ImportPreview[]
-  specImports     SpecImport[]
-  authProfiles    UpstreamAuthProfile[]
-  apiKeys         ApiKey[]
-  toolInvocations ToolInvocation[]
+  settings              Json                  @default("{}")
+  version               Int                   @default(1)
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  deletedAt             DateTime?
+  /// Set once when the first-run checklist (S16) is first complete, so it
+  /// stays hidden after activity retention deletes the calls that proved it.
+  onboardingCompletedAt DateTime?
+  members               WorkspaceMember[]
+  projects              Project[]
+  environments          ProjectEnvironment[]
+  operations            Operation[]
+  tools                 Tool[]
+  importPreviews        ImportPreview[]
+  specImports           SpecImport[]
+  authProfiles          UpstreamAuthProfile[]
+  apiKeys               ApiKey[]
+  toolInvocations       ToolInvocation[]
 }
 
 model WorkspaceMember {

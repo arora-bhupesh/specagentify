@@ -154,6 +154,13 @@ const envSchema = z
           .filter((origin) => origin.length > 0),
       ),
 
+    /**
+     * Where clients reach this API (origin, optionally with a path), e.g.
+     * `https://api.example.com`. The MCP self-test and the demo project's
+     * base URL use it. Defaults to `http://localhost:<PORT>` outside production.
+     */
+    PUBLIC_API_URL: optionalUrl().transform((v) => v?.replace(/\/+$/, '')),
+
     // Jobs (RabbitMQ). Only the worker connects; the API writes outbox rows.
     /** Defaults to the docker-compose broker outside production. Contains credentials: never log it. */
     RABBITMQ_URL: optionalString(),
@@ -249,6 +256,19 @@ const envSchema = z
     }
 
     // --- Network ------------------------------------------------------------
+    if (env.PUBLIC_API_URL !== undefined) {
+      const url = new URL(env.PUBLIC_API_URL);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+        fail('PUBLIC_API_URL', 'must use http:// or https://');
+      } else if (isProduction && url.protocol !== 'https:') {
+        fail('PUBLIC_API_URL', 'must use https:// when NODE_ENV=production');
+      }
+      if (url.search || url.hash || url.username || url.password) {
+        fail('PUBLIC_API_URL', 'must not contain credentials, a query or a fragment');
+      }
+    } else if (isProduction) {
+      fail('PUBLIC_API_URL', 'is required in production');
+    }
     if (isProduction && env.OUTBOUND_ALLOW_PRIVATE) {
       fail('OUTBOUND_ALLOW_PRIVATE', 'cannot be enabled when NODE_ENV=production');
     }
@@ -308,6 +328,13 @@ export function resolveRabbitUrl(
 ): string | undefined {
   if (env.RABBITMQ_URL) return env.RABBITMQ_URL;
   return env.NODE_ENV === 'production' ? undefined : LOCAL_RABBITMQ_URL;
+}
+
+/** Public base URL of this API (no trailing slash). */
+export function resolvePublicApiUrl(
+  env: Pick<AppEnv, 'PUBLIC_API_URL' | 'PORT'>,
+): string {
+  return env.PUBLIC_API_URL ?? `http://localhost:${env.PORT}`;
 }
 
 /** Active SecretBox key id (explicit, or the only configured key). */

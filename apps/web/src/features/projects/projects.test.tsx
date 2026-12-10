@@ -55,6 +55,30 @@ describe('ProjectsPage', () => {
 });
 
 describe('CreateProjectDialog', () => {
+  it('opens the create dialog from ?new=1 once, for editors only', async () => {
+    const api = mockApi({
+      'GET /projects': () => ({ body: { items: [], nextCursor: null } }),
+    });
+    vi.stubGlobal('fetch', api.fetchMock);
+    const { router, unmount } = renderWithProviders(<ProjectsPage />, {
+      route: '/projects?new=1',
+      path: '/projects',
+    });
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    unmount();
+
+    renderWithProviders(<ProjectsPage />, {
+      role: 'VIEWER',
+      route: '/projects?new=1',
+      path: '/projects',
+    });
+    expect(
+      await screen.findByText(/No projects yet|first project/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('previews the slug from the name and submits a strict payload', async () => {
     const user = userEvent.setup();
     let sent: unknown;

@@ -357,4 +357,25 @@ export const isolationCases: IsolationCase[] = [
     url: (f) => `/activity/${f.invocationId}`,
     fromOwnWorkspace: true,
   },
+  // Dashboard, connect and demo (S16)
+  {
+    method: 'GET',
+    route: '/dashboard',
+    url: () => '/dashboard',
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/onboarding/demo-project',
+    url: () => '/onboarding/demo-project',
+    // Creates in the caller's own workspace; nothing of A's is addressed.
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/mcp/test',
+    url: (f) => `/projects/${f.projectSlug}/mcp/test`,
+    body: () => ({ apiKey: 'sa_live_notarealkey' }),
+    fromOwnWorkspace: true,
+  },
 ];

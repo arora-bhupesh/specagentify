@@ -37,6 +37,7 @@ export const errorCodes = [
   'API_KEY_NOT_ROTATABLE',
   'ENVIRONMENT_IN_USE',
   'ENCRYPTION_NOT_CONFIGURED',
+  'DEMO_UNAVAILABLE',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -191,6 +192,11 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 422,
     message: 'The spec could not be downloaded',
     hint: 'Check that the URL is public and returns the spec, or upload the file instead.',
+  },
+  DEMO_UNAVAILABLE: {
+    status: 400,
+    message: 'The demo API isn’t available on this server',
+    hint: 'Import your own spec instead.',
   },
 };
 

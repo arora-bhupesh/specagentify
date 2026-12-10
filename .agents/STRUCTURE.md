@@ -154,6 +154,19 @@ specagentify/
   `mcp-throttle.ts` (per-key throttler). Wire schemas are made client-safe
   by tool-engine `wireSafeSchema`.
 
+## Onboarding, connect and dashboard (S16)
+
+- **API:** `apps/api/src/dashboard/` (`GET /dashboard`: checklist +
+  attention counts; completion latched in `Workspace.onboardingCompletedAt`),
+  `apps/api/src/demo/` (public stateless demo bookshop upstream + its
+  OpenAPI document, `POST /onboarding/demo-project`),
+  `apps/api/src/mcp/mcp-self-test.*` (`POST /projects/:slug/mcp/test`).
+- **Shared:** `packages/shared/src/dashboard/`, `packages/shared/src/mcp/`.
+- **Web:** `apps/web/src/features/dashboard/` (home page, checklist, calls
+  chart), `apps/web/src/features/connect/` (`/connect` + project Connect tab;
+  per-client config generators in `client-configs.ts`),
+  `components/ui/tabs.tsx`. `VITE_PUBLIC_API_URL` builds MCP URLs.
+
 ## Cross-package dependencies
 
 | Consumer               | Producer               | Notes                                        |

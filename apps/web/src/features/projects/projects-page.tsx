@@ -1,7 +1,7 @@
 import type { Project } from '@specagentify/shared';
 import { FolderKanban, Plus, Search, Trash2 } from 'lucide-react';
-import { useDeferredValue, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useDeferredValue, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Can } from '@/components/can';
 import { type Column, DataTable } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { usePermission } from '@/features/workspaces/workspace-context';
 import { formatRelative } from '@/lib/format';
 import { useProjects } from './api';
 import { CreateProjectDialog } from './create-project-dialog';
@@ -62,7 +63,23 @@ const columns: Column<Project>[] = [
 ];
 
 export function ProjectsPage() {
-  const [createOpen, setCreateOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const canCreate = usePermission('projects:write');
+  // `?new=1` (e.g. from the dashboard checklist) opens the create dialog once.
+  const [createOpen, setCreateOpen] = useState(
+    () => canCreate && params.get('new') === '1',
+  );
+  useEffect(() => {
+    if (params.has('new')) {
+      setParams(
+        (current) => {
+          current.delete('new');
+          return current;
+        },
+        { replace: true },
+      );
+    }
+  }, [params, setParams]);
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search.trim());
   const projects = useProjects(query);

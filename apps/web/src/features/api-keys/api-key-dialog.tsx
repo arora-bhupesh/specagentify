@@ -93,11 +93,14 @@ export function ApiKeyDialog({
   open,
   onOpenChange,
   onCreated,
+  initialProjectIds = [],
 }: {
   apiKey: ApiKeyView | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: (created: CreatedApiKey) => void;
+  /** Projects ticked when creating (read on mount only). */
+  initialProjectIds?: string[];
 }) {
   const editing = apiKey !== null;
   const isOwner = useWorkspace().workspace.role === 'OWNER';
@@ -106,7 +109,9 @@ export function ApiKeyDialog({
   const [scope, setScope] = useState<Map<string, string>>(
     () =>
       new Map(
-        (apiKey?.projects ?? []).map((p) => [p.projectId, p.environmentId ?? '']),
+        apiKey
+          ? apiKey.projects.map((p) => [p.projectId, p.environmentId ?? ''])
+          : initialProjectIds.map((id) => [id, '']),
       ),
   );
   const [capabilities, setCapabilities] = useState<ApiKeyCapability[]>(

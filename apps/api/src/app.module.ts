@@ -9,6 +9,8 @@ import { ExecutionModule } from './execution/execution.module';
 import { AuthModule } from './auth/auth.module';
 import { AuthzGuard } from './authz/authz.guard';
 import { AuthzModule } from './authz/authz.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { DemoModule } from './demo/demo.module';
 import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
 import { CryptoModule } from './common/crypto/crypto.module';
 import { IdempotencyInterceptor } from './common/idempotency/idempotency.interceptor';
@@ -58,6 +60,8 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     ExecutionModule,
     McpModule,
     ActivityModule,
+    DashboardModule,
+    DemoModule,
     HealthModule,
     StorageModule,
   ],

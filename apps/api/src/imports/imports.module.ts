@@ -10,5 +10,6 @@ import { SpecLoaderService } from './spec-loader.service';
   imports: [JobsModule, ProjectsModule, StorageCoreModule],
   controllers: [ImportsController],
   providers: [ImportsService, SpecLoaderService],
+  exports: [ImportsService],
 })
 export class ImportsModule {}
