@@ -46,6 +46,10 @@ describe('Route inventory', () => {
         (r) => `${r.method.padEnd(6)} ${r.path} → ${describeAccess(r.access)}`,
       ),
     ).toEqual([
+      'GET    /activity → activity:read',
+      'GET    /activity/:id → activity:read',
+      'GET    /activity/export → activity:read',
+      'GET    /activity/stats → activity:read',
       'GET    /agent/whoami → api-key',
       'GET    /api-keys → apikeys:manage:own',
       'POST   /api-keys → apikeys:manage:own',

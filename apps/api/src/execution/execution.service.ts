@@ -18,12 +18,7 @@ import type { Principal } from '../auth/principal';
 import { AppException } from '../common/errors/app-exception';
 import { findOutboundError } from '../common/net/outbound-error';
 import { SafeHttpClient, type SafeResponse } from '../common/net/safe-http-client';
-import {
-  redactSensitive,
-  scrubSecrets,
-  SENSITIVE_KEY,
-  sensitiveValues,
-} from '../common/redaction';
+import { scrubSecrets, SENSITIVE_KEY } from '../common/redaction';
 import { PrismaService } from '../prisma/prisma.service';
 import { effectiveTool } from '../tools/effective';
 import {
@@ -32,7 +27,7 @@ import {
 } from '../upstream-auth/auth-resolver.service';
 import { applyCredential, redactedRequest } from './credential-merge';
 import { chooseEnvironment, type EnvironmentChoice } from './environment';
-import { capPayload, InvocationRecorder } from './invocation-recorder.service';
+import { InvocationRecorder } from './invocation-recorder.service';
 import {
   Bulkhead,
   CircuitBreaker,
@@ -156,9 +151,10 @@ export class ExecutionService {
     if (!project || !tool)
       throw new AppException('NOT_FOUND', { message: 'Tool not found' });
     const settings = projectSettingsSchema.safeParse(project.settings ?? {});
-    const { requestTimeoutMs, maxConcurrentCalls, logPayloads } = settings.success
+    const projectSettings = settings.success
       ? settings.data
       : projectSettingsSchema.parse({});
+    const { requestTimeoutMs, maxConcurrentCalls } = projectSettings;
 
     let credential: ResolvedCredential | null = null;
     let outcome: Outcome;
@@ -222,40 +218,34 @@ export class ExecutionService {
         : {}),
     };
 
-    const input = logPayloads ? capPayload(redactSensitive(call.args)) : undefined;
-    // Stored output also loses any sensitive argument the upstream echoed.
-    const argSecrets = logPayloads ? sensitiveValues(call.args) : [];
-    const storedOutput = failure ? (failure.details ?? null) : (output ?? null);
-    const stored = logPayloads
-      ? capPayload(
-          redactSensitive(
-            argSecrets.length === 0
-              ? storedOutput
-              : JSON.parse(scrubSecrets(JSON.stringify(storedOutput), argSecrets)),
-          ),
-        )
-      : undefined;
-    await this.recorder.record({
-      id: invocationId,
-      workspaceId: call.workspaceId,
-      projectId: project.id,
-      toolId: tool.id,
-      toolNameSnapshot: tool.wireName,
-      caller: call.caller === 'mcp' ? 'MCP' : 'CONSOLE',
-      apiKeyId: call.principal.kind === 'apiKey' ? call.principal.keyId : null,
-      userId: call.principal.kind === 'user' ? call.principal.userId : null,
-      environmentId: outcome.environment?.id ?? null,
-      environmentName: outcome.environment?.name ?? null,
-      ok: result.ok,
-      errorCode: failure?.code ?? null,
-      errorMessage: result.error?.message ?? null,
-      httpStatus: outcome.httpStatus ?? null,
-      durationMs,
-      upstreamMs: outcome.upstreamMs ?? null,
-      ...(input ? { input: input.json, inputTruncated: input.truncated } : {}),
-      ...(stored ? { output: stored.json, outputTruncated: stored.truncated } : {}),
-      requestId: call.requestId ?? null,
-    });
+    await this.recorder.record(
+      {
+        id: invocationId,
+        workspaceId: call.workspaceId,
+        projectId: project.id,
+        toolId: tool.id,
+        toolNameSnapshot: tool.wireName,
+        caller: call.caller === 'mcp' ? 'MCP' : 'CONSOLE',
+        apiKeyId: call.principal.kind === 'apiKey' ? call.principal.keyId : null,
+        userId: call.principal.kind === 'user' ? call.principal.userId : null,
+        environmentId: outcome.environment?.id ?? null,
+        environmentName: outcome.environment?.name ?? null,
+        ok: result.ok,
+        errorCode: failure?.code ?? null,
+        errorMessage: result.error?.message ?? null,
+        httpStatus: outcome.httpStatus ?? null,
+        durationMs,
+        upstreamMs: outcome.upstreamMs ?? null,
+        requestId: call.requestId ?? null,
+      },
+      {
+        settings: projectSettings,
+        args: call.args,
+        output: failure ? (failure.details ?? null) : (output ?? null),
+        secrets,
+        credentialNames: credentialNames(credential as ResolvedCredential | null),
+      },
+    );
     this.logger.log(
       `tool call ${tool.wireName}: ${result.ok ? 'ok' : failure?.code} ` +
         `(${outcome.httpStatus ?? '-'}, ${durationMs} ms)`,
@@ -556,6 +546,13 @@ export class ExecutionService {
       }
     }
   }
+}
+
+/** Header/query names the credential used: masked in stored payloads. */
+function credentialNames(credential: ResolvedCredential | null): string[] {
+  return credential
+    ? [...Object.keys(credential.headers), ...Object.keys(credential.query)]
+    : [];
 }
 
 const sleep = (ms: number): Promise<void> =>

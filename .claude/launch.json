@@ -4,19 +4,43 @@
     {
       "name": "api",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@specagentify/api", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@specagentify/api",
+        "dev"
+      ],
       "port": 3000
     },
     {
       "name": "worker",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@specagentify/api", "dev:worker"],
+      "runtimeArgs": [
+        "--filter",
+        "@specagentify/api",
+        "dev:worker"
+      ],
       "port": 3002
     },
     {
       "name": "web",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [
+        "--filter",
+        "@specagentify/web",
+        "exec",
+        "vite",
+        "--port",
+        "5174",
+        "--strictPort"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "web-noauth",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VITE_DISABLE_AUTH=true",
+        "pnpm",
         "--filter",
         "@specagentify/web",
         "exec",

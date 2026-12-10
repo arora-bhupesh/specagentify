@@ -141,6 +141,43 @@ describe('CreateProjectDialog', () => {
 });
 
 describe('GeneralSettingsForm', () => {
+  it('saves only the activity settings that changed', async () => {
+    const user = userEvent.setup();
+    const bodies: Array<Record<string, unknown>> = [];
+    const api = mockApi({
+      'PATCH /projects/petstore-api': (init) => {
+        bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        return { body: projectDetail({ version: 2 }) };
+      },
+    });
+    vi.stubGlobal('fetch', api.fetchMock);
+    renderWithProviders(<GeneralSettingsForm project={projectDetail()} />);
+
+    await user.click(
+      screen.getByRole('switch', { name: 'Store arguments and results' }),
+    );
+    const paths = screen.getByLabelText('Extra fields to redact');
+    await user.type(paths, 'customer.email{enter}bad path');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/"bad path" isn’t a dot path/)).toBeInTheDocument();
+    expect(bodies).toEqual([]);
+
+    await user.clear(paths);
+    await user.type(paths, 'customer.email{enter}items.*.ssn');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(bodies).toEqual([
+        {
+          version: 1,
+          settings: {
+            logPayloads: true,
+            redactPaths: ['customer.email', 'items.*.ssn'],
+          },
+        },
+      ]),
+    );
+  });
+
   it('shows a merge prompt on a version conflict and can keep my version', async () => {
     const user = userEvent.setup();
     const theirs = projectDetail({ name: 'Their name', version: 2 });

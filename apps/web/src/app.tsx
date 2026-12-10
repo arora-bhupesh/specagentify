@@ -1,5 +1,4 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Activity } from 'lucide-react';
 import { useState } from 'react';
 import {
   createBrowserRouter,
@@ -19,8 +18,8 @@ import { ProjectSettingsPage } from '@/features/projects/project-settings-page';
 import { ProjectsPage } from '@/features/projects/projects-page';
 import { TrashPage } from '@/features/projects/trash-page';
 import { AppShell } from '@/features/shell/app-shell';
-import { ComingSoonPage } from '@/features/shell/coming-soon-page';
 import { ImportPage } from '@/features/import/import-page';
+import { ActivityPage, ProjectActivityPage } from '@/features/activity/activity-page';
 import { OperationsPage } from '@/features/operations/operations-page';
 import {
   EditManualDefinition,
@@ -79,20 +78,11 @@ export const routes: RouteObject[] = [
               },
               { path: 'import', element: <ImportPage /> },
               { path: 'credentials', element: <CredentialsPage /> },
+              { path: 'activity', element: <ProjectActivityPage /> },
               { path: 'settings', element: <ProjectSettingsPage /> },
             ],
           },
-          {
-            path: 'activity',
-            element: (
-              <ComingSoonPage
-                title="Activity"
-                icon={Activity}
-                description="Every tool call your agents make."
-                details="See each call’s status, latency and (redacted) payloads, and replay failures."
-              />
-            ),
-          },
+          { path: 'activity', element: <ActivityPage /> },
           { path: 'api-keys', element: <ApiKeysPage /> },
           {
             path: 'operations',

@@ -36,6 +36,7 @@ export const errorCodes = [
   'API_KEY_INVALID',
   'API_KEY_NOT_ROTATABLE',
   'ENVIRONMENT_IN_USE',
+  'ENCRYPTION_NOT_CONFIGURED',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -165,6 +166,11 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 409,
     message: 'Only active keys can be rotated',
     hint: 'Create a new key instead.',
+  },
+  ENCRYPTION_NOT_CONFIGURED: {
+    status: 400,
+    message: 'Encryption keys are not configured on this server',
+    hint: 'Ask an operator to set SECRETS_ENCRYPTION_KEYS, then turn encryption on.',
   },
   ENVIRONMENT_IN_USE: {
     status: 409,

@@ -33,3 +33,11 @@ Constraints Prisma can't model (S10's `ApiKeyProject` FK with
 `ON DELETE SET NULL ("environmentId")`) live only in raw SQL. The next
 `migrate diff --from-schema-datasource` emits a `DROP CONSTRAINT` for them.
 Always read the generated SQL and delete those lines before `migrate deploy`.
+
+## 2026-12-10 — `.partial()` of a schema with defaults resets fields
+
+`updateProjectSchema.settings` was `projectSettingsSchema.partial()`. In Zod 4
+a partial field that has `.default()` still gets its default, so a PATCH of
+one setting (the timeout) silently reset every other one (`logPayloads`).
+For PATCH bodies, build the partial from the rules **without** defaults
+(`projectSettingsPatchSchema`) and test that only the sent keys come back.
