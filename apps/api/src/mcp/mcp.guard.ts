@@ -20,6 +20,7 @@ export interface McpProject {
   name: string;
   description: string | null;
   toolsVersion: number;
+  policyVersion: number;
 }
 
 export type McpRequest = AuthenticatedRequest & {
@@ -108,6 +109,7 @@ export class McpGuard implements CanActivate {
         name: true,
         description: true,
         toolsVersion: true,
+        policyVersion: true,
       },
     });
     if (!project) throw notFound();

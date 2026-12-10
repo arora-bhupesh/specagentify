@@ -41,6 +41,8 @@ export const errorCodes = [
   'TOOLSET_IN_USE',
   'TOOLSET_LIMIT',
   'TOOLSET_INSTRUCTIONS_UNSAFE',
+  'POLICY_LIMIT',
+  'POLICY_CONTENT_UNSAFE',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -203,8 +205,8 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
   },
   TOOLSET_IN_USE: {
     status: 409,
-    message: 'API keys are limited to this toolset',
-    hint: 'Edit or revoke those keys first, then delete the toolset.',
+    message: 'API keys or policies are limited to this toolset',
+    hint: 'Edit or revoke those keys, and edit those policies, then delete the toolset.',
   },
   TOOLSET_LIMIT: {
     status: 409,
@@ -215,6 +217,16 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 400,
     message:
       'The toolset’s name or instructions look like instructions to hijack an agent',
+    hint: 'Remove hidden characters and text telling the agent to ignore its rules.',
+  },
+  POLICY_LIMIT: {
+    status: 409,
+    message: 'This workspace has the maximum number of policies',
+    hint: 'Delete or merge policies you no longer need.',
+  },
+  POLICY_CONTENT_UNSAFE: {
+    status: 400,
+    message: 'The policy’s name or text looks like an attempt to hijack an agent',
     hint: 'Remove hidden characters and text telling the agent to ignore its rules.',
   },
 };

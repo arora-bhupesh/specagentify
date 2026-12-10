@@ -33,6 +33,8 @@ import { ToolsPage } from '@/features/tools/tools-page';
 import { ApiKeysPage } from '@/features/api-keys/api-keys-page';
 import { ConnectPage, ProjectConnectPage } from '@/features/connect/connect-page';
 import { DashboardPage } from '@/features/dashboard/dashboard-page';
+import { PoliciesPage } from '@/features/policies/policies-page';
+import { ProjectPoliciesPage } from '@/features/policies/project-policies-page';
 import { ToolsetBuilderPage } from '@/features/toolsets/toolset-builder-page';
 import { ToolsetsPage } from '@/features/toolsets/toolsets-page';
 import { CredentialsPage } from '@/features/upstream-auth/credentials-page';
@@ -83,6 +85,7 @@ export const routes: RouteObject[] = [
               { path: 'toolsets', element: <ToolsetsPage /> },
               { path: 'toolsets/new', element: <ToolsetBuilderPage /> },
               { path: 'toolsets/:toolsetSlug', element: <ToolsetBuilderPage /> },
+              { path: 'policies', element: <ProjectPoliciesPage /> },
               { path: 'import', element: <ImportPage /> },
               { path: 'credentials', element: <CredentialsPage /> },
               { path: 'connect', element: <ProjectConnectPage /> },
@@ -92,6 +95,7 @@ export const routes: RouteObject[] = [
           },
           { path: 'activity', element: <ActivityPage /> },
           { path: 'api-keys', element: <ApiKeysPage /> },
+          { path: 'policies', element: <PoliciesPage /> },
           {
             path: 'operations',
             element: <OperationsPage />,

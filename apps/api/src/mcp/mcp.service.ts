@@ -18,7 +18,7 @@ import { ExecutionService } from '../execution/execution.service';
 import { errorResult, toCallToolResult } from './call-result.mapper';
 import { buildInstructions } from './instructions.builder';
 import type { McpProject, McpRequest } from './mcp.guard';
-import { FixedWindowLimiter } from './rate-limiter';
+import { FixedWindowLimiter } from '../common/rate-limiter';
 import { type RegisteredTool, ToolRegistryCache } from './tool-registry.cache';
 import { type McpToolset, servedTools } from './toolset-scope';
 
@@ -90,12 +90,19 @@ export class McpService {
     const project = request.mcpProject!;
     const toolset = request.mcpToolset;
     const requestId = request.id;
+    // Instructions (with policy guidance) only matter to `initialize`; other
+    // methods load the registry inside `guarded`, so their errors stay JSON-RPC.
+    // Cached; an error here reaches the exception filter (500 + request id).
+    const policies = isInitialize(request.body)
+      ? (await this.registryOf(project)).instructionsPolicies.text
+      : '';
     const server = new Server(SERVER_INFO, {
       capabilities: { tools: { listChanged: false } },
       instructions: buildInstructions({
         projectName: project.name,
         projectDescription: project.description,
         capabilities: principal.capabilities,
+        policies,
         ...(toolset ? { toolset } : {}),
       }),
     });
@@ -148,11 +155,7 @@ export class McpService {
         'This API key lacks the mcp:tools:list capability',
       );
     }
-    const registry = await this.registry.get(
-      project.workspaceId,
-      project.id,
-      project.toolsVersion,
-    );
+    const registry = await this.registryOf(project);
     const tier = tierOf(principal.capabilities);
     const visible = servedTools(registry, toolset).filter((tool) =>
       visibleIn(tier, tool),
@@ -199,11 +202,7 @@ export class McpService {
     args: Record<string, unknown> | undefined,
     requestId: string | undefined,
   ): Promise<CallToolResult> {
-    const registry = await this.registry.get(
-      project.workspaceId,
-      project.id,
-      project.toolsVersion,
-    );
+    const registry = await this.registryOf(project);
     const tool = registry.byName.get(name);
     if (
       !tool ||
@@ -232,6 +231,7 @@ export class McpService {
       workspaceId: project.workspaceId,
       projectId: project.id,
       toolId: tool.id,
+      ...(toolset ? { toolsetId: toolset.id } : {}),
       args: args ?? {},
       ...(requestId ? { requestId } : {}),
     });
@@ -240,6 +240,15 @@ export class McpService {
       maxChars: this.maxChars,
       ...(validateOutput ? { validateOutput } : {}),
     });
+  }
+
+  private registryOf(project: McpProject) {
+    return this.registry.get(
+      project.workspaceId,
+      project.id,
+      project.toolsVersion,
+      project.policyVersion,
+    );
   }
 
   /**
@@ -286,4 +295,14 @@ function toWebRequest(request: McpRequest): Request {
 
 function unknownTool(name: string): McpError {
   return new McpError(ErrorCode.InvalidParams, `Unknown tool: ${name.slice(0, 200)}`);
+}
+
+function isInitialize(body: unknown): boolean {
+  const messages = Array.isArray(body) ? body : [body];
+  return messages.some(
+    (m) =>
+      typeof m === 'object' &&
+      m !== null &&
+      (m as { method?: unknown }).method === 'initialize',
+  );
 }

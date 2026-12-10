@@ -7,6 +7,7 @@ import {
   type LucideIcon,
   Plug,
   Settings,
+  Shield,
   Trash2,
 } from 'lucide-react';
 
@@ -46,6 +47,12 @@ export const navItems: NavItem[] = [
     label: 'API keys',
     icon: KeyRound,
     keywords: ['agents', 'tokens'],
+  },
+  {
+    to: '/policies',
+    label: 'Policies',
+    icon: Shield,
+    keywords: ['guardrails', 'rules', 'guidance', 'block'],
   },
   {
     to: '/operations',

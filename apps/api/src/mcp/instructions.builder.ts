@@ -1,12 +1,13 @@
 import { cutText } from './call-result.mapper';
 
-const MAX_INSTRUCTIONS = 4_000;
+/** Fits the worst case: description, toolset instructions and the policies block (S13). */
+export const MAX_INSTRUCTIONS = 8_000;
 
 export interface InstructionsInput {
   projectName: string;
   projectDescription: string | null;
   capabilities: readonly string[];
-  /** Account/project policies (S13). */
+  /** Workspace/project guidance, already capped by the policy resolver (S13). */
   policies?: string;
   /** The toolset this endpoint serves (S20). */
   toolset?: { name: string; instructions: string | null };

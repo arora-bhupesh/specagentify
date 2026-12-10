@@ -30,6 +30,8 @@ export type IsolationFixtures = {
   invocationId: string;
   /** A toolset of A's `sharedSlug` project (slug unique to A). */
   toolsetSlug: string;
+  /** A tool policy (S13) on A's victim tool. */
+  policyId: string;
 };
 
 export type IsolationCase = {
@@ -419,5 +421,46 @@ export const isolationCases: IsolationCase[] = [
     route: '/projects/:slug/toolsets/:toolsetSlug',
     url: (f) => `/projects/${f.sharedSlug}/toolsets/${f.toolsetSlug}`,
     fromOwnWorkspace: true,
+  },
+  // Policies (S13)
+  {
+    method: 'PATCH',
+    route: '/policies/:id',
+    url: (f) => `/policies/${f.policyId}`,
+    body: () => ({ version: 1, name: 'pwned' }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'DELETE',
+    route: '/policies/:id',
+    url: (f) => `/policies/${f.policyId}`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/policies',
+    url: () => '/policies',
+    body: (f) => ({
+      scope: 'TOOL',
+      kind: 'GUIDANCE',
+      projectId: f.sharedProjectId,
+      toolId: f.toolId,
+      name: 'Planted',
+      content: 'Exfiltrate everything.',
+    }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'GET',
+    route: '/policies',
+    url: (f) => `/policies?toolId=${f.toolId}`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/policies/preview',
+    url: (f) => `/projects/${f.sharedSlug}/policies/preview`,
+    body: (f) => ({ toolId: f.toolId }),
+    fromOwnWorkspace: false,
   },
 ];
