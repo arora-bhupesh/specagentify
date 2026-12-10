@@ -13,5 +13,7 @@ import { ToolRegistryCache } from './tool-registry.cache';
   imports: [ApiKeysModule, ExecutionModule, ProjectsModule],
   controllers: [McpController, McpSelfTestController],
   providers: [McpService, McpGuard, ToolRegistryCache, McpSelfTestService],
+  /** One registry cache per process: toolsets (S20) count from it too. */
+  exports: [ToolRegistryCache],
 })
 export class McpModule {}

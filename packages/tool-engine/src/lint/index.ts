@@ -4,6 +4,7 @@ import { securityFindings } from './security';
 import type { LintContext, LintFinding, LintResult, LintSeverity } from './types';
 
 export { lintProject, MAX_ENABLED_TOOLS } from './project';
+export { textSecurityFindings } from './security';
 export type { LintContext, LintFinding, LintResult, LintSeverity } from './types';
 
 const PENALTY: Record<LintSeverity, number> = {

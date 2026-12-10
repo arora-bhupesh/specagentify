@@ -22,6 +22,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useProject, useProjects } from '@/features/projects/api';
+import { useToolsets } from '@/features/toolsets/api';
 import { useWorkspace } from '@/features/workspaces/workspace-context';
 import { describeError } from '@/lib/error-actions';
 import { useCreateApiKey, useUpdateApiKey } from './api';
@@ -39,46 +40,99 @@ function expiryValue(choice: ExpiryChoice): string | null | undefined {
   return new Date(Date.now() + Number(choice) * DAY_MS - 60_000).toISOString();
 }
 
-/** One project checkbox plus, once chosen, its environment. */
+/** A chosen project: its environment and, optionally, toolsets (S20). */
+type ProjectScope = { environmentId: string; toolsetIds: string[] | null };
+
+/** One project checkbox plus, once chosen, its environment and tools. */
 function ProjectChoice({
   project,
-  checked,
-  environmentId,
+  scope,
   onChange,
 }: {
   project: Pick<Project, 'id' | 'slug' | 'name'>;
-  checked: boolean;
-  environmentId: string;
-  onChange: (next: { checked: boolean; environmentId: string }) => void;
+  scope: ProjectScope | undefined;
+  onChange: (next: ProjectScope | undefined) => void;
 }) {
   const id = useId();
+  const checked = scope !== undefined;
   const detail = useProject(project.slug);
+  const toolsets = useToolsets(project.slug, checked);
+  const limited = scope?.toolsetIds ?? null;
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-      <label htmlFor={id} className="flex items-center gap-2 text-sm">
-        <input
-          id={id}
-          type="checkbox"
-          className="size-4"
-          checked={checked}
-          onChange={(e) => onChange({ checked: e.target.checked, environmentId })}
-        />
-        {project.name}
-      </label>
-      {checked && (
-        <select
-          aria-label={`Environment for ${project.name}`}
-          className={selectClass}
-          value={environmentId}
-          onChange={(e) => onChange({ checked, environmentId: e.target.value })}
-        >
-          <option value="">All environments</option>
-          {detail.data?.environments.map((env) => (
-            <option key={env.id} value={env.id}>
-              {env.name}
-            </option>
+    <li className="space-y-2 py-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor={id} className="flex items-center gap-2 text-sm">
+          <input
+            id={id}
+            type="checkbox"
+            className="size-4"
+            checked={checked}
+            onChange={(e) =>
+              onChange(
+                e.target.checked ? { environmentId: '', toolsetIds: null } : undefined,
+              )
+            }
+          />
+          {project.name}
+        </label>
+        {scope && (
+          <div className="flex flex-wrap gap-2">
+            <select
+              aria-label={`Environment for ${project.name}`}
+              className={selectClass}
+              value={scope.environmentId}
+              onChange={(e) => onChange({ ...scope, environmentId: e.target.value })}
+            >
+              <option value="">All environments</option>
+              {detail.data?.environments.map((env) => (
+                <option key={env.id} value={env.id}>
+                  {env.name}
+                </option>
+              ))}
+            </select>
+            {(limited !== null || (toolsets.data?.length ?? 0) > 0) && (
+              <select
+                aria-label={`Tools for ${project.name}`}
+                className={selectClass}
+                value={limited === null ? 'all' : 'toolsets'}
+                onChange={(e) =>
+                  onChange({
+                    ...scope,
+                    toolsetIds: e.target.value === 'all' ? null : [],
+                  })
+                }
+              >
+                <option value="all">All tools</option>
+                <option value="toolsets">Only some toolsets</option>
+              </select>
+            )}
+          </div>
+        )}
+      </div>
+      {scope && limited !== null && (
+        <fieldset className="ml-6 space-y-1">
+          <legend className="text-xs text-muted-foreground">
+            Toolsets of {project.name} this key may use
+          </legend>
+          {toolsets.data?.map((toolset) => (
+            <label key={toolset.id} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4"
+                checked={limited.includes(toolset.id)}
+                onChange={(e) =>
+                  onChange({
+                    ...scope,
+                    toolsetIds: e.target.checked
+                      ? [...limited, toolset.id]
+                      : limited.filter((t) => t !== toolset.id),
+                  })
+                }
+              />
+              {toolset.name}
+            </label>
           ))}
-        </select>
+        </fieldset>
       )}
     </li>
   );
@@ -94,6 +148,7 @@ export function ApiKeyDialog({
   onOpenChange,
   onCreated,
   initialProjectIds = [],
+  initialToolsetIds = null,
 }: {
   apiKey: ApiKeyView | null;
   open: boolean;
@@ -101,17 +156,30 @@ export function ApiKeyDialog({
   onCreated: (created: CreatedApiKey) => void;
   /** Projects ticked when creating (read on mount only). */
   initialProjectIds?: string[];
+  /** Toolsets those projects start limited to (null = all tools). */
+  initialToolsetIds?: string[] | null;
 }) {
   const editing = apiKey !== null;
   const isOwner = useWorkspace().workspace.role === 'OWNER';
   const ids = { name: useId(), expiry: useId() };
   const [name, setName] = useState(apiKey?.name ?? '');
-  const [scope, setScope] = useState<Map<string, string>>(
+  // Edits resend every project's toolsets: PATCH replaces the scope whole,
+  // so dropping them would widen a limited key.
+  const [scope, setScope] = useState<Map<string, ProjectScope>>(
     () =>
       new Map(
         apiKey
-          ? apiKey.projects.map((p) => [p.projectId, p.environmentId ?? ''])
-          : initialProjectIds.map((id) => [id, '']),
+          ? apiKey.projects.map((p) => [
+              p.projectId,
+              {
+                environmentId: p.environmentId ?? '',
+                toolsetIds: p.toolsets ? p.toolsets.map((t) => t.id) : null,
+              },
+            ])
+          : initialProjectIds.map((id) => [
+              id,
+              { environmentId: '', toolsetIds: initialToolsetIds },
+            ]),
       ),
   );
   const [capabilities, setCapabilities] = useState<ApiKeyCapability[]>(
@@ -124,13 +192,10 @@ export function ApiKeyDialog({
   const update = useUpdateApiKey();
   const projectList = projects.data?.pages.flatMap((page) => page.items) ?? [];
 
-  const setProject = (
-    projectId: string,
-    next: { checked: boolean; environmentId: string },
-  ) =>
+  const setProject = (projectId: string, next: ProjectScope | undefined) =>
     setScope((current) => {
       const copy = new Map(current);
-      if (next.checked) copy.set(projectId, next.environmentId);
+      if (next) copy.set(projectId, next);
       else copy.delete(projectId);
       return copy;
     });
@@ -141,10 +206,15 @@ export function ApiKeyDialog({
     );
 
   const submit = async () => {
-    const chosen = [...scope].map(([projectId, environmentId]) => ({
+    const chosen = [...scope].map(([projectId, item]) => ({
       projectId,
-      environmentId: environmentId || null,
+      environmentId: item.environmentId || null,
+      ...(item.toolsetIds !== null ? { toolsetIds: item.toolsetIds } : {}),
     }));
+    if (chosen.some((p) => p.toolsetIds?.length === 0)) {
+      setErrors(['Choose at least one toolset, or allow all tools']);
+      return;
+    }
     const expiresAt = expiryValue(expiry);
     try {
       if (apiKey) {
@@ -212,8 +282,7 @@ export function ApiKeyDialog({
                   <ProjectChoice
                     key={project.id}
                     project={project}
-                    checked={scope.has(project.id)}
-                    environmentId={scope.get(project.id) ?? ''}
+                    scope={scope.get(project.id)}
                     onChange={(next) => setProject(project.id, next)}
                   />
                 ))}

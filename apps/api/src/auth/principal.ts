@@ -30,11 +30,16 @@ export type ApiKeyPrincipal = {
   workspaceId: string;
   /** The person who created the key (still a member with key rights). */
   createdById: string;
-  /** Live (not deleted) projects the key may reach, each optionally pinned. */
-  projects: Array<{ projectId: string; environmentId: string | null }>;
+  /**
+   * Live (not deleted) projects the key may reach, each optionally pinned to
+   * an environment and limited to toolsets (S20; `null` = every tool).
+   */
+  projects: Array<{
+    projectId: string;
+    environmentId: string | null;
+    toolsetIds: string[] | null;
+  }>;
   capabilities: string[];
-  /** Filled by S20 (toolsets). */
-  toolsetIds: string[];
   expiresAt: Date | null;
 };
 

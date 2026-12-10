@@ -17,6 +17,8 @@ import {
 } from '../api-keys/api-key-auth.service';
 import type { WorkspaceContext } from '../authz/workspace-context';
 import { type AppEnv, resolvePublicApiUrl } from '../config/env';
+import { AppException } from '../common/errors/app-exception';
+import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
 
 const TIMEOUT_MS = 10_000;
@@ -42,6 +44,8 @@ export const FAILURE_MESSAGES: Record<McpConnectionTestFailure, string> = {
   KEY_UNUSABLE:
     'This key no longer works: its creator lost access, or all of its projects were deleted.',
   KEY_NOT_FOR_PROJECT: 'This key can’t reach this project. Edit the key to add it.',
+  KEY_NOT_FOR_TOOLSET:
+    'This key is limited to other toolsets of this project. Pick its toolset or edit the key.',
   MISSING_CAPABILITY: 'This key can’t list tools. Edit the key to allow it.',
   UNREACHABLE:
     'The MCP endpoint didn’t answer. Check that PUBLIC_API_URL points at this server.',
@@ -71,14 +75,29 @@ export class McpSelfTestService {
     private readonly access: ProjectAccessService,
     private readonly apiKeys: ApiKeyAuthService,
     private readonly config: ConfigService<AppEnv, true>,
+    private readonly prisma: PrismaService,
   ) {}
 
   async test(
     context: WorkspaceContext,
     slug: string,
     apiKey: string,
+    toolsetSlug?: string,
   ): Promise<McpConnectionTestResult> {
     const project = await this.access.requireProject(context, slug);
+    const toolset = toolsetSlug
+      ? await this.prisma.toolset.findFirst({
+          where: {
+            workspaceId: context.workspaceId,
+            projectId: project.id,
+            slug: toolsetSlug,
+          },
+          select: { id: true, slug: true },
+        })
+      : null;
+    if (toolsetSlug && !toolset) {
+      throw new AppException('NOT_FOUND', { message: 'Toolset not found' });
+    }
     let principal;
     try {
       principal = await this.apiKeys.authenticate(`Bearer ${apiKey}`, null);
@@ -87,27 +106,39 @@ export class McpSelfTestService {
       throw error;
     }
     // Same answer for another workspace's key: don't reveal that it exists.
+    const scope =
+      principal.workspaceId === context.workspaceId
+        ? principal.projects.find((p) => p.projectId === project.id)
+        : undefined;
+    if (!scope) return fail('KEY_NOT_FOR_PROJECT');
+    // Mirrors McpGuard: a key limited to toolsets reaches only those.
     if (
-      principal.workspaceId !== context.workspaceId ||
-      !principal.projects.some((p) => p.projectId === project.id)
+      scope.toolsetIds !== null &&
+      (!toolset || !scope.toolsetIds.includes(toolset.id))
     ) {
-      return fail('KEY_NOT_FOR_PROJECT');
+      return fail('KEY_NOT_FOR_TOOLSET');
     }
     if (!principal.capabilities.includes('mcp:tools:list')) {
       return fail('MISSING_CAPABILITY');
     }
-    return this.roundTrip(project.slug, apiKey);
+    return this.roundTrip(
+      toolset
+        ? `${encodeURIComponent(project.slug)}/${encodeURIComponent(toolset.slug)}`
+        : encodeURIComponent(project.slug),
+      apiKey,
+    );
   }
 
+  /** `path`: the URI-encoded `/mcp/` suffix (project, or project/toolset). */
   private async roundTrip(
-    slug: string,
+    path: string,
     apiKey: string,
   ): Promise<McpConnectionTestResult> {
     const base = resolvePublicApiUrl({
       PUBLIC_API_URL: this.config.get('PUBLIC_API_URL', { infer: true }),
       PORT: this.config.get('PORT', { infer: true }),
     });
-    const url = new URL(`${base}/mcp/${encodeURIComponent(slug)}`);
+    const url = new URL(`${base}/mcp/${path}`);
     const started = performance.now();
     const signal = AbortSignal.timeout(TIMEOUT_MS);
     const transport = new StreamableHTTPClientTransport(url, {

@@ -24,4 +24,25 @@ describe('buildInstructions', () => {
     expect(text.length).toBe(4_000);
     expect(text).toContain('read-only tools and tools that change data');
   });
+
+  it('names the toolset and appends its instructions (S20)', () => {
+    const text = buildInstructions({
+      projectName: 'Shop',
+      projectDescription: null,
+      capabilities: ['mcp:tools:call:read'],
+      toolset: { name: 'Support bot', instructions: 'Handle refunds under $50 only.' },
+    });
+    expect(text).toContain('the "Support bot" toolset');
+    expect(text).toContain(
+      '--- Toolset: Support bot ---\nHandle refunds under $50 only.',
+    );
+    expect(
+      buildInstructions({
+        projectName: 'Shop',
+        projectDescription: null,
+        capabilities: [],
+        toolset: { name: 'Plain', instructions: null },
+      }),
+    ).not.toContain('--- Toolset');
+  });
 });

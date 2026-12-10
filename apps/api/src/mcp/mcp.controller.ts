@@ -32,7 +32,8 @@ const methodNotAllowed = () =>
   });
 
 /**
- * The per-project MCP endpoint, outside the `/api` prefix (S11). Stateless
+ * The per-project MCP endpoint, outside the `/api` prefix (S11), and one per
+ * toolset (S20). Stateless
  * Streamable HTTP: no standalone SSE stream (GET) and no sessions (DELETE).
  */
 @Controller('mcp')
@@ -53,6 +54,25 @@ export class McpController {
 
   @Delete(':projectSlug')
   endSession(): never {
+    throw methodNotAllowed();
+  }
+
+  /** A toolset's endpoint (S20): the same server over a subset of tools. */
+  @Post(':projectSlug/:toolsetSlug')
+  async handleToolset(
+    @Req() request: McpRequest,
+    @Res() response: Response,
+  ): Promise<void> {
+    await this.mcp.handle(request, response);
+  }
+
+  @Get(':projectSlug/:toolsetSlug')
+  streamToolset(): never {
+    throw methodNotAllowed();
+  }
+
+  @Delete(':projectSlug/:toolsetSlug')
+  endToolsetSession(): never {
     throw methodNotAllowed();
   }
 }

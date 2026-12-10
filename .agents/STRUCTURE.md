@@ -167,6 +167,19 @@ specagentify/
   per-client config generators in `client-configs.ts`),
   `components/ui/tabs.tsx`. `VITE_PUBLIC_API_URL` builds MCP URLs.
 
+## Toolsets (S20)
+
+- **API:** `apps/api/src/toolsets/` (CRUD + `POST /projects/:slug/toolsets/preview`
+  under `/projects/:slug/toolsets`), `apps/api/src/mcp/toolset-scope.ts`
+  (members served per request over the project registry; no second cache),
+  toolset routes `POST /mcp/:projectSlug/:toolsetSlug` in `mcp.controller.ts`.
+  Key scope: `ApiKeyProject.toolsetScoped` + `ApiKeyToolset` (fail closed).
+- **Shared:** `packages/shared/src/toolsets/` (schemas, limits, linear
+  `globMatch`, `resolveMembers`, used by API and preview alike).
+- **Web:** `apps/web/src/features/toolsets/` (project Toolsets tab, builder
+  with live preview); per-project toolset choice in the API key dialog and
+  on the Connect page.
+
 ## Cross-package dependencies
 
 | Consumer               | Producer               | Notes                                        |

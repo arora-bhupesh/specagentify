@@ -25,6 +25,7 @@ function apiKey(overrides: Partial<ApiKeyView> = {}): ApiKeyView {
         projectName: 'Petstore API',
         environmentId: ENV_ID,
         environmentName: 'production',
+        toolsets: null,
       },
     ],
     capabilities: ['mcp:tools:list', 'mcp:tools:call:read'],
@@ -171,6 +172,68 @@ describe('ApiKeysPage', () => {
       await screen.findByRole('dialog', { name: /Copy the key for Support bot/ }),
     ).toBeInTheDocument();
     expect(api.calls.map((c) => c.key)).toContain(`POST /api-keys/${KEY_ID}/rotate`);
+  });
+
+  it('keeps a toolset-limited key limited when it is edited', async () => {
+    const user = userEvent.setup();
+    const SUPPORT = '66666666-6666-4666-8666-666666666666';
+    const REPORTS = '66666666-6666-4666-8666-666666666667';
+    const limited = apiKey({
+      projects: [
+        {
+          ...apiKey().projects[0]!,
+          toolsets: [{ id: SUPPORT, slug: 'support', name: 'Support set' }],
+        },
+      ],
+    });
+    const set = (id: string, slug: string, name: string) => ({
+      id,
+      projectId: PROJECT_ID,
+      name,
+      slug,
+      description: null,
+      instructions: null,
+      rules: [],
+      toolIds: [],
+      memberCount: 1,
+      endpointPath: `/mcp/petstore-api/${slug}`,
+      version: 1,
+      createdAt: '2026-12-09T10:00:00.000Z',
+      updatedAt: '2026-12-09T10:00:00.000Z',
+    });
+    const api = handlers({
+      'GET /api-keys': () => ({ body: { items: [limited] } }),
+      'GET /projects/petstore-api/toolsets': () => ({
+        body: [
+          set(SUPPORT, 'support', 'Support set'),
+          set(REPORTS, 'reports', 'Reports set'),
+        ],
+      }),
+      [`PATCH /api-keys/${KEY_ID}`]: () => ({ body: limited }),
+    });
+    vi.stubGlobal('fetch', api.fetchMock);
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'API keys' });
+    expect(
+      await within(table).findByText('Petstore API · production · Support set'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Actions for Support bot' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: /Edit Support bot/ });
+    expect(
+      await within(dialog).findByRole('combobox', { name: 'Tools for Petstore API' }),
+    ).toHaveValue('toolsets');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Reports set' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.calls.some((c) => c.key === `PATCH /api-keys/${KEY_ID}`)).toBe(true),
+    );
+    const body = JSON.parse(
+      String(api.calls.find((c) => c.key === `PATCH /api-keys/${KEY_ID}`)!.init.body),
+    );
+    expect(body.projects).toEqual([
+      { projectId: PROJECT_ID, environmentId: ENV_ID, toolsetIds: [SUPPORT, REPORTS] },
+    ]);
   });
 
   it('revokes after confirmation', async () => {

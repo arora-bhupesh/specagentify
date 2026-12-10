@@ -38,6 +38,9 @@ export const auditActions = [
   'apikey.revoked',
   'apikey.deleted',
   'activity.exported',
+  'toolset.created',
+  'toolset.updated',
+  'toolset.deleted',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

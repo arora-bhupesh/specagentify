@@ -21,6 +21,7 @@ import { mcpUrl } from '@/config/env';
 import { ApiKeyDialog } from '@/features/api-keys/api-key-dialog';
 import { ShowKeyDialog } from '@/features/api-keys/show-key-dialog';
 import { useProjects } from '@/features/projects/api';
+import { useToolsets } from '@/features/toolsets/api';
 import { describeError } from '@/lib/error-actions';
 import { useConnectionTest } from './api';
 import { clientConfigs, KEY_PLACEHOLDER } from './client-configs';
@@ -93,28 +94,72 @@ export function ProjectConnectPage() {
   return <ConnectPanel key={project.id} project={project} />;
 }
 
+type ToolsetRef = { id: string; slug: string; name: string };
+
 /**
- * Endpoint, key, client configs and the connection test for one project.
+ * One project's connection, for all its tools or one toolset (S20). The panel
+ * remounts per choice, so a key made for one endpoint never fills another's
+ * configs.
+ */
+export function ConnectPanel({ project }: { project: ProjectRef }) {
+  const toolsets = useToolsets(project.slug);
+  const [toolsetSlug, setToolsetSlug] = useState('');
+  const toolset = toolsets.data?.find((t) => t.slug === toolsetSlug) ?? null;
+  const selectId = useId();
+  return (
+    <div className="space-y-4">
+      {(toolsets.data?.length ?? 0) > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Label htmlFor={selectId}>Connect to</Label>
+          <select
+            id={selectId}
+            className={selectClass}
+            value={toolset?.slug ?? ''}
+            onChange={(e) => setToolsetSlug(e.target.value)}
+          >
+            <option value="">All tools of {project.name}</option>
+            {toolsets.data!.map((t) => (
+              <option key={t.id} value={t.slug}>
+                Toolset: {t.name} ({t.memberCount})
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      <EndpointPanel key={toolset?.id ?? 'all'} project={project} toolset={toolset} />
+    </div>
+  );
+}
+
+/**
+ * Endpoint, key, client configs and the connection test for one endpoint.
  * A key created here stays in this component's memory only: the page shows
  * placeholders, and copy buttons put the real key in the clipboard.
  */
-export function ConnectPanel({ project }: { project: ProjectRef }) {
-  const url = mcpUrl(project.slug);
+function EndpointPanel({
+  project,
+  toolset,
+}: {
+  project: ProjectRef;
+  toolset: ToolsetRef | null;
+}) {
+  const url = mcpUrl(project.slug, toolset?.slug);
+  const serverName = toolset ? `${project.slug}-${toolset.slug}` : project.slug;
   const [dialogOpen, setDialogOpen] = useState(false);
   const [shown, setShown] = useState<CreatedApiKey | null>(null);
   const [newKey, setNewKey] = useState<{ name: string; secret: string } | null>(null);
   const [client, setClient] = useState('claude-code');
 
   const displayed = useMemo(
-    () => (url ? clientConfigs({ name: project.slug, url, apiKey: null }) : []),
-    [project.slug, url],
+    () => (url ? clientConfigs({ name: serverName, url, apiKey: null }) : []),
+    [serverName, url],
   );
   const withKey = useMemo(
     () =>
       url && newKey
-        ? clientConfigs({ name: project.slug, url, apiKey: newKey.secret })
+        ? clientConfigs({ name: serverName, url, apiKey: newKey.secret })
         : displayed,
-    [project.slug, url, newKey, displayed],
+    [serverName, url, newKey, displayed],
   );
 
   return (
@@ -169,7 +214,9 @@ export function ConnectPanel({ project }: { project: ProjectRef }) {
             <div className="flex flex-wrap gap-2">
               <Can permission="apikeys:manage:own">
                 <Button size="sm" onClick={() => setDialogOpen(true)}>
-                  Create a key for this project
+                  {toolset
+                    ? 'Create a key for this toolset'
+                    : 'Create a key for this project'}
                 </Button>
               </Can>
               <Button size="sm" variant="outline" asChild>
@@ -218,13 +265,14 @@ export function ConnectPanel({ project }: { project: ProjectRef }) {
         )}
       </div>
 
-      <ConnectionTest slug={project.slug} newKey={newKey} />
+      <ConnectionTest slug={project.slug} toolsetSlug={toolset?.slug} newKey={newKey} />
 
       {dialogOpen && (
         <ApiKeyDialog
           apiKey={null}
           open
           initialProjectIds={[project.id]}
+          initialToolsetIds={toolset ? [toolset.id] : null}
           onOpenChange={setDialogOpen}
           onCreated={(created) => {
             setDialogOpen(false);
@@ -252,17 +300,20 @@ const FIX_LINKS: Partial<Record<string, { to: string; label: string }>> = {
   KEY_EXPIRED: { to: '/api-keys', label: 'Open API keys' },
   KEY_UNUSABLE: { to: '/api-keys', label: 'Open API keys' },
   KEY_NOT_FOR_PROJECT: { to: '/api-keys', label: 'Edit the key' },
+  KEY_NOT_FOR_TOOLSET: { to: '/api-keys', label: 'Edit the key' },
   MISSING_CAPABILITY: { to: '/api-keys', label: 'Edit the key' },
 };
 
 function ConnectionTest({
   slug,
+  toolsetSlug,
   newKey,
 }: {
   slug: string;
+  toolsetSlug?: string;
   newKey: { name: string; secret: string } | null;
 }) {
-  const test = useConnectionTest(slug);
+  const test = useConnectionTest(slug, toolsetSlug);
   const inputId = useId();
 
   // Uncontrolled: the pasted key is never mirrored into React state or the DOM.
@@ -281,8 +332,8 @@ function ConnectionTest({
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         <p className="text-muted-foreground">
-          The server connects to this project’s MCP endpoint with the key, like your
-          client will, and lists the tools.
+          The server connects to this {toolsetSlug ? 'toolset’s' : 'project’s'} MCP
+          endpoint with the key, like your client will, and lists the tools.
         </p>
         {newKey && (
           <Button

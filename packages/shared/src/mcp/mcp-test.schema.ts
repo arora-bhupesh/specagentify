@@ -2,7 +2,11 @@ import { z } from 'zod';
 
 /** `POST /projects/:slug/mcp/test`: the key travels in the body, never the URL. */
 export const mcpConnectionTestSchema = z
-  .object({ apiKey: z.string().trim().min(1, 'Paste an API key').max(256) })
+  .object({
+    apiKey: z.string().trim().min(1, 'Paste an API key').max(256),
+    /** Test the toolset endpoint instead of the project's (S20). */
+    toolsetSlug: z.string().trim().min(1).max(100).optional(),
+  })
   .strict();
 
 export type McpConnectionTestInput = z.input<typeof mcpConnectionTestSchema>;
@@ -16,6 +20,8 @@ export const mcpConnectionTestFailures = [
   'KEY_UNUSABLE',
   /** The key doesn't cover this project (or belongs to another workspace). */
   'KEY_NOT_FOR_PROJECT',
+  /** The key is limited to other toolsets of this project. */
+  'KEY_NOT_FOR_TOOLSET',
   /** The key can't list tools. */
   'MISSING_CAPABILITY',
   /** The MCP endpoint didn't answer. */

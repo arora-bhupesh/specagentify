@@ -20,6 +20,7 @@ import { buildInstructions } from './instructions.builder';
 import type { McpProject, McpRequest } from './mcp.guard';
 import { FixedWindowLimiter } from './rate-limiter';
 import { type RegisteredTool, ToolRegistryCache } from './tool-registry.cache';
+import { type McpToolset, servedTools } from './toolset-scope';
 
 export const PAGE_SIZE = 200;
 const SERVER_INFO = { name: 'specagentify', version: '1.0.0' } as const;
@@ -36,7 +37,8 @@ export function tierOf(capabilities: readonly string[]): Tier {
 const visibleIn = (tier: Tier, tool: RegisteredTool): boolean =>
   tier.includes(tool.readOnly ? 'r' : 'w');
 
-type Cursor = { v: number; t: Tier; o: number };
+/** `s`: the toolset version, on toolset endpoints only (S20). */
+type Cursor = { v: number; s?: number; t: Tier; o: number };
 
 export function encodeCursor(cursor: Cursor): string {
   return Buffer.from(JSON.stringify(cursor)).toString('base64url');
@@ -45,12 +47,18 @@ export function encodeCursor(cursor: Cursor): string {
 export function decodeCursor(raw: string): Cursor | null {
   try {
     const value = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as Cursor;
-    return Number.isInteger(value.v) &&
-      typeof value.t === 'string' &&
-      Number.isInteger(value.o) &&
-      value.o >= 0
+    if (
+      !Number.isInteger(value.v) ||
+      typeof value.t !== 'string' ||
+      !Number.isInteger(value.o) ||
+      value.o < 0 ||
+      (value.s !== undefined && !Number.isInteger(value.s))
+    ) {
+      return null;
+    }
+    return value.s === undefined
       ? { v: value.v, t: value.t, o: value.o }
-      : null;
+      : { v: value.v, s: value.s, t: value.t, o: value.o };
   } catch {
     return null;
   }
@@ -80,6 +88,7 @@ export class McpService {
   async handle(request: McpRequest, response: Response): Promise<void> {
     const principal = request.principal!;
     const project = request.mcpProject!;
+    const toolset = request.mcpToolset;
     const requestId = request.id;
     const server = new Server(SERVER_INFO, {
       capabilities: { tools: { listChanged: false } },
@@ -87,11 +96,12 @@ export class McpService {
         projectName: project.name,
         projectDescription: project.description,
         capabilities: principal.capabilities,
+        ...(toolset ? { toolset } : {}),
       }),
     });
     server.setRequestHandler(ListToolsRequestSchema, (message) =>
       this.guarded(requestId, () =>
-        this.listTools(principal, project, message.params?.cursor),
+        this.listTools(principal, project, toolset, message.params?.cursor),
       ),
     );
     server.setRequestHandler(CallToolRequestSchema, (message) =>
@@ -99,6 +109,7 @@ export class McpService {
         this.callTool(
           principal,
           project,
+          toolset,
           message.params.name,
           message.params.arguments,
           requestId,
@@ -128,6 +139,7 @@ export class McpService {
   private async listTools(
     principal: ApiKeyPrincipal,
     project: McpProject,
+    toolset: McpToolset | undefined,
     cursor: string | undefined,
   ): Promise<ListToolsResult> {
     if (!principal.capabilities.includes('mcp:tools:list')) {
@@ -142,13 +154,16 @@ export class McpService {
       project.toolsVersion,
     );
     const tier = tierOf(principal.capabilities);
-    const visible = registry.tools.filter((tool) => visibleIn(tier, tool));
+    const visible = servedTools(registry, toolset).filter((tool) =>
+      visibleIn(tier, tool),
+    );
     let offset = 0;
     if (cursor !== undefined) {
       const decoded = decodeCursor(cursor);
       if (
         !decoded ||
         decoded.v !== registry.version ||
+        decoded.s !== toolset?.version ||
         decoded.t !== tier ||
         decoded.o > visible.length
       ) {
@@ -165,7 +180,13 @@ export class McpService {
         .slice(offset, end)
         .map((tool) => tool.wire) as unknown as ListToolsResult['tools'],
       ...(end < visible.length
-        ? { nextCursor: encodeCursor({ v: registry.version, t: tier, o: end }) }
+        ? {
+            nextCursor: encodeCursor(
+              toolset
+                ? { v: registry.version, s: toolset.version, t: tier, o: end }
+                : { v: registry.version, t: tier, o: end },
+            ),
+          }
         : {}),
     };
   }
@@ -173,6 +194,7 @@ export class McpService {
   private async callTool(
     principal: ApiKeyPrincipal,
     project: McpProject,
+    toolset: McpToolset | undefined,
     name: string,
     args: Record<string, unknown> | undefined,
     requestId: string | undefined,
@@ -183,7 +205,11 @@ export class McpService {
       project.toolsVersion,
     );
     const tool = registry.byName.get(name);
-    if (!tool || !visibleIn(tierOf(principal.capabilities), tool)) {
+    if (
+      !tool ||
+      !visibleIn(tierOf(principal.capabilities), tool) ||
+      (toolset && !servedTools(registry, toolset).includes(tool))
+    ) {
       throw unknownTool(name);
     }
     const retryAfterMs = this.toolLimiter.hit(

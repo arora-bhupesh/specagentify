@@ -28,6 +28,8 @@ export type IsolationFixtures = {
   apiKeyId: string;
   /** A tool invocation (activity row, with a payload) in A. */
   invocationId: string;
+  /** A toolset of A's `sharedSlug` project (slug unique to A). */
+  toolsetSlug: string;
 };
 
 export type IsolationCase = {
@@ -376,6 +378,46 @@ export const isolationCases: IsolationCase[] = [
     route: '/projects/:slug/mcp/test',
     url: (f) => `/projects/${f.projectSlug}/mcp/test`,
     body: () => ({ apiKey: 'sa_live_notarealkey' }),
+    fromOwnWorkspace: true,
+  },
+  // Toolsets (S20)
+  {
+    method: 'GET',
+    route: '/projects/:slug/toolsets',
+    url: (f) => `/projects/${f.sharedSlug}/toolsets`,
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/toolsets',
+    url: (f) => `/projects/${f.sharedSlug}/toolsets`,
+    body: () => ({ name: 'Planted', slug: 'planted' }),
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/toolsets/preview',
+    url: (f) => `/projects/${f.sharedSlug}/toolsets/preview`,
+    body: (f) => ({ toolIds: [f.toolId] }),
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'GET',
+    route: '/projects/:slug/toolsets/:toolsetSlug',
+    url: (f) => `/projects/${f.sharedSlug}/toolsets/${f.toolsetSlug}`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'PATCH',
+    route: '/projects/:slug/toolsets/:toolsetSlug',
+    url: (f) => `/projects/${f.sharedSlug}/toolsets/${f.toolsetSlug}`,
+    body: () => ({ version: 1, name: 'pwned' }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'DELETE',
+    route: '/projects/:slug/toolsets/:toolsetSlug',
+    url: (f) => `/projects/${f.sharedSlug}/toolsets/${f.toolsetSlug}`,
     fromOwnWorkspace: true,
   },
 ];

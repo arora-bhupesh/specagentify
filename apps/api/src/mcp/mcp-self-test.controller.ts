@@ -29,6 +29,6 @@ export class McpSelfTestController {
     @Body(new ZodValidationPipe(mcpConnectionTestSchema))
     body: z.output<typeof mcpConnectionTestSchema>,
   ): Promise<McpConnectionTestResult> {
-    return this.selfTest.test(workspace, slug, body.apiKey);
+    return this.selfTest.test(workspace, slug, body.apiKey, body.toolsetSlug);
   }
 }

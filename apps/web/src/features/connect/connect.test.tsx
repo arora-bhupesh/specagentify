@@ -11,7 +11,8 @@ vi.mock('@/config/env', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/config/env')>();
   return {
     ...actual,
-    mcpUrl: (slug: string) => (urlState.configured ? actual.mcpUrl(slug) : null),
+    mcpUrl: (slug: string, toolsetSlug?: string | null) =>
+      urlState.configured ? actual.mcpUrl(slug, toolsetSlug) : null,
   };
 });
 
@@ -32,6 +33,7 @@ function createdKey() {
           projectSlug: 'petstore-api',
           environmentId: null,
           environmentName: null,
+          toolsets: null,
         },
       ],
       capabilities: ['mcp:tools:list', 'mcp:tools:call:read'],
@@ -160,6 +162,59 @@ describe('ConnectPage', () => {
     expect(
       screen.getByRole('button', { name: 'Create a key for this project' }),
     ).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('connects to one toolset: its URL, server name and test', async () => {
+    const user = userEvent.setup();
+    const api = handlers({
+      'GET /projects/petstore-api/toolsets': () => ({
+        body: [
+          {
+            id: '66666666-6666-4666-8666-666666666666',
+            projectId: projectDetail().id,
+            name: 'Support set',
+            slug: 'support',
+            description: null,
+            instructions: null,
+            rules: [],
+            toolIds: [],
+            memberCount: 2,
+            endpointPath: '/mcp/petstore-api/support',
+            version: 1,
+            createdAt: '2026-12-09T10:00:00.000Z',
+            updatedAt: '2026-12-09T10:00:00.000Z',
+          },
+        ],
+      }),
+      'POST /projects/petstore-api/mcp/test': () => ({
+        body: {
+          ok: false,
+          code: 'KEY_NOT_FOR_TOOLSET',
+          message: 'This key is limited to other toolsets.',
+        },
+      }),
+    });
+    vi.stubGlobal('fetch', api.fetchMock);
+    renderPage();
+    await user.selectOptions(
+      await screen.findByLabelText('Connect to'),
+      'Toolset: Support set (2)',
+    );
+    expect(await screen.findByText(`${MCP_URL}/support`)).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel')).toHaveTextContent(
+      `claude mcp add --transport http petstore-api-support ${MCP_URL}/support`,
+    );
+    await user.type(screen.getByLabelText('API key'), 'sa_live_x_y');
+    await user.click(screen.getByRole('button', { name: 'Test connection' }));
+    expect(await screen.findByText(/limited to other toolsets/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit the key' })).toBeInTheDocument();
+    const sent = api.calls.find(
+      (c) => c.key === 'POST /projects/petstore-api/mcp/test',
+    )!;
+    expect(JSON.parse(String(sent.init.body))).toEqual({
+      apiKey: 'sa_live_x_y',
+      toolsetSlug: 'support',
+    });
   });
 
   it('says so instead of guessing when the public API URL is not configured', async () => {
