@@ -290,6 +290,26 @@ tracing is on, and only the status code of responses (the worker logs as
 minute: outbox backlog, oldest unsent message, dead letters in 24 h); auth headers, cookies,
 idempotency keys, common secret fields and query strings are redacted.
 
+## Members, invites and MFA (S18) — `src/members/`, `src/audit/`
+
+- **Any change to memberships** goes through `lockWorkspace(tx, id)` first,
+  then re-reads the caller's role with `freshRole` and applies the shared
+  rules (`roleChangeBlocker`, `removalBlocker`, `canInviteRole`). Never trust
+  the role resolved by the guard inside these transactions.
+- **Removing or demoting someone** must call `revokeAccess` in the same
+  transaction (their API keys and the invites they can no longer send).
+- **Invite email:** `EMAIL_PROVIDER=console` (dev default) logs that an email
+  went out, never the link; use the link shown in the UI. `resend` needs
+  `RESEND_API_KEY`, `EMAIL_FROM` and `SECRETS_ENCRYPTION_KEYS`. Production
+  defaults to `none`, so admins copy the link.
+- **Supabase:** keep **email confirmation on** (sign-up and email change).
+  Accepting an invite trusts the session's email.
+- **MFA:** `AuthzGuard` refuses `aal1` sessions in workspaces with
+  `settings.requireMfa` (`MFA_REQUIRED`). The dev bypass and API keys are
+  not sessions and are not affected.
+- **Purge:** the worker's scheduler purges workspaces deleted more than 30
+  days ago (S3 prefix, activity, then rows). Audit rows outlive the purge.
+
 ## Container
 
 `apps/api/Dockerfile` builds a production image: non-root `node` user,

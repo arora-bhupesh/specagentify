@@ -7,8 +7,10 @@ import { OutboxRelay } from './outbox-relay.service';
 import { ReaperService } from './reaper.service';
 import { RetentionService } from './retention.service';
 import { SchedulerService } from './scheduler.service';
+import { StorageCoreModule } from '../storage/storage-core.module';
 import { SecretRotationService } from './secret-rotation.service';
 import { WorkerLifecycle } from './worker-lifecycle.service';
+import { WorkspacePurgeService } from './workspace-purge.service';
 
 /** Worker-only: relay, runner, scheduler. Needs the (global) MessagingModule. */
 @Module({})
@@ -16,7 +18,7 @@ export class JobsWorkerModule {
   static forRoot(timings: Partial<JobsTimings> = {}): DynamicModule {
     return {
       module: JobsWorkerModule,
-      imports: [DiscoveryModule, JobsModule],
+      imports: [DiscoveryModule, JobsModule, StorageCoreModule],
       providers: [
         { provide: JOBS_TIMINGS, useValue: { ...DEFAULT_JOBS_TIMINGS, ...timings } },
         OutboxRelay,
@@ -26,6 +28,7 @@ export class JobsWorkerModule {
         SchedulerService,
         SecretRotationService,
         WorkerLifecycle,
+        WorkspacePurgeService,
       ],
       exports: [
         JobRunner,
@@ -35,6 +38,7 @@ export class JobsWorkerModule {
         SchedulerService,
         SecretRotationService,
         WorkerLifecycle,
+        WorkspacePurgeService,
       ],
     };
   }

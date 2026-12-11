@@ -33,5 +33,6 @@ export type {
   UpstreamAuthProfile,
   User,
   Workspace,
+  WorkspaceInvite,
   WorkspaceMember,
 } from '../prisma/generated/client';

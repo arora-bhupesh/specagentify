@@ -29,6 +29,7 @@ const prodBase = {
   SECRETS_ENCRYPTION_KEYS: JSON.stringify({ k1: key() }),
   API_KEY_PEPPER: key(),
   PUBLIC_API_URL: 'https://api.example.com',
+  PUBLIC_WEB_URL: 'https://app.example.com',
 };
 
 function problemsOf(config: Record<string, unknown>): string[] {
@@ -264,5 +265,24 @@ describe('API key pepper', () => {
   it('is optional outside production', () => {
     expect(parseEnv(devBase).API_KEY_PEPPER).toBeUndefined();
     expect(parseEnv(devBase).API_KEY_PEPPER_VERSION).toBe(1);
+  });
+});
+
+describe('S18 email and web URL', () => {
+  it('requires PUBLIC_WEB_URL in production', () => {
+    const { PUBLIC_WEB_URL: _omit, ...rest } = prodBase;
+    expect(() => parseEnv(rest)).toThrow(/PUBLIC_WEB_URL/);
+  });
+
+  it('needs a key, sender and encryption keys for resend', () => {
+    expect(() => parseEnv({ ...devBase, EMAIL_PROVIDER: 'resend' })).toThrow(
+      /RESEND_API_KEY[\s\S]*EMAIL_FROM|EMAIL_FROM[\s\S]*RESEND_API_KEY/,
+    );
+  });
+
+  it('accepts console without encryption keys', () => {
+    expect(parseEnv({ ...devBase, EMAIL_PROVIDER: 'console' }).EMAIL_PROVIDER).toBe(
+      'console',
+    );
   });
 });

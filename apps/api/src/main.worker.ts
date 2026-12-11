@@ -13,8 +13,9 @@ async function bootstrap(): Promise<void> {
   const { WorkerModule } = await import('./worker.module');
   const { WorkerLifecycle } = await import('./jobs/worker-lifecycle.service');
   const { ImportJobsModule } = await import('./imports/import-jobs.module');
+  const { MemberJobsModule } = await import('./members/member-jobs.module');
   const app = await NestFactory.create<NestExpressApplication>(
-    WorkerModule.forRoot({ handlers: [ImportJobsModule] }),
+    WorkerModule.forRoot({ handlers: [ImportJobsModule, MemberJobsModule] }),
     { bufferLogs: true },
   );
   app.useLogger(app.get(PinoLogger));

@@ -40,12 +40,13 @@ function contextFor(
   } as unknown as ExecutionContext;
 }
 
-function setup(role: WorkspaceContext['role'] = 'EDITOR') {
+function setup(role: WorkspaceContext['role'] = 'EDITOR', requireMfa = false) {
   const resolve = jest.fn(
     async (p: UserPrincipal, _u: unknown, id?: string): Promise<WorkspaceContext> => ({
       workspaceId: id ?? WS,
       role,
       principal: p,
+      requireMfa,
     }),
   );
   const guard = new AuthzGuard(new Reflector(), {
@@ -149,5 +150,44 @@ describe('AuthzGuard', () => {
       ),
     );
     expect(error.code).toBe('BAD_REQUEST');
+  });
+
+  describe('MFA policy', () => {
+    it('refuses an aal1 session in a workspace that requires MFA', async () => {
+      const { guard, request } = setup('OWNER', true);
+      const error = await errorOf(guard.canActivate(contextFor('write', request())));
+      expect(error.code).toBe('MFA_REQUIRED');
+    });
+
+    it('checks MFA before the permission, so a viewer also learns to enrol', async () => {
+      const { guard, request } = setup('VIEWER', true);
+      const error = await errorOf(guard.canActivate(contextFor('write', request())));
+      expect(error.code).toBe('MFA_REQUIRED');
+    });
+
+    it('lets aal2 sessions and the dev bypass through', async () => {
+      const { guard, request } = setup('EDITOR', true);
+      await expect(
+        guard.canActivate(
+          contextFor('write', request({ principal: { ...principal, aal: 'aal2' } })),
+        ),
+      ).resolves.toBe(true);
+      await expect(
+        guard.canActivate(
+          contextFor(
+            'write',
+            request({ principal: { ...principal, aal: null, isDevBypass: true } }),
+          ),
+        ),
+      ).resolves.toBe(true);
+    });
+
+    it('does not apply to authenticated-only routes', async () => {
+      const { guard, request, resolve } = setup('EDITOR', true);
+      await expect(guard.canActivate(contextFor('mine', request()))).resolves.toBe(
+        true,
+      );
+      expect(resolve).not.toHaveBeenCalled();
+    });
   });
 });

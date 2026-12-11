@@ -4,10 +4,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ReaperService } from './reaper.service';
 import { RetentionService } from './retention.service';
 import { SecretRotationService } from './secret-rotation.service';
+import { WorkspacePurgeService } from './workspace-purge.service';
 
 const REAPER = 'jobs.reaper';
 const RETENTION = 'jobs.retention';
 const ROTATION = 'jobs.secret-rotation';
+const PURGE = 'jobs.workspace-purge';
 
 interface JobsStats {
   outboxBacklog: number;
@@ -37,6 +39,7 @@ export class SchedulerService {
     private readonly reaper: ReaperService,
     private readonly retention: RetentionService,
     private readonly rotation: SecretRotationService,
+    private readonly workspacePurge: WorkspacePurgeService,
   ) {}
 
   @Interval(REAPER, 60_000)
@@ -65,6 +68,17 @@ export class SchedulerService {
       this.logger.log(
         { event: 'jobs.secret_rotation', ...result },
         'Secret rotation finished',
+      );
+    });
+  }
+
+  @Cron('27 4 * * *', { name: PURGE, timeZone: 'UTC' })
+  purgeTick(): Promise<void> {
+    return this.track(PURGE, async () => {
+      const result = await this.workspacePurge.purge();
+      this.logger.log(
+        { event: 'jobs.workspace_purge', ...result },
+        'Workspace purge finished',
       );
     });
   }

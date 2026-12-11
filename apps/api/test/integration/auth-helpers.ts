@@ -48,8 +48,10 @@ export async function clientFor(
   app: INestApplication,
   user: TestUser,
   workspace: string | null = null,
+  /** Extra JWT claims, e.g. `{ aal: 'aal2' }`. */
+  claims: Record<string, unknown> = {},
 ) {
-  const authorization = `Bearer ${await tokenFor(user)}`;
+  const authorization = `Bearer ${await tokenFor(user, claims)}`;
   const call = (method: Method, path: string, ws: string | null = workspace) => {
     const req = request(app.getHttpServer())
       [method](`/api${path}`)

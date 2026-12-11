@@ -47,6 +47,17 @@ export const auditActions = [
   'hook.created',
   'hook.updated',
   'hook.deleted',
+  'workspace.deleted',
+  'workspace.purged',
+  'workspace.exported',
+  'invite.created',
+  'invite.revoked',
+  'invite.accepted',
+  'member.added',
+  'member.role_changed',
+  'member.removed',
+  'member.left',
+  'audit.exported',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

@@ -33,6 +33,12 @@ export type IsolationFixtures = {
   /** A tool policy (S13) on A's victim tool. */
   policyId: string;
   hookId: string;
+  /** The attacker's own workspace (B), for routes that take the workspace by path. */
+  attackerWorkspaceId: string;
+  /** The victim (a member of A only). */
+  memberUserId: string;
+  /** A pending invite in A. */
+  inviteId: string;
 };
 
 export type IsolationCase = {
@@ -64,6 +70,71 @@ export const isolationCases: IsolationCase[] = [
     method: 'POST',
     route: '/workspaces/:id/activate',
     url: (f) => `/workspaces/${f.workspaceId}/activate`,
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'DELETE',
+    route: '/workspaces/:id',
+    url: (f) => `/workspaces/${f.workspaceId}`,
+    body: () => ({ confirmName: 'anything' }),
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/workspaces/:id/export',
+    url: (f) => `/workspaces/${f.workspaceId}/export`,
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'GET',
+    route: '/workspaces/:id/audit',
+    url: (f) => `/workspaces/${f.workspaceId}/audit`,
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'GET',
+    route: '/workspaces/:id/audit/export',
+    url: (f) => `/workspaces/${f.workspaceId}/audit/export`,
+    fromOwnWorkspace: false,
+  },
+  // Members and invites (S18). Id routes put the attacker's own workspace in
+  // the path, so they test the ids, not just the workspace check.
+  {
+    method: 'GET',
+    route: '/workspaces/:id/members',
+    url: (f) => `/workspaces/${f.workspaceId}/members`,
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'PATCH',
+    route: '/workspaces/:id/members/:userId',
+    url: (f) => `/workspaces/${f.attackerWorkspaceId}/members/${f.memberUserId}`,
+    body: () => ({ role: 'VIEWER' }),
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'DELETE',
+    route: '/workspaces/:id/members/:userId',
+    url: (f) => `/workspaces/${f.attackerWorkspaceId}/members/${f.memberUserId}`,
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'GET',
+    route: '/workspaces/:id/invites',
+    url: (f) => `/workspaces/${f.workspaceId}/invites`,
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/workspaces/:id/invites',
+    url: (f) => `/workspaces/${f.workspaceId}/invites`,
+    body: () => ({ email: 'pwned@example.com', role: 'OWNER' }),
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'DELETE',
+    route: '/workspaces/:id/invites/:inviteId',
+    url: (f) => `/workspaces/${f.attackerWorkspaceId}/invites/${f.inviteId}`,
     fromOwnWorkspace: false,
   },
   // Projects

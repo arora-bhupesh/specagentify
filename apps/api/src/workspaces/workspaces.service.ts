@@ -2,18 +2,24 @@ import { Injectable } from '@nestjs/common';
 import type { Workspace, WorkspaceMember } from '@specagentify/database';
 import {
   type AuthUser,
+  type CreateWorkspaceInput,
+  MAX_OWNED_TEAM_WORKSPACES,
   permissionsFor,
   type Session,
+  slugify,
   type UpdateWorkspaceInput,
   type WorkspaceView,
   workspaceSettingsSchema,
 } from '@specagentify/shared';
+import { randomBytes } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
-import type { Principal } from '../auth/principal';
+import type { Principal, UserPrincipal } from '../auth/principal';
 import type { WorkspaceContext } from '../authz/workspace-context';
 import { AppException } from '../common/errors/app-exception';
+import { lockWorkspace } from '../members/workspace-lock';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccountService, toAuthUser } from './account.service';
+import { requiresMfa } from './workspace-resolver.service';
 
 type Membership = WorkspaceMember & { workspace: Workspace };
 
@@ -27,7 +33,7 @@ export function toWorkspaceView(membership: Membership): WorkspaceView {
     personal: workspace.personalOwnerId === membership.userId,
     role,
     permissions: permissionsFor(role),
-    settings: workspaceSettingsSchema.parse(workspace.settings ?? {}),
+    settings: { requireMfa: requiresMfa(workspace.settings) },
     version: workspace.version,
     createdAt: workspace.createdAt.toISOString(),
   };
@@ -64,7 +70,56 @@ export class WorkspacesService {
       user: toAuthUser(account.user),
       workspaces,
       defaultWorkspaceId: remembered?.id ?? account.personalWorkspaceId,
+      aal: principal.kind === 'user' ? principal.aal : null,
     };
+  }
+
+  /** A new team workspace owned by the caller. */
+  async create(
+    user: AuthUser,
+    principal: UserPrincipal,
+    input: CreateWorkspaceInput,
+  ): Promise<WorkspaceView> {
+    await this.account.ensureAccount(user, principal);
+    const owned = await this.prisma.workspaceMember.count({
+      where: {
+        userId: principal.userId,
+        role: 'OWNER',
+        workspace: { personalOwnerId: null, deletedAt: null },
+      },
+    });
+    if (owned >= MAX_OWNED_TEAM_WORKSPACES) {
+      throw new AppException('LIMIT_REACHED', {
+        message: `You can own at most ${MAX_OWNED_TEAM_WORKSPACES} team workspaces`,
+        hint: 'Delete a team workspace you no longer use.',
+      });
+    }
+    const base = slugify(input.name).slice(0, 30) || 'team';
+    const workspace = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.workspace.create({
+        data: { name: input.name, slug: `${base}-${randomBytes(4).toString('hex')}` },
+      });
+      await tx.workspaceMember.create({
+        data: { workspaceId: created.id, userId: principal.userId, role: 'OWNER' },
+      });
+      await this.audit.record(
+        {
+          action: 'workspace.created',
+          workspaceId: created.id,
+          target: { type: 'Workspace', id: created.id },
+          metadata: { name: input.name, personal: false },
+        },
+        tx,
+      );
+      return created;
+    });
+    return toWorkspaceView({
+      workspace,
+      workspaceId: workspace.id,
+      userId: principal.userId,
+      role: 'OWNER',
+      createdAt: workspace.createdAt,
+    });
   }
 
   async get(context: WorkspaceContext): Promise<WorkspaceView> {
@@ -88,9 +143,36 @@ export class WorkspacesService {
     input: UpdateWorkspaceInput,
   ): Promise<WorkspaceView> {
     const changes: Record<string, unknown> = {};
-    if (input.name !== undefined) changes.name = input.name;
+    const fields: string[] = [];
+    if (input.name !== undefined) {
+      changes.name = input.name;
+      fields.push('name');
+    }
+    const principal = context.principal;
+    if (
+      input.settings?.requireMfa === true &&
+      principal.aal !== 'aal2' &&
+      !principal.isDevBypass
+    ) {
+      // Never let an owner lock themselves out.
+      throw new AppException('MFA_REQUIRED', {
+        message: 'Verify two-factor authentication before requiring it for everyone',
+      });
+    }
 
     await this.prisma.$transaction(async (tx) => {
+      if (input.settings) {
+        const current = await tx.workspace.findUnique({
+          where: { id: context.workspaceId },
+          select: { settings: true },
+        });
+        const parsed = workspaceSettingsSchema.safeParse(current?.settings ?? {});
+        changes.settings = {
+          ...(parsed.success ? parsed.data : {}),
+          requireMfa: input.settings.requireMfa,
+        };
+        fields.push('settings.requireMfa');
+      }
       const { count } = await tx.workspace.updateMany({
         where: { id: context.workspaceId, version: input.version, deletedAt: null },
         data: { ...changes, version: { increment: 1 } },
@@ -105,12 +187,85 @@ export class WorkspacesService {
           action: 'workspace.updated',
           workspaceId: context.workspaceId,
           target: { type: 'Workspace', id: context.workspaceId },
-          metadata: { fields: Object.keys(changes) },
+          metadata: {
+            fields,
+            ...(input.settings ? { requireMfa: input.settings.requireMfa } : {}),
+          },
         },
         tx,
       );
     });
     return this.get(context);
+  }
+
+  /**
+   * Soft-deletes a team workspace. Secrets and access go now (keys revoked,
+   * credentials destroyed, invites revoked, queued jobs cancelled); the rows
+   * are purged after 30 days by `WorkspacePurgeService`.
+   */
+  async remove(context: WorkspaceContext, confirmName: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const workspace = await lockWorkspace(tx, context.workspaceId);
+      if (workspace.personal) throw new AppException('PERSONAL_WORKSPACE');
+      if (confirmName.trim() !== workspace.name) {
+        throw new AppException('VALIDATION_FAILED', {
+          message: 'Type the workspace name to confirm',
+          details: {
+            fieldErrors: { confirmName: ['Does not match the workspace name'] },
+            formErrors: [],
+          },
+        });
+      }
+      const workspaceId = context.workspaceId;
+      const now = new Date();
+      await tx.workspace.update({
+        where: { id: workspaceId },
+        data: { deletedAt: now, version: { increment: 1 } },
+      });
+      const keys = await tx.apiKey.updateMany({
+        where: { workspaceId, revokedAt: null },
+        data: { revokedAt: now, version: { increment: 1 } },
+      });
+      const credentials = await tx.upstreamAuthProfile.updateMany({
+        where: { workspaceId },
+        data: { secretSealed: null, secretHint: null, isActive: false },
+      });
+      await tx.workspaceInvite.updateMany({
+        where: { workspaceId, acceptedAt: null, revokedAt: null },
+        data: { revokedAt: now, tokenSealed: null },
+      });
+      const queued = await tx.operation.updateMany({
+        where: { workspaceId, status: 'QUEUED' },
+        data: {
+          status: 'CANCELLED',
+          cancelRequested: true,
+          finishedAt: now,
+          heartbeatAt: null,
+        },
+      });
+      await tx.operation.updateMany({
+        where: { workspaceId, status: 'RUNNING' },
+        data: { cancelRequested: true },
+      });
+      await tx.user.updateMany({
+        where: { lastWorkspaceId: workspaceId },
+        data: { lastWorkspaceId: null },
+      });
+      await this.audit.record(
+        {
+          action: 'workspace.deleted',
+          workspaceId,
+          target: { type: 'Workspace', id: workspaceId },
+          metadata: {
+            name: workspace.name,
+            apiKeysRevoked: keys.count,
+            credentialsDestroyed: credentials.count,
+            operationsCancelled: queued.count,
+          },
+        },
+        tx,
+      );
+    });
   }
 
   /** Remembers the workspace for requests that send no X-Workspace-Id. */

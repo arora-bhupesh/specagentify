@@ -41,6 +41,11 @@ function readRemembered(userId: string): string | null {
   }
 }
 
+/** Makes `workspaceId` this browser's choice for `userId` (e.g. after accepting an invite). */
+export function rememberWorkspace(userId: string, workspaceId: string): void {
+  remember(userId, workspaceId);
+}
+
 function remember(userId: string, workspaceId: string): void {
   try {
     localStorage.setItem(storageKey(userId), workspaceId);

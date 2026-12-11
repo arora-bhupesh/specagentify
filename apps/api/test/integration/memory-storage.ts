@@ -29,4 +29,15 @@ export class MemoryStorage {
   async putObject(key: string, body: Buffer): Promise<void> {
     this.objects.set(key, body);
   }
+
+  async deletePrefix(prefix: string): Promise<number> {
+    let deleted = 0;
+    for (const key of [...this.objects.keys()]) {
+      if (key.startsWith(prefix)) {
+        this.objects.delete(key);
+        deleted += 1;
+      }
+    }
+    return deleted;
+  }
 }

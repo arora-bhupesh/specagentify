@@ -1,6 +1,7 @@
 import { Menu, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { MfaGate } from '@/features/members/mfa-gate';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
 import { cn } from '@/lib/utils';
@@ -129,7 +130,9 @@ export function AppShell() {
           tabIndex={-1}
           className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-8"
         >
-          <Outlet />
+          <MfaGate>
+            <Outlet />
+          </MfaGate>
         </main>
       </div>
       <CommandPalette />

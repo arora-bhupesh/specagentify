@@ -1,9 +1,10 @@
-import type { WorkspaceRole } from '@specagentify/shared';
+import type { Session, WorkspaceRole, WorkspaceView } from '@specagentify/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { AuthProvider } from '@/features/auth/auth-context';
 import { StaticWorkspaceProvider } from '@/features/workspaces/workspace-context';
 import { session as sessionFixture } from './fixtures';
 
@@ -13,6 +14,10 @@ type Options = {
   route?: string;
   path?: string;
   switchWorkspace?: (id: string) => void;
+  /** Changes to the active workspace (e.g. `{ personal: false }`). */
+  workspace?: Partial<WorkspaceView>;
+  /** Changes to the session (e.g. `{ aal: 'aal2' }`). */
+  session?: Partial<Session>;
 };
 
 /**
@@ -29,8 +34,13 @@ export function renderWithProviders(ui: ReactElement, options: Options = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  const session = sessionFixture(role);
-  const workspace = session.workspaces[0]!;
+  const base = sessionFixture(role);
+  const workspace = { ...base.workspaces[0]!, ...options.workspace };
+  const session = {
+    ...base,
+    ...options.session,
+    workspaces: [workspace, ...base.workspaces.slice(1)],
+  };
   const router = createMemoryRouter(
     [
       {
@@ -54,9 +64,11 @@ export function renderWithProviders(ui: ReactElement, options: Options = {}) {
   );
   const result = render(
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider delayDuration={0}>
-        <RouterProvider router={router} />
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider delayDuration={0}>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>,
   );
   return { ...result, router, queryClient };
