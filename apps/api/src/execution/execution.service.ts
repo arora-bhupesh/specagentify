@@ -17,8 +17,11 @@ import {
 import type { Principal } from '../auth/principal';
 import { AppException } from '../common/errors/app-exception';
 import { findOutboundError } from '../common/net/outbound-error';
+import { FixedWindowLimiter } from '../common/rate-limiter';
 import { SafeHttpClient, type SafeResponse } from '../common/net/safe-http-client';
 import { scrubSecrets, SENSITIVE_KEY } from '../common/redaction';
+import { policyRecordSelect } from '../policies/policy-records';
+import { blockedMessage, evaluateGuardrails } from '../policies/policy-resolver';
 import { PrismaService } from '../prisma/prisma.service';
 import { effectiveTool } from '../tools/effective';
 import {
@@ -59,6 +62,8 @@ export type ExecutionCall = {
   workspaceId: string;
   projectId: string;
   toolId: string;
+  /** The toolset endpoint the call came through (MCP only; guardrail targeting). */
+  toolsetId?: string;
   args: unknown;
   environmentId?: string;
   /** Console: the person confirmed a call that changes data. */
@@ -114,6 +119,8 @@ export class ExecutionService {
   private readonly validator = new SchemaValidator();
   private readonly breaker = new CircuitBreaker();
   private readonly bulkhead = new Bulkhead();
+  /** `max_calls_per_minute` guardrails (S13), per API instance. */
+  private readonly policyLimiter = new FixedWindowLimiter();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -278,6 +285,64 @@ export class ExecutionService {
     };
   }
 
+  /**
+   * Loads the guardrails that can apply (no cache: a change applies at once)
+   * and evaluates them. A query error throws, so nothing is sent (fail closed).
+   */
+  private async checkGuardrails(
+    call: ExecutionCall,
+    tool: { id: string; canonicalName: string; tags: string[]; readOnly: boolean },
+  ): Promise<Outcome | undefined> {
+    const policies = await this.prisma.policy.findMany({
+      where: {
+        workspaceId: call.workspaceId,
+        kind: 'GUARDRAIL',
+        enabled: true,
+        OR: [
+          { scope: 'ACCOUNT' },
+          { scope: 'PROJECT', projectId: call.projectId },
+          { scope: 'TOOL', projectId: call.projectId, toolId: tool.id },
+        ],
+      },
+      select: policyRecordSelect,
+    });
+    if (policies.length === 0) return undefined;
+    const evaluation = evaluateGuardrails(policies, {
+      projectId: call.projectId,
+      tool,
+      apiKeyId: call.principal.kind === 'apiKey' ? call.principal.keyId : undefined,
+      toolsetId: call.toolsetId,
+    });
+    if (evaluation.blockedBy) {
+      const { policy, rule } = evaluation.blockedBy;
+      if (rule === 'unreadable') {
+        this.logger.warn(`policy ${policy.id} has an unreadable guardrail; blocking`);
+      }
+      return fail('POLICY_BLOCKED', {
+        message: blockedMessage(policy),
+        details: { policyId: policy.id, policy: policy.name, rule },
+      });
+    }
+    for (const limit of evaluation.limits) {
+      const retryAfterMs = this.policyLimiter.hit(
+        `policy:${limit.policyId}:${tool.id}`,
+        limit.limit,
+      );
+      if (retryAfterMs !== undefined) {
+        return fail('POLICY_BLOCKED', {
+          message: `Blocked by policy "${limit.name}": at most ${limit.limit} calls of this tool per minute`,
+          details: {
+            policyId: limit.policyId,
+            policy: limit.name,
+            rule: 'max_calls_per_minute',
+            retryAfterMs,
+          },
+        });
+      }
+    }
+    return undefined;
+  }
+
   /** API keys only reach their own workspace and projects; system never calls tools. */
   private assertCallerScope(call: ExecutionCall): void {
     const { principal } = call;
@@ -312,6 +377,17 @@ export class ExecutionService {
       }
     } else if ((mutating || tool.safety.requiresConfirmation) && !call.confirmed) {
       return fail('CONFIRMATION_REQUIRED', { details: { method } });
+    }
+
+    // Guardrails (S13): every call except a person's console call.
+    if (!(call.caller === 'console' && principal.kind === 'user')) {
+      const blocked = await this.checkGuardrails(call, {
+        id: row.id,
+        canonicalName: row.canonicalName,
+        tags: [...(tool.tags ?? [])],
+        readOnly: !mutating,
+      });
+      if (blocked) return blocked;
     }
 
     // Arguments.

@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { AuditService } from '../audit/audit.service';
 import { contextCan, type WorkspaceContext } from '../authz/workspace-context';
 import { AppException } from '../common/errors/app-exception';
+import { carryGuardrailTargets } from '../policies/policy-records';
 import { PrismaService } from '../prisma/prisma.service';
 import { ApiKeyAuthService } from './api-key-auth.service';
 import { displayKey, generateKey } from './key-format';
@@ -175,6 +176,8 @@ export class ApiKeysService {
         },
       });
       if (count === 0) throw new AppException('API_KEY_NOT_ROTATABLE');
+      // Guardrails aimed at this key follow it (S13): never widen on rotation.
+      await carryGuardrailTargets(tx, context.workspaceId, row.id, created.row.id);
       await this.record(tx, context, 'apikey.rotated', row, {
         successorId: created.row.id,
       });

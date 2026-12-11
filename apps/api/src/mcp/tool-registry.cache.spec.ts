@@ -58,10 +58,17 @@ function setup() {
     if (gated) await new Promise<void>((resolve) => gates.push(resolve));
     return rows;
   });
-  const prisma = { tool: { findMany } } as unknown as PrismaService;
+  const policies: unknown[] = [];
+  const policyFindMany = jest.fn(async () => policies);
+  const prisma = {
+    tool: { findMany },
+    policy: { findMany: policyFindMany },
+  } as unknown as PrismaService;
   return {
     cache: new ToolRegistryCache(prisma),
     findMany,
+    policies,
+    policyFindMany,
     gate: () => {
       gated = true;
     },
@@ -73,7 +80,7 @@ function setup() {
 describe('ToolRegistryCache', () => {
   it('builds wire tools identical to the S06 preview, sorted, with read-only flags', async () => {
     const { cache, findMany } = setup();
-    const registry = await cache.get('ws', 'p', 3);
+    const registry = await cache.get('ws', 'p', 3, 0);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
@@ -95,11 +102,11 @@ describe('ToolRegistryCache', () => {
 
   it('serves the same registry until toolsVersion moves on', async () => {
     const { cache, findMany } = setup();
-    const first = await cache.get('ws', 'p', 1);
-    expect(await cache.get('ws', 'p', 1)).toBe(first);
-    expect(await cache.get('ws', 'p', 0)).toBe(first);
+    const first = await cache.get('ws', 'p', 1, 0);
+    expect(await cache.get('ws', 'p', 1, 0)).toBe(first);
+    expect(await cache.get('ws', 'p', 0, 0)).toBe(first);
     expect(findMany).toHaveBeenCalledTimes(1);
-    const second = await cache.get('ws', 'p', 2);
+    const second = await cache.get('ws', 'p', 2, 0);
     expect(second).not.toBe(first);
     expect(second.version).toBe(2);
     expect(findMany).toHaveBeenCalledTimes(2);
@@ -108,8 +115,8 @@ describe('ToolRegistryCache', () => {
   it('shares one build between concurrent misses of the same version', async () => {
     const { cache, findMany } = setup();
     const [a, b] = await Promise.all([
-      cache.get('ws', 'p', 1),
-      cache.get('ws', 'p', 1),
+      cache.get('ws', 'p', 1, 0),
+      cache.get('ws', 'p', 1, 0),
     ]);
     expect(a).toBe(b);
     expect(findMany).toHaveBeenCalledTimes(1);
@@ -118,8 +125,8 @@ describe('ToolRegistryCache', () => {
   it('never joins or keeps a build older than the version a request read', async () => {
     const { cache, findMany, gate, open } = setup();
     gate();
-    const old = cache.get('ws', 'p', 1);
-    const fresh = cache.get('ws', 'p', 2);
+    const old = cache.get('ws', 'p', 1, 0);
+    const fresh = cache.get('ws', 'p', 2, 0);
     await new Promise((r) => setImmediate(r));
     expect(findMany).toHaveBeenCalledTimes(2);
     open(1);
@@ -128,12 +135,61 @@ describe('ToolRegistryCache', () => {
     const a = await old;
     expect(a.version).toBe(1);
     expect(b.version).toBe(2);
-    expect(await cache.get('ws', 'p', 1)).toBe(b);
+    expect(await cache.get('ws', 'p', 1, 0)).toBe(b);
+  });
+
+  it('rebuilds when policyVersion moves on, rendering guidance into descriptions and instructions', async () => {
+    const { cache, findMany, policies } = setup();
+    const before = await cache.get('ws', 'p', 1, 0);
+    policies.push(
+      {
+        id: '00000000-0000-4000-8000-000000000001',
+        scope: 'ACCOUNT',
+        kind: 'GUIDANCE',
+        projectId: null,
+        toolId: null,
+        name: 'Ask first',
+        content: 'Confirm before changing data.',
+        appliesTo: { safety: 'write' },
+        guardrail: null,
+        priority: 100,
+        enabled: true,
+        createdAt: new Date(0),
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000002',
+        scope: 'PROJECT',
+        kind: 'GUIDANCE',
+        projectId: 'p',
+        toolId: null,
+        name: 'Tone',
+        content: 'Be brief.',
+        appliesTo: null,
+        guardrail: null,
+        priority: 100,
+        enabled: true,
+        createdAt: new Date(0),
+      },
+    );
+    expect(await cache.get('ws', 'p', 1, 0)).toBe(before);
+    const after = await cache.get('ws', 'p', 1, 1);
+    expect(after).not.toBe(before);
+    expect(findMany).toHaveBeenCalledTimes(2);
+    expect(after.instructionsPolicies.text).toBe('• Tone: Be brief.');
+    const create = after.tools.find((t) => !t.readOnly)!;
+    const list = after.tools.find((t) => t.readOnly)!;
+    expect(create.wire.description).toContain(
+      '--- Policy ---\n• Ask first: Confirm before changing data.',
+    );
+    expect(list.wire.description).not.toContain('--- Policy ---');
+    // A newer tools version alone isn't enough when policies moved on too.
+    expect(await cache.get('ws', 'p', 2, 0)).not.toBe(after);
+    expect(await cache.get('ws', 'p', 1, 1)).not.toBe(after);
   });
 
   it('compiles output validators with the SDK Ajv and evicts least-recently used projects', async () => {
     const { cache } = setup();
-    const registry = await cache.get('ws', 'p', 1);
+    const registry = await cache.get('ws', 'p', 1, 0);
     const list = registry.tools.find((t) => t.readOnly)!;
     const create = registry.tools.find((t) => !t.readOnly)!;
     const validate = registry.outputValidator(list)!;
@@ -141,7 +197,7 @@ describe('ToolRegistryCache', () => {
     expect(validate({ count: 'x' })).toBe(false);
     expect(registry.outputValidator(create)).toBeUndefined();
 
-    for (let i = 0; i < 101; i++) await cache.get('ws', `p${i}`, 1);
-    expect(await cache.get('ws', 'p', 1)).not.toBe(registry);
+    for (let i = 0; i < 101; i++) await cache.get('ws', `p${i}`, 1, 0);
+    expect(await cache.get('ws', 'p', 1, 0)).not.toBe(registry);
   });
 });

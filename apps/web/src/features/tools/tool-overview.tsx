@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { PolicyList } from '@/features/policies/policy-list';
+import { useProject } from '@/features/projects/api';
 import { CopyButton } from '@/components/copy-button';
 import { formatDateTime } from '@/lib/format';
 import { useToolContext } from './tool-detail-layout';
@@ -18,7 +20,9 @@ const severityStyle: Record<string, string> = {
 };
 
 export function ToolOverview() {
-  const { tool } = useToolContext();
+  const { slug, tool } = useToolContext();
+  // Cached by the project layout above.
+  const projectId = useProject(slug).data?.id;
   const wire = JSON.stringify(tool.wirePreview, null, 2);
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
@@ -68,6 +72,20 @@ export function ToolOverview() {
               ))}
             </ul>
           )}
+        </section>
+        <section
+          aria-labelledby="tool-policies-heading"
+          className="space-y-2 rounded-md border p-3"
+        >
+          <h3 id="tool-policies-heading" className="font-medium">
+            Policies
+          </h3>
+          <PolicyList
+            compact
+            query={{ toolId: tool.id }}
+            defaults={{ scope: 'TOOL', projectId, toolId: tool.id }}
+            emptyText="None apply to this tool."
+          />
         </section>
         {tool.orphanedArgDescriptions.length > 0 && (
           <p className="rounded-md border border-amber-300 p-3 text-sm dark:border-amber-800">

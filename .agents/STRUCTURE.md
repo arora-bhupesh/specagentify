@@ -180,6 +180,21 @@ specagentify/
   with live preview); per-project toolset choice in the API key dialog and
   on the Connect page.
 
+## Policies (S13)
+
+- **API:** `apps/api/src/policies/` (CRUD under `/policies`, simulator
+  `POST /projects/:slug/policies/preview`). `policy-resolver.ts` is pure:
+  ordering, the greedy text budget, and guardrail evaluation. Guidance is
+  rendered into the cached MCP registry (keyed by `toolsVersion` and
+  `Project.policyVersion`, which every policy write bumps). Guardrails are read
+  per call in `ExecutionService` (every caller but a person's console call)
+  and fail closed when a stored rule can't be read.
+- **Shared:** `packages/shared/src/policies/` (schemas, limits, shape rules,
+  `renderPolicyLine`).
+- **Web:** `apps/web/src/features/policies/` (workspace Policies page, the
+  project Policies tab with "what the agent sees" and the call simulator, and
+  a Policies section on the tool overview).
+
 ## Cross-package dependencies
 
 | Consumer               | Producer               | Notes                                        |

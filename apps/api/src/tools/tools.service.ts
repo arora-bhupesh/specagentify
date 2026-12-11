@@ -26,6 +26,8 @@ import type { WorkspaceContext } from '../authz/workspace-context';
 import { AppException } from '../common/errors/app-exception';
 import { keysetArgs, toPage } from '../common/pagination/keyset';
 import { isUniqueViolation } from '../common/prisma-errors';
+import { loadGuidance } from '../policies/policy-records';
+import { toolPolicyBlock } from '../policies/policy-resolver';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
 import { AuthResolver } from '../upstream-auth/auth-resolver.service';
@@ -538,7 +540,19 @@ export class ToolsService {
       },
       sources: tool.sources,
       overrides: overrides ?? {},
-      wirePreview: wirePreview(tool),
+      // With its policy block (S13): exactly what `tools/list` serves.
+      wirePreview: wirePreview(
+        tool,
+        toolPolicyBlock(
+          await loadGuidance(this.prisma, context.workspaceId, project.id, row.id),
+          {
+            id: row.id,
+            canonicalName: row.canonicalName,
+            tags: [...(tool.tags ?? [])],
+            readOnly: READ_METHODS.includes(row.method.toUpperCase()),
+          },
+        ).text,
+      ),
       quality: { score: qualityScoreOf(lint), findings: lint.findings.slice(0, 50) },
       orphanedArgDescriptions: orphanedArgDescriptions(tool, overrides),
       lastImport: lastImport

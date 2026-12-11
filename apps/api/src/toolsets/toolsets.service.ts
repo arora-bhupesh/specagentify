@@ -19,6 +19,7 @@ import { isUniqueViolation } from '../common/prisma-errors';
 import type { RegisteredTool, ToolRegistry } from '../mcp/tool-registry.cache';
 import { ToolRegistryCache } from '../mcp/tool-registry.cache';
 import { parseStoredRules } from '../mcp/toolset-scope';
+import { guardrailsTargetingToolset } from '../policies/policy-records';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
 
@@ -28,6 +29,7 @@ type ProjectRef = {
   slug: string;
   workspaceId: string;
   toolsVersion: number;
+  policyVersion: number;
 };
 
 const toolsetSelect = {
@@ -195,7 +197,7 @@ export class ToolsetsService {
   }
 
   /**
-   * Refused while unrevoked keys are limited to it. (Keys fail closed anyway:
+   * Refused while unrevoked keys, or guardrails (S13), are limited to it. (Keys fail closed anyway:
    * a key whose last toolset disappears reaches nothing, never everything.)
    */
   async remove(
@@ -209,7 +211,14 @@ export class ToolsetsService {
       const keys = await tx.apiKeyToolset.count({
         where: { toolsetId: row.id, apiKeyProject: { apiKey: { revokedAt: null } } },
       });
-      if (keys > 0) throw new AppException('TOOLSET_IN_USE', { details: { keys } });
+      const policies = await guardrailsTargetingToolset(
+        tx,
+        context.workspaceId,
+        row.id,
+      );
+      if (keys > 0 || policies > 0) {
+        throw new AppException('TOOLSET_IN_USE', { details: { keys, policies } });
+      }
       await tx.toolset.deleteMany({
         where: { id: row.id, workspaceId: context.workspaceId },
       });
@@ -255,7 +264,12 @@ export class ToolsetsService {
   // --- helpers ---------------------------------------------------------------
 
   private registryOf(project: ProjectRef): Promise<ToolRegistry> {
-    return this.registry.get(project.workspaceId, project.id, project.toolsVersion);
+    return this.registry.get(
+      project.workspaceId,
+      project.id,
+      project.toolsVersion,
+      project.policyVersion,
+    );
   }
 
   private async find(

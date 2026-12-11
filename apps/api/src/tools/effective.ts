@@ -74,8 +74,9 @@ export function effectiveTool(
   );
 }
 
-export function wirePreview(tool: EffectiveTool): WireTool {
-  return renderWireTool(tool);
+/** The `tools/list` entry, with the tool's policy block (S13) when given. */
+export function wirePreview(tool: EffectiveTool, policyBlock?: string): WireTool {
+  return renderWireTool(tool, policyBlock ? { policyBlock } : {});
 }
 
 export function lintEffective(tool: EffectiveTool): LintResult {

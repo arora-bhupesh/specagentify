@@ -41,6 +41,9 @@ export const auditActions = [
   'toolset.created',
   'toolset.updated',
   'toolset.deleted',
+  'policy.created',
+  'policy.updated',
+  'policy.deleted',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

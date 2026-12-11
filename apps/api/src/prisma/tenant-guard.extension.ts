@@ -15,6 +15,7 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   'ToolInvocation',
   'Toolset',
   'ToolsetTool',
+  'Policy',
 ]);
 
 /** Thrown when a query on a tenant model is not scoped to a workspace. */

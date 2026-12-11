@@ -2,6 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv-provider.js';
 import { READ_METHODS } from '@specagentify/shared';
 import type { WireTool } from '@specagentify/tool-engine';
+import { loadGuidance } from '../policies/policy-records';
+import {
+  instructionsPolicies,
+  type Resolved,
+  toolPolicyBlock,
+} from '../policies/policy-resolver';
 import { PrismaService } from '../prisma/prisma.service';
 import { effectiveTool, type ToolRow, wirePreview } from '../tools/effective';
 
@@ -15,6 +21,8 @@ export interface RegisteredTool {
   /** Effective tags (overrides ⊕ enrichment ⊕ spec). */
   tags: string[];
   qualityScore: number | null;
+  /** Guidance left out of this tool's description by the cap (S13). */
+  policyDropped: string[];
 }
 
 /** One project's `tools/list`, precomputed (D5, W8). */
@@ -24,8 +32,13 @@ export class ToolRegistry {
   private readonly validators = new Map<string, ((value: unknown) => boolean) | null>();
 
   constructor(
+    /** `Project.toolsVersion` (cursors use it: it decides membership and order). */
     readonly version: number,
     readonly tools: readonly RegisteredTool[],
+    /** `Project.policyVersion`: guidance changes descriptions and instructions. */
+    readonly policyVersion = 0,
+    /** Workspace/project guidance for the MCP `instructions` (S13). */
+    readonly instructionsPolicies: Resolved = { text: '', dropped: [] },
   ) {
     this.byName = new Map(tools.map((tool) => [tool.wire.name, tool]));
   }
@@ -66,18 +79,24 @@ const toolSelect = {
 
 const MAX_PROJECTS = 100;
 
+type Versions = { tools: number; policies: number };
+
+const covers = (have: Versions, want: Versions) =>
+  have.tools >= want.tools && have.policies >= want.policies;
+
 /**
- * Per-project registries keyed by `Project.toolsVersion` (every tool write
- * bumps it). In memory, LRU. A registry is tagged with the version the
- * caller read BEFORE loading tools: a concurrent write can only make an
- * entry look stale (rebuilt next time), never make stale tools look fresh.
+ * Per-project registries keyed by `Project.toolsVersion` and
+ * `Project.policyVersion` (every tool or policy write bumps one). In memory,
+ * LRU. A registry is tagged with the versions the caller read BEFORE loading:
+ * a concurrent write can only make an entry look stale (rebuilt next time),
+ * never make stale tools or policies look fresh.
  */
 @Injectable()
 export class ToolRegistryCache {
   private readonly entries = new Map<string, ToolRegistry>();
   private readonly building = new Map<
     string,
-    { version: number; promise: Promise<ToolRegistry> }
+    { versions: Versions; promise: Promise<ToolRegistry> }
   >();
 
   constructor(private readonly prisma: PrismaService) {}
@@ -85,20 +104,26 @@ export class ToolRegistryCache {
   async get(
     workspaceId: string,
     projectId: string,
-    version: number,
+    toolsVersion: number,
+    policyVersion: number,
   ): Promise<ToolRegistry> {
+    const want = { tools: toolsVersion, policies: policyVersion };
+    const versionsOf = (r: ToolRegistry) => ({
+      tools: r.version,
+      policies: r.policyVersion,
+    });
     const cached = this.entries.get(projectId);
-    if (cached && cached.version >= version) {
+    if (cached && covers(versionsOf(cached), want)) {
       this.entries.delete(projectId);
       this.entries.set(projectId, cached);
       return cached;
     }
     const pending = this.building.get(projectId);
-    if (pending && pending.version >= version) return pending.promise;
+    if (pending && covers(pending.versions, want)) return pending.promise;
 
-    const promise = this.build(workspaceId, projectId, version).then((registry) => {
+    const promise = this.build(workspaceId, projectId, want).then((registry) => {
       const current = this.entries.get(projectId);
-      if (!current || current.version <= registry.version) {
+      if (!current || !covers(versionsOf(current), versionsOf(registry))) {
         this.entries.delete(projectId);
         this.entries.set(projectId, registry);
         while (this.entries.size > MAX_PROJECTS) {
@@ -107,7 +132,7 @@ export class ToolRegistryCache {
       }
       return registry;
     });
-    const entry = { version, promise };
+    const entry = { versions: want, promise };
     this.building.set(projectId, entry);
     void promise
       .finally(() => {
@@ -120,27 +145,40 @@ export class ToolRegistryCache {
   private async build(
     workspaceId: string,
     projectId: string,
-    version: number,
+    versions: Versions,
   ): Promise<ToolRegistry> {
-    const rows = await this.prisma.tool.findMany({
-      where: { workspaceId, projectId, enabled: true, removedFromSpecAt: null },
-      select: toolSelect,
-    });
+    const [rows, policies] = await Promise.all([
+      this.prisma.tool.findMany({
+        where: { workspaceId, projectId, enabled: true, removedFromSpecAt: null },
+        select: toolSelect,
+      }),
+      loadGuidance(this.prisma, workspaceId, projectId),
+    ]);
     const tools = rows
       .map((row) => {
         const effective = effectiveTool(row as unknown as ToolRow);
-        return {
+        const facts = {
           id: row.id,
-          wire: wirePreview(effective),
-          readOnly: READ_METHODS.includes(row.method.toUpperCase()),
           canonicalName: row.canonicalName,
           tags: [...(effective.tags ?? [])],
+          readOnly: READ_METHODS.includes(row.method.toUpperCase()),
+        };
+        const block = toolPolicyBlock(policies, facts);
+        return {
+          ...facts,
+          wire: wirePreview(effective, block.text),
           qualityScore: row.qualityScore,
+          policyDropped: block.dropped,
         };
       })
       .sort((a, b) =>
         a.wire.name < b.wire.name ? -1 : a.wire.name > b.wire.name ? 1 : 0,
       );
-    return new ToolRegistry(version, tools);
+    return new ToolRegistry(
+      versions.tools,
+      tools,
+      versions.policies,
+      instructionsPolicies(policies),
+    );
   }
 }

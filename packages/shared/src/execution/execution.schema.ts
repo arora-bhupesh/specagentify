@@ -22,6 +22,7 @@ export const executionErrorCodes = [
   'UPSTREAM_HTTP_ERROR',
   'RESPONSE_TOO_LARGE',
   'RATE_LIMITED',
+  'POLICY_BLOCKED',
 ] as const;
 export type ExecutionErrorCode = (typeof executionErrorCodes)[number];
 
@@ -93,6 +94,10 @@ export const executionErrorCatalogue: Record<
   RATE_LIMITED: {
     message: 'Too many calls are running for this project',
     hint: 'Wait a moment, or raise the project’s concurrency limit.',
+  },
+  POLICY_BLOCKED: {
+    message: 'A workspace policy blocks this call',
+    hint: 'Don’t retry this call. Ask a workspace member if it should be allowed.',
   },
 };
 
