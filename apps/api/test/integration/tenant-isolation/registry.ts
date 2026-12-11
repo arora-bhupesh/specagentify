@@ -32,6 +32,7 @@ export type IsolationFixtures = {
   toolsetSlug: string;
   /** A tool policy (S13) on A's victim tool. */
   policyId: string;
+  hookId: string;
 };
 
 export type IsolationCase = {
@@ -461,6 +462,51 @@ export const isolationCases: IsolationCase[] = [
     route: '/projects/:slug/policies/preview',
     url: (f) => `/projects/${f.sharedSlug}/policies/preview`,
     body: (f) => ({ toolId: f.toolId }),
+    fromOwnWorkspace: false,
+  },
+  // Hooks (S14)
+  {
+    method: 'PATCH',
+    route: '/hooks/:id',
+    url: (f) => `/hooks/${f.hookId}`,
+    body: () => ({ version: 1, name: 'pwned' }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'DELETE',
+    route: '/hooks/:id',
+    url: (f) => `/hooks/${f.hookId}`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/hooks',
+    url: () => '/hooks',
+    body: (f) => ({
+      scope: 'TOOL',
+      phase: 'PRE',
+      projectId: f.sharedProjectId,
+      toolId: f.toolId,
+      name: 'Planted',
+      steps: [{ type: 'set_header', name: 'X-Planted', value: 'yes' }],
+    }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'GET',
+    route: '/hooks',
+    url: (f) => `/hooks?toolId=${f.toolId}`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/hooks/dry-run',
+    url: () => '/hooks/dry-run',
+    body: () => ({
+      phase: 'POST',
+      steps: [{ type: 'pick', path: 'a' }],
+      sample: { a: 1 },
+    }),
     fromOwnWorkspace: false,
   },
 ];

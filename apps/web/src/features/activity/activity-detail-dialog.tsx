@@ -151,6 +151,12 @@ function DetailBody({ detail }: { detail: ActivityDetail }) {
             </dd>
           </>
         )}
+        {detail.appliedHooks.length > 0 && (
+          <>
+            <dt className="text-muted-foreground">Hooks</dt>
+            <dd>{detail.appliedHooks.join(', ')}</dd>
+          </>
+        )}
         <dt className="text-muted-foreground">Call id</dt>
         <dd className="min-w-0">
           <code className="break-all text-xs">{detail.id}</code>

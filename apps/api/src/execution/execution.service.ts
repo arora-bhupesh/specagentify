@@ -5,6 +5,7 @@ import {
   type ExecutionErrorCode,
   executionErrorCatalogue,
   type ExecutionResult,
+  type ProjectSettings,
   projectSettingsSchema,
   type ToolOverrides,
 } from '@specagentify/shared';
@@ -19,7 +20,21 @@ import { AppException } from '../common/errors/app-exception';
 import { findOutboundError } from '../common/net/outbound-error';
 import { FixedWindowLimiter } from '../common/rate-limiter';
 import { SafeHttpClient, type SafeResponse } from '../common/net/safe-http-client';
-import { scrubSecrets, SENSITIVE_KEY } from '../common/redaction';
+import { redactPayload, scrubSecrets, SENSITIVE_KEY } from '../common/redaction';
+import {
+  HookClock,
+  HookFailure,
+  mapErrorMessage,
+  type ReadyHook,
+  type RetryPolicy,
+  retryPolicy,
+  runArgHooks,
+  runRequestHooks,
+  runResponseHooks,
+  selectHooks,
+  wrapHookedOutput,
+} from '../hooks/engine/engine';
+import { loadHooks } from '../hooks/hook-records';
 import { policyRecordSelect } from '../policies/policy-records';
 import { blockedMessage, evaluateGuardrails } from '../policies/policy-resolver';
 import { PrismaService } from '../prisma/prisma.service';
@@ -74,6 +89,8 @@ export type ExecutionCall = {
 type Failure = {
   code: ExecutionErrorCode;
   message?: string;
+  /** For the activity log when `message` holds upstream body values (S14). */
+  storedMessage?: string;
   details?: Record<string, unknown>;
 };
 
@@ -161,10 +178,11 @@ export class ExecutionService {
     const projectSettings = settings.success
       ? settings.data
       : projectSettingsSchema.parse({});
-    const { requestTimeoutMs, maxConcurrentCalls } = projectSettings;
+    const { maxConcurrentCalls } = projectSettings;
 
     let credential: ResolvedCredential | null = null;
     let outcome: Outcome;
+    const appliedHooks: string[] = [];
     const release = this.acquire(call.principal, project.id, maxConcurrentCalls);
     if (!release) {
       outcome = fail('RATE_LIMITED', { details: { retryAfterMs: 1_000 } });
@@ -174,10 +192,11 @@ export class ExecutionService {
           call,
           tool,
           project.environments,
-          requestTimeoutMs,
+          projectSettings,
           (c) => {
             credential = c;
           },
+          appliedHooks,
         );
       } finally {
         release();
@@ -223,6 +242,7 @@ export class ExecutionService {
             environment: { id: outcome.environment.id, name: outcome.environment.name },
           }
         : {}),
+      ...(appliedHooks.length ? { appliedHooks } : {}),
     };
 
     await this.recorder.record(
@@ -239,11 +259,12 @@ export class ExecutionService {
         environmentName: outcome.environment?.name ?? null,
         ok: result.ok,
         errorCode: failure?.code ?? null,
-        errorMessage: result.error?.message ?? null,
+        errorMessage: failure?.storedMessage ?? result.error?.message ?? null,
         httpStatus: outcome.httpStatus ?? null,
         durationMs,
         upstreamMs: outcome.upstreamMs ?? null,
         requestId: call.requestId ?? null,
+        appliedHooks,
       },
       {
         settings: projectSettings,
@@ -360,9 +381,11 @@ export class ExecutionService {
     call: ExecutionCall,
     row: Prisma.ToolGetPayload<{ select: typeof toolSelect }>,
     environments: EnvironmentChoice[],
-    timeoutMs: number,
+    settings: ProjectSettings,
     onCredential: (credential: ResolvedCredential | null) => void,
+    applied: string[],
   ): Promise<Outcome> {
+    const timeoutMs = settings.requestTimeoutMs;
     if (!row.enabled || row.removedFromSpecAt) return fail('TOOL_DISABLED');
     const tool = effectiveTool(row, (row.overrides as ToolOverrides | null) ?? null);
     const method = tool.method.toUpperCase();
@@ -390,6 +413,34 @@ export class ExecutionService {
       if (blocked) return blocked;
     }
 
+    // Hooks (S14): every caller. Selected (and checked) before anything is
+    // sent, so an unreadable hook never lets a half-hooked request out.
+    const facts = {
+      id: row.id,
+      canonicalName: row.canonicalName,
+      tags: [...(tool.tags ?? [])],
+      readOnly: !mutating,
+    };
+    const clock = new HookClock();
+    let hooks: { pre: ReadyHook[]; post: ReadyHook[]; error: ReadyHook[] };
+    try {
+      const records = await loadHooks(this.prisma, call.workspaceId, call.projectId, {
+        toolId: row.id,
+      });
+      hooks = {
+        pre: selectHooks(records, 'PRE', call.projectId, facts),
+        post: selectHooks(records, 'POST', call.projectId, facts),
+        error: selectHooks(records, 'ERROR', call.projectId, facts),
+      };
+    } catch (error) {
+      if (error instanceof HookFailure) return hookFailure(error);
+      throw error;
+    }
+    const markApplied = (list: ReadyHook[]) => {
+      for (const hook of list)
+        if (!applied.includes(hook.name)) applied.push(hook.name);
+    };
+
     // Arguments.
     const validation = this.validator.validate(
       `${row.id}:${row.version}`,
@@ -401,7 +452,14 @@ export class ExecutionService {
         ? fail('TOOL_SCHEMA_INVALID')
         : fail('ARGS_INVALID', { details: { issues: validation.issues } });
     }
-    const args = call.args as Record<string, unknown>;
+    let args = call.args as Record<string, unknown>;
+    let touched = new Set<string>();
+    try {
+      ({ args, touched } = runArgHooks(hooks.pre, args, clock));
+    } catch (error) {
+      if (error instanceof HookFailure) return hookFailure(error);
+      throw error;
+    }
 
     // Environment.
     const pinned =
@@ -417,6 +475,15 @@ export class ExecutionService {
     try {
       plan = buildHttpRequest(tool, args, environment.baseUrl);
     } catch (error) {
+      if (error instanceof ToolArgumentError && error.arg && touched.has(error.arg)) {
+        // A hook removed or reshaped this argument: not the agent's fault.
+        return {
+          environment,
+          ...fail('TOOL_MISCONFIGURED', {
+            details: { reason: 'hook_args', arg: error.arg },
+          }),
+        };
+      }
       if (error instanceof ToolArgumentError) {
         return error.code === 'missing_required_arg' || error.code === 'invalid_arg'
           ? {
@@ -436,6 +503,15 @@ export class ExecutionService {
       }
       throw error;
     }
+
+    // Header and query hooks, before credentials (which always win).
+    try {
+      plan = { ...plan, ...runRequestHooks(hooks.pre, plan, clock) };
+    } catch (error) {
+      if (error instanceof HookFailure) return { environment, ...hookFailure(error) };
+      throw error;
+    }
+    markApplied(hooks.pre);
 
     // Credentials (fail closed).
     let credential: ResolvedCredential | null;
@@ -493,6 +569,7 @@ export class ExecutionService {
         ...fail('UPSTREAM_UNAVAILABLE', { details: { retryAfterMs: openFor } }),
       };
     }
+    const retry = retryPolicy(hooks.error, tool.safety.idempotent === true);
     const sent = await this.send(
       method,
       url,
@@ -501,14 +578,44 @@ export class ExecutionService {
       Object.keys(credential?.headers ?? {}),
       { workspaceId: call.workspaceId, projectId: call.projectId },
       timeoutMs,
+      retry,
     );
+    // Error hooks: the agent gets the rewritten message, the log a body-free one.
+    const mapped = (
+      failure: Failure,
+      status?: number,
+      upstreamBody?: unknown,
+    ): Failure => {
+      if (hooks.error.length === 0) return failure;
+      markApplied(hooks.error);
+      const redacted =
+        upstreamBody === undefined
+          ? undefined
+          : redactPayload(upstreamBody, {
+              keys: credentialNames(credential),
+              paths: settings.redactPaths,
+              scrub: credential?.secrets ?? [],
+            }).value;
+      const message = mapErrorMessage(
+        hooks.error,
+        {
+          code: failure.code,
+          ...(status !== undefined ? { status } : {}),
+          ...(redacted !== undefined ? { body: redacted } : {}),
+        },
+        clock,
+      );
+      return message
+        ? { ...failure, message: message.message, storedMessage: message.stored }
+        : failure;
+    };
     if ('failure' in sent) {
       this.breaker.record(breakerKey, sent.tripsBreaker);
       return {
         environment,
         request,
         upstreamMs: sent.upstreamMs,
-        ...fail(sent.failure),
+        failure: mapped({ code: sent.failure }),
       };
     }
     const { response, upstreamMs } = sent;
@@ -535,14 +642,41 @@ export class ExecutionService {
       const preview = previewOf(parsed);
       return {
         ...base,
-        ...fail('UPSTREAM_HTTP_ERROR', {
-          message: `The API returned HTTP ${response.status}`,
-          details: {
-            status: response.status,
-            ...(preview !== undefined ? { bodyPreview: preview } : {}),
+        failure: mapped(
+          {
+            code: 'UPSTREAM_HTTP_ERROR',
+            message: `The API returned HTTP ${response.status}`,
+            details: {
+              status: response.status,
+              ...(preview !== undefined ? { bodyPreview: preview } : {}),
+            },
           },
-        }),
+          response.status,
+          parsed.kind === 'json' ? parsed.value : undefined,
+        ),
       };
+    }
+    if (parsed.kind === 'json' && hooks.post.length > 0) {
+      let hooked: unknown;
+      try {
+        hooked = runResponseHooks(hooks.post, parsed.value, clock);
+      } catch (error) {
+        if (!(error instanceof HookFailure)) throw error;
+        // The call was made: say so, and don't hand back the unhooked body
+        // (an `omit` may be keeping data from agents).
+        return {
+          ...base,
+          ...fail(error.code, {
+            message:
+              error.code === 'HOOK_TIMEOUT'
+                ? `The call was made (HTTP ${response.status}), but its response hooks took too long`
+                : undefined,
+            details: { hook: error.hook ?? null, reason: error.reason },
+          }),
+        };
+      }
+      markApplied(hooks.post);
+      return { ...base, output: hooked, structuredContent: wrapHookedOutput(hooked) };
     }
     const output = outputOf(parsed);
     const shaped =
@@ -563,13 +697,20 @@ export class ExecutionService {
     sensitiveHeaders: string[],
     scope: { workspaceId: string; projectId: string },
     timeoutMs: number,
+    hookRetry?: RetryPolicy,
   ): Promise<
     | { response: SafeResponse; upstreamMs: number }
     | { failure: ExecutionErrorCode; tripsBreaker: boolean; upstreamMs: number }
   > {
     const started = Date.now();
     const deadline = started + timeoutMs;
-    const retryable = RETRYABLE_METHODS.has(method);
+    // Safe methods always retry; a retry hook (S14, idempotent tools only)
+    // adds other methods and statuses.
+    const safe = RETRYABLE_METHODS.has(method);
+    const retryable = safe || hookRetry !== undefined;
+    const maxRetries = safe ? MAX_RETRIES : (hookRetry?.maxRetries ?? 0);
+    const retryStatus = (status: number) =>
+      isRetryableStatus(status) || (hookRetry?.statuses.includes(status) ?? false);
     for (let attempt = 0; ; attempt++) {
       const remaining = deadline - Date.now();
       try {
@@ -583,7 +724,7 @@ export class ExecutionService {
           timeoutMs: Math.max(1, remaining),
           maxResponseBytes: MAX_RESPONSE_BYTES,
         });
-        if (retryable && attempt < MAX_RETRIES && isRetryableStatus(response.status)) {
+        if (retryable && attempt < maxRetries && retryStatus(response.status)) {
           const wait = retryDelay(
             attempt + 1,
             parseRetryAfter(response.headers['retry-after']),
@@ -605,7 +746,7 @@ export class ExecutionService {
           case 'RESPONSE_TOO_LARGE':
             return { failure: 'RESPONSE_TOO_LARGE', tripsBreaker: false, upstreamMs };
           case 'NETWORK_ERROR': {
-            if (retryable && attempt < MAX_RETRIES) {
+            if (retryable && attempt < maxRetries) {
               const wait = retryDelay(attempt + 1, undefined, deadline - Date.now());
               if (wait !== undefined) {
                 await sleep(wait);
@@ -629,6 +770,13 @@ function credentialNames(credential: ResolvedCredential | null): string[] {
   return credential
     ? [...Object.keys(credential.headers), ...Object.keys(credential.query)]
     : [];
+}
+
+/** A hook problem as a call result (fails closed). */
+function hookFailure(error: HookFailure): Outcome {
+  return fail(error.code, {
+    details: { hook: error.hook ?? null, reason: error.reason },
+  });
 }
 
 const sleep = (ms: number): Promise<void> =>

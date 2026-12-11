@@ -60,6 +60,7 @@ model Workspace {
   toolsets              Toolset[]
   toolsetTools          ToolsetTool[]
   policies              Policy[]
+  hooks                 Hook[]
 }
 
 model WorkspaceMember {
@@ -111,6 +112,7 @@ model Project {
   toolInvocations ToolInvocation[]
   toolsets        Toolset[]
   policies        Policy[]
+  hooks           Hook[]
 
   @@unique([workspaceId, slug])
   /// Target of the environment's composite foreign key (same-tenant guarantee).
@@ -352,6 +354,7 @@ model Tool {
   authProfiles UpstreamAuthProfile[]
   toolsets     ToolsetTool[]
   policies     Policy[]
+  hooks        Hook[]
 
   @@unique([projectId, sourceOperationRef])
   @@unique([projectId, canonicalName])
@@ -601,6 +604,8 @@ model ToolInvocation {
   inputTruncated   Boolean          @default(false)
   outputTruncated  Boolean          @default(false)
   requestId        String?
+  /// Names of the hooks (S14) that ran on the call, in order.
+  appliedHooks     String[]         @default([])
   createdAt        DateTime         @default(now())
 
   /// Keyset order of the activity list (S12): (createdAt, id) descending.
@@ -641,6 +646,43 @@ model Policy {
   appliesTo   Json?
   /// Guardrail only: `Guardrail` (packages/shared).
   guardrail   Json?
+  priority    Int         @default(100)
+  enabled     Boolean     @default(true)
+  version     Int         @default(1)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([workspaceId, scope])
+  @@index([projectId])
+  @@index([toolId])
+}
+
+/// S14: when a hook runs. PRE: before the request; POST: on a 2xx JSON
+/// response; ERROR: on upstream errors and timeouts.
+enum HookPhase {
+  PRE
+  POST
+  ERROR
+}
+
+/// S14: declarative request/response transforms. Steps are a typed union
+/// (`HookStep`, packages/shared); no user code runs.
+model Hook {
+  id          String      @id @default(uuid()) @db.Uuid
+  workspaceId String      @db.Uuid
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdById String?     @db.Uuid
+  scope       PolicyScope
+  projectId   String?     @db.Uuid
+  project     Project?    @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  toolId      String?     @db.Uuid
+  tool        Tool?       @relation(fields: [toolId, projectId], references: [id, projectId], onDelete: Cascade)
+  phase       HookPhase
+  name        String
+  /// `HookStep[]` for the phase (packages/shared).
+  steps       Json
+  /// ACCOUNT/PROJECT only: `PolicyAppliesTo` (packages/shared).
+  appliesTo   Json?
   priority    Int         @default(100)
   enabled     Boolean     @default(true)
   version     Int         @default(1)

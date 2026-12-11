@@ -359,6 +359,11 @@ function ResultView({ result }: { result: ExecutionResult }) {
         {result.environment && (
           <span className="text-muted-foreground">· {result.environment.name}</span>
         )}
+        {result.appliedHooks?.length ? (
+          <span className="text-muted-foreground">
+            · Hooks: {result.appliedHooks.join(', ')}
+          </span>
+        ) : null}
       </div>
       {result.error && (
         <div

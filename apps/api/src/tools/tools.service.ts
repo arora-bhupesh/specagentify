@@ -1,3 +1,4 @@
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv-provider.js';
 import { Injectable } from '@nestjs/common';
 import { type Prisma, type Project } from '@specagentify/database';
 import {
@@ -27,6 +28,8 @@ import { AppException } from '../common/errors/app-exception';
 import { keysetArgs, toPage } from '../common/pagination/keyset';
 import { isUniqueViolation } from '../common/prisma-errors';
 import { loadGuidance } from '../policies/policy-records';
+import { hasResponseHooks } from '../hooks/engine/engine';
+import { loadHooks } from '../hooks/hook-records';
 import { toolPolicyBlock } from '../policies/policy-resolver';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
@@ -37,6 +40,7 @@ import {
   inputArgNames,
   lintEffective,
   orphanedArgDescriptions,
+  publishedTool,
   qualityScoreOf,
   toToolSummary,
   type ToolRow,
@@ -170,6 +174,9 @@ export class ToolsService {
 
         let overrides = (row.overrides as ToolOverrides | null) ?? null;
         if (body.overrides) {
+          if (body.overrides.hookedOutputSchema) {
+            assertCompiles(body.overrides.hookedOutputSchema);
+          }
           overrides = applyOverridesPatch(overrides, body.overrides);
           this.validateOverrides(before, body.overrides, overrides);
           data.overrides = overrides as Prisma.InputJsonValue;
@@ -519,6 +526,12 @@ export class ToolsService {
   ): Promise<ToolDetail> {
     const tool = effectiveTool(row);
     const lint = lintEffective(tool);
+    const facts = {
+      id: row.id,
+      canonicalName: row.canonicalName,
+      tags: [...(tool.tags ?? [])],
+      readOnly: READ_METHODS.includes(row.method.toUpperCase()),
+    };
     const overrides = (row.overrides as ToolOverrides | null) ?? null;
     const lastImport = row.lastImportId
       ? await this.prisma.specImport.findFirst({
@@ -542,15 +555,21 @@ export class ToolsService {
       overrides: overrides ?? {},
       // With its policy block (S13): exactly what `tools/list` serves.
       wirePreview: wirePreview(
-        tool,
+        publishedTool(
+          tool,
+          overrides,
+          hasResponseHooks(
+            await loadHooks(this.prisma, context.workspaceId, project.id, {
+              toolId: row.id,
+              phase: 'POST',
+            }),
+            project.id,
+            facts,
+          ),
+        ),
         toolPolicyBlock(
           await loadGuidance(this.prisma, context.workspaceId, project.id, row.id),
-          {
-            id: row.id,
-            canonicalName: row.canonicalName,
-            tags: [...(tool.tags ?? [])],
-            readOnly: READ_METHODS.includes(row.method.toUpperCase()),
-          },
+          facts,
         ).text,
       ),
       quality: { score: qualityScoreOf(lint), findings: lint.findings.slice(0, 50) },
@@ -730,5 +749,24 @@ export class ToolsService {
 
   private mapUnique(error: unknown): unknown {
     return isUniqueViolation(error) ? new AppException('TOOL_NAME_TAKEN') : error;
+  }
+}
+
+/**
+ * A derived output schema (S14) must compile with the validator MCP clients
+ * use: one that doesn't would fail every hooked call.
+ */
+function assertCompiles(schema: Record<string, unknown>): void {
+  try {
+    new AjvJsonSchemaValidator().getValidator(schema as never);
+  } catch {
+    throw new AppException('VALIDATION_FAILED', {
+      details: {
+        fieldErrors: {
+          'overrides.hookedOutputSchema': ['This isn’t a valid JSON Schema'],
+        },
+        formErrors: [],
+      },
+    });
   }
 }

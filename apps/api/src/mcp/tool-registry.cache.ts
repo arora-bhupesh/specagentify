@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv-provider.js';
-import { READ_METHODS } from '@specagentify/shared';
+import { READ_METHODS, type ToolOverrides } from '@specagentify/shared';
 import type { WireTool } from '@specagentify/tool-engine';
+import { hasResponseHooks } from '../hooks/engine/engine';
+import { loadHooks } from '../hooks/hook-records';
 import { loadGuidance } from '../policies/policy-records';
 import {
   instructionsPolicies,
@@ -9,7 +11,12 @@ import {
   toolPolicyBlock,
 } from '../policies/policy-resolver';
 import { PrismaService } from '../prisma/prisma.service';
-import { effectiveTool, type ToolRow, wirePreview } from '../tools/effective';
+import {
+  effectiveTool,
+  publishedTool,
+  type ToolRow,
+  wirePreview,
+} from '../tools/effective';
 
 export interface RegisteredTool {
   id: string;
@@ -147,12 +154,13 @@ export class ToolRegistryCache {
     projectId: string,
     versions: Versions,
   ): Promise<ToolRegistry> {
-    const [rows, policies] = await Promise.all([
+    const [rows, policies, responseHooks] = await Promise.all([
       this.prisma.tool.findMany({
         where: { workspaceId, projectId, enabled: true, removedFromSpecAt: null },
         select: toolSelect,
       }),
       loadGuidance(this.prisma, workspaceId, projectId),
+      loadHooks(this.prisma, workspaceId, projectId, { phase: 'POST' }),
     ]);
     const tools = rows
       .map((row) => {
@@ -164,9 +172,14 @@ export class ToolRegistryCache {
           readOnly: READ_METHODS.includes(row.method.toUpperCase()),
         };
         const block = toolPolicyBlock(policies, facts);
+        const published = publishedTool(
+          effective,
+          row.overrides as ToolOverrides | null,
+          hasResponseHooks(responseHooks, projectId, facts),
+        );
         return {
           ...facts,
-          wire: wirePreview(effective, block.text),
+          wire: wirePreview(published, block.text),
           qualityScore: row.qualityScore,
           policyDropped: block.dropped,
         };

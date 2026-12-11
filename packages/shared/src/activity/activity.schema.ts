@@ -48,6 +48,8 @@ export const activityItemSchema = z.object({
   durationMs: z.number().int(),
   upstreamMs: z.number().int().nullable(),
   requestId: z.string().nullable(),
+  /** Hooks (S14) that ran on the call, in order. */
+  appliedHooks: z.array(z.string()).default([]),
 });
 export type ActivityItem = z.infer<typeof activityItemSchema>;
 

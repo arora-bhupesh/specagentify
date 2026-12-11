@@ -40,6 +40,7 @@ const itemSelect = {
   durationMs: true,
   upstreamMs: true,
   requestId: true,
+  appliedHooks: true,
 } satisfies Prisma.ToolInvocationSelect;
 
 type ItemRow = Prisma.ToolInvocationGetPayload<{ select: typeof itemSelect }>;
@@ -291,6 +292,7 @@ export class ActivityService {
       durationMs: row.durationMs,
       upstreamMs: row.upstreamMs,
       requestId: row.requestId,
+      appliedHooks: row.appliedHooks ?? [],
     }));
   }
 

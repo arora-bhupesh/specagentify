@@ -116,6 +116,15 @@ export const toolOverridesSchema = z
       .array(z.record(z.string(), z.unknown()))
       .max(MAX_TOOL_EXAMPLES)
       .nullable(),
+    /**
+     * Output schema of the tool's output after its response hooks (S14);
+     * only published while response hooks apply. Root must be an object.
+     */
+    hookedOutputSchema: z
+      .record(z.string(), z.unknown())
+      .refine((s) => s.type === 'object', 'The schema’s root must be an object')
+      .refine((s) => JSON.stringify(s).length <= 32_768, 'Keep the schema under 32 KB')
+      .nullable(),
     /** MCP argument name → description; `null` resets one argument. */
     argDescriptions: z
       .record(z.string().min(1).max(64), z.string().trim().max(1024).nullable())
@@ -135,6 +144,7 @@ export type ToolOverrides = {
   safety?: { requiresConfirmation?: true; maxResults?: number };
   examples?: Array<Record<string, unknown>>;
   argDescriptions?: Record<string, string>;
+  hookedOutputSchema?: Record<string, unknown>;
 };
 
 export const updateToolSchema = z

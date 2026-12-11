@@ -43,6 +43,7 @@ export const errorCodes = [
   'TOOLSET_INSTRUCTIONS_UNSAFE',
   'POLICY_LIMIT',
   'POLICY_CONTENT_UNSAFE',
+  'HOOK_LIMIT',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -228,6 +229,11 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 400,
     message: 'The policy’s name or text looks like an attempt to hijack an agent',
     hint: 'Remove hidden characters and text telling the agent to ignore its rules.',
+  },
+  HOOK_LIMIT: {
+    status: 409,
+    message: 'Too many hooks',
+    hint: 'Delete or merge hooks you no longer need.',
   },
 };
 
