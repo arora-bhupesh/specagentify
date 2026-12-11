@@ -34,6 +34,7 @@ function item(overrides: Partial<ActivityItem> = {}): ActivityItem {
     durationMs: 120,
     upstreamMs: 100,
     requestId: 'req-1',
+    appliedHooks: [],
     ...overrides,
   };
 }

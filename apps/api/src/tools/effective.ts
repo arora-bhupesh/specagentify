@@ -46,7 +46,8 @@ export function overridesToLayer(
   overrides: ToolOverrides | null | undefined,
 ): EditableLayer | undefined {
   if (!overrides) return undefined;
-  const { examples, ...rest } = overrides;
+  // `hookedOutputSchema` (S14) isn't an engine layer field.
+  const { examples, hookedOutputSchema: _hooked, ...rest } = overrides;
   return {
     ...rest,
     ...(examples ? { metadata: { examples } } : {}),
@@ -72,6 +73,22 @@ export function effectiveTool(
     overridesToLayer(overrides),
     { enabled: row.enabled },
   );
+}
+
+/**
+ * The tool as published (S14): while response hooks reshape its output, its
+ * output schema is the user's derived `hookedOutputSchema`, or none, so MCP
+ * clients never reject hooked output against the API's original schema.
+ */
+export function publishedTool(
+  tool: EffectiveTool,
+  overrides: ToolOverrides | null | undefined,
+  responseHooked: boolean,
+): EffectiveTool {
+  if (!responseHooked) return tool;
+  const { mcpOutputSchema: _original, ...rest } = tool;
+  const derived = overrides?.hookedOutputSchema;
+  return (derived ? { ...rest, mcpOutputSchema: derived } : rest) as EffectiveTool;
 }
 
 /** The `tools/list` entry, with the tool's policy block (S13) when given. */
@@ -117,6 +134,7 @@ const OVERRIDE_KEYS = [
   'safety',
   'examples',
   'argDescriptions',
+  'hookedOutputSchema',
 ] as const satisfies ReadonlyArray<keyof ToolOverrides>;
 
 /** Merge-patch one level of a map; user-chosen keys go through a Map. */

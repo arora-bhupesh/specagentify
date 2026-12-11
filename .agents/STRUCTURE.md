@@ -195,6 +195,26 @@ specagentify/
   project Policies tab with "what the agent sees" and the call simulator, and
   a Policies section on the tool overview).
 
+## Hooks (S14)
+
+- **API:** `apps/api/src/hooks/` (CRUD under `/hooks`, `POST /hooks/dry-run`
+  with no DB access). `engine/engine.ts` is pure: selection and order
+  (workspace → project → tool, then priority), one runner per phase, the 50 ms
+  budget, error templates. Steps are typed (no expressions or user code);
+  paths go through `parsePath` in shared, which refuses prototype keys.
+  `ExecutionService` loads hooks per call and fails closed on unreadable rows:
+  argument steps run after validation, header/query steps before credentials
+  (credentials always win), response steps on 2xx JSON before shaping, error
+  steps on upstream failures (`retry` only for idempotent tools). While
+  response hooks apply, the MCP registry and the tool page publish the tool's
+  `overrides.hookedOutputSchema` or no output schema (`publishedTool`). Hook
+  writes bump `Project.policyVersion`.
+- **Shared:** `packages/shared/src/hooks/` (step schemas and limits, `path.ts`,
+  `inferJsonSchema`).
+- **Web:** `apps/web/src/features/hooks/` (workspace Hooks page, project Hooks
+  tab, the step builder with JSON mode and dry run, and a Hooks section on the
+  tool overview that derives the output schema from a sample).
+
 ## Cross-package dependencies
 
 | Consumer               | Producer               | Notes                                        |

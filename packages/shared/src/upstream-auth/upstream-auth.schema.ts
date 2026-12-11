@@ -35,7 +35,16 @@ const FORBIDDEN_HEADERS = new Set([
 const FORBIDDEN_PREFIXES = ['proxy-', 'x-forwarded-', 'sec-'];
 
 /** RFC 9110 token. */
-const TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+export const HEADER_TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+const TOKEN = HEADER_TOKEN;
+
+/** Headers the platform sets itself (also refused for hooks, S14). */
+export function isPlatformHeader(name: string): boolean {
+  const lower = name.toLowerCase();
+  return (
+    FORBIDDEN_HEADERS.has(lower) || FORBIDDEN_PREFIXES.some((p) => lower.startsWith(p))
+  );
+}
 
 export const credentialHeaderNameSchema = z
   .string()
@@ -43,13 +52,10 @@ export const credentialHeaderNameSchema = z
   .min(1)
   .max(100)
   .refine((name) => TOKEN.test(name), 'Use letters, numbers and - only')
-  .refine((name) => {
-    const lower = name.toLowerCase();
-    return (
-      !FORBIDDEN_HEADERS.has(lower) &&
-      !FORBIDDEN_PREFIXES.some((p) => lower.startsWith(p))
-    );
-  }, 'This header is set by SpecAgentify and can’t carry a credential');
+  .refine(
+    (name) => !isPlatformHeader(name),
+    'This header is set by SpecAgentify and can’t carry a credential',
+  );
 
 const queryParamNameSchema = z
   .string()

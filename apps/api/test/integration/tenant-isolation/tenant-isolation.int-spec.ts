@@ -126,6 +126,18 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       })
       .expect(201);
 
+    const victimHook = await victim
+      .post('/hooks')
+      .send({
+        scope: 'TOOL',
+        phase: 'POST',
+        projectId: sharedProject.id,
+        toolId: victimTool.body.id,
+        name: 'Victim hook',
+        steps: [{ type: 'pick', path: 'data' }],
+      })
+      .expect(201);
+
     fixtures = {
       workspaceId: victimWs,
       projectSlug,
@@ -140,6 +152,7 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       invocationId: invocation.id,
       toolsetSlug: 'victim-set',
       policyId: victimPolicy.body.id,
+      hookId: victimHook.body.id,
     };
   });
 

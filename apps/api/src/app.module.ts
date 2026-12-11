@@ -11,6 +11,7 @@ import { AuthzGuard } from './authz/authz.guard';
 import { AuthzModule } from './authz/authz.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DemoModule } from './demo/demo.module';
+import { HooksModule } from './hooks/hooks.module';
 import { PoliciesModule } from './policies/policies.module';
 import { ToolsetsModule } from './toolsets/toolsets.module';
 import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
@@ -66,6 +67,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     DemoModule,
     ToolsetsModule,
     PoliciesModule,
+    HooksModule,
     HealthModule,
     StorageModule,
   ],

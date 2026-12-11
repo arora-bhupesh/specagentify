@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ToolHooks } from '@/features/hooks/tool-hooks';
 import { PolicyList } from '@/features/policies/policy-list';
 import { useProject } from '@/features/projects/api';
 import { CopyButton } from '@/components/copy-button';
@@ -87,6 +88,7 @@ export function ToolOverview() {
             emptyText="None apply to this tool."
           />
         </section>
+        <ToolHooks slug={slug} projectId={projectId} tool={tool} />
         {tool.orphanedArgDescriptions.length > 0 && (
           <p className="rounded-md border border-amber-300 p-3 text-sm dark:border-amber-800">
             Your descriptions for {tool.orphanedArgDescriptions.join(', ')} no longer

@@ -9,6 +9,7 @@ import {
   Settings,
   Shield,
   Trash2,
+  Workflow,
 } from 'lucide-react';
 
 export type NavItem = {
@@ -53,6 +54,12 @@ export const navItems: NavItem[] = [
     label: 'Policies',
     icon: Shield,
     keywords: ['guardrails', 'rules', 'guidance', 'block'],
+  },
+  {
+    to: '/hooks',
+    label: 'Hooks',
+    icon: Workflow,
+    keywords: ['transform', 'headers', 'response', 'errors', 'retry'],
   },
   {
     to: '/operations',

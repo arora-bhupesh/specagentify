@@ -74,6 +74,7 @@ const failed: ActivityItem = {
   durationMs: 10_000,
   upstreamMs: null,
   requestId: 'req-1',
+  appliedHooks: [],
 };
 
 const api = (

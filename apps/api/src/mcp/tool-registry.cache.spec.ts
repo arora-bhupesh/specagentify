@@ -63,6 +63,7 @@ function setup() {
   const prisma = {
     tool: { findMany },
     policy: { findMany: policyFindMany },
+    hook: { findMany: jest.fn(async () => []) },
   } as unknown as PrismaService;
   return {
     cache: new ToolRegistryCache(prisma),

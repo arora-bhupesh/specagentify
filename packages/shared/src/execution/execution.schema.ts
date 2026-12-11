@@ -23,6 +23,8 @@ export const executionErrorCodes = [
   'RESPONSE_TOO_LARGE',
   'RATE_LIMITED',
   'POLICY_BLOCKED',
+  'HOOK_INVALID',
+  'HOOK_TIMEOUT',
 ] as const;
 export type ExecutionErrorCode = (typeof executionErrorCodes)[number];
 
@@ -99,6 +101,14 @@ export const executionErrorCatalogue: Record<
     message: 'A workspace policy blocks this call',
     hint: 'Don’t retry this call. Ask a workspace member if it should be allowed.',
   },
+  HOOK_INVALID: {
+    message: 'A hook on this tool can’t be applied',
+    hint: 'Don’t retry. Ask a workspace member to fix the tool’s hooks.',
+  },
+  HOOK_TIMEOUT: {
+    message: 'The tool’s hooks took too long',
+    hint: 'Ask a workspace member to simplify the tool’s hooks. If the call changes data, check before retrying: it may have been made.',
+  },
 };
 
 export const executeToolRequestSchema = z
@@ -135,6 +145,8 @@ export const executionResultSchema = z.object({
     })
     .optional(),
   environment: z.object({ id: z.uuid(), name: z.string() }).optional(),
+  /** Hooks (S14) that ran on the call, in order. */
+  appliedHooks: z.array(z.string()).optional(),
   durationMs: z.number().int(),
 });
 export type ExecutionResult = z.infer<typeof executionResultSchema>;
