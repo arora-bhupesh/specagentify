@@ -215,6 +215,29 @@ specagentify/
   tab, the step builder with JSON mode and dry run, and a Hooks section on the
   tool overview that derives the output schema from a sample).
 
+## Members, MFA and audit (S18)
+
+- **API:** `apps/api/src/members/` (members and invites under
+  `/workspaces/:id/…`, `POST /invites/lookup|accept` with the token in the
+  body). Every membership change locks the workspace row first
+  (`workspace-lock.ts`) and re-reads the caller's role; the rules are shared
+  (`packages/shared/src/members/member-rules.ts`). Removing or demoting a
+  member revokes their API keys and invites in the same transaction. Invite
+  tokens are stored as SHA-256 only; email goes through the outbox
+  (`notifications.email.v1`, input is the invite id only) with console or
+  Resend senders. `AuthzGuard` refuses `aal1` sessions with `MFA_REQUIRED`
+  when the workspace requires MFA (`WorkspaceResolver.requiresMfa`, fails
+  closed). `apps/api/src/audit/audit-query.service.ts` reads the audit log
+  (list, CSV, the caller's security events); `workspaces/` adds team
+  workspace create, JSON export (explicit selects, no secrets) and
+  type-to-confirm delete; `jobs/workspace-purge.service.ts` purges deleted
+  workspaces after 30 days (S3 prefix, activity, rows; audit rows stay).
+- **Shared:** `packages/shared/src/members/` (schemas, rules, `maskEmail`).
+- **Web:** `apps/web/src/features/members/` (Members page and invite dialog,
+  `/invite` accept page outside the shell, audit log, account security with
+  Supabase TOTP, the MFA gate in the shell, create-workspace dialog); the
+  workspace settings page has the MFA switch and the export/delete card.
+
 ## Cross-package dependencies
 
 | Consumer               | Producer               | Notes                                        |

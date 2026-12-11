@@ -3,6 +3,7 @@ import { loginSchema, type LoginInput } from '@specagentify/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate } from 'react-router-dom';
+import { pendingInviteToken } from '@/features/members/invite-page';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,11 +24,11 @@ export function LoginPage() {
   });
 
   if (authDisabled) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={pendingInviteToken() ? '/invite' : '/'} replace />;
   }
 
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={pendingInviteToken() ? '/invite' : '/'} replace />;
   }
 
   const onSubmit = handleSubmit(async (values) => {

@@ -1,4 +1,5 @@
-import { LogOut, Monitor, Moon, Sun } from 'lucide-react';
+import { LogOut, Monitor, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -11,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/features/auth/auth-context';
+import { clearPendingInvite } from '@/features/members/invite-page';
 import { useWorkspace } from '@/features/workspaces/workspace-context';
 import { type ThemePreference, useTheme } from '@/lib/theme';
 
@@ -52,6 +54,11 @@ export function UserMenu() {
         <DropdownMenuLabel className="truncate font-normal">
           {session.user.email}
         </DropdownMenuLabel>
+        <DropdownMenuItem asChild>
+          <Link to="/account/security">
+            <ShieldCheck aria-hidden /> Account security
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuLabel>Theme</DropdownMenuLabel>
         <DropdownMenuRadioGroup
@@ -71,7 +78,12 @@ export function UserMenu() {
         {!authDisabled && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => void signOut()}>
+            <DropdownMenuItem
+              onSelect={() => {
+                clearPendingInvite();
+                void signOut();
+              }}
+            >
               <LogOut aria-hidden /> Sign out
             </DropdownMenuItem>
           </>

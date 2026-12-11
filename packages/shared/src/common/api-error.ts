@@ -44,6 +44,12 @@ export const errorCodes = [
   'POLICY_LIMIT',
   'POLICY_CONTENT_UNSAFE',
   'HOOK_LIMIT',
+  'MFA_REQUIRED',
+  'INVITE_INVALID',
+  'INVITE_EMAIL_MISMATCH',
+  'ALREADY_MEMBER',
+  'LAST_OWNER',
+  'PERSONAL_WORKSPACE',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -234,6 +240,35 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 409,
     message: 'Too many hooks',
     hint: 'Delete or merge hooks you no longer need.',
+  },
+  MFA_REQUIRED: {
+    status: 403,
+    message: 'This workspace requires two-factor authentication',
+    hint: 'Set up or verify two-factor authentication on your account security page.',
+  },
+  INVITE_INVALID: {
+    status: 404,
+    message: 'This invite link is not valid',
+    hint: 'It may have expired, been used or been revoked. Ask for a new invite.',
+  },
+  INVITE_EMAIL_MISMATCH: {
+    status: 403,
+    message: 'This invite is for a different email address',
+    hint: 'Sign in with the invited address, or ask for an invite to this one.',
+  },
+  ALREADY_MEMBER: {
+    status: 409,
+    message: 'This person is already a member of the workspace',
+  },
+  LAST_OWNER: {
+    status: 409,
+    message: 'A workspace needs at least one owner',
+    hint: 'Make someone else an owner first.',
+  },
+  PERSONAL_WORKSPACE: {
+    status: 409,
+    message: 'Personal workspaces can’t be shared or deleted',
+    hint: 'Create a team workspace to invite people.',
   },
 };
 

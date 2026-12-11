@@ -4,6 +4,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ActivityModule } from './activity/activity.module';
 import { ApiKeysModule } from './api-keys/api-keys.module';
+import { AuditLogModule } from './audit/audit-log.module';
 import { AuditModule } from './audit/audit.module';
 import { ExecutionModule } from './execution/execution.module';
 import { AuthModule } from './auth/auth.module';
@@ -12,6 +13,7 @@ import { AuthzModule } from './authz/authz.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DemoModule } from './demo/demo.module';
 import { HooksModule } from './hooks/hooks.module';
+import { MembersModule } from './members/members.module';
 import { PoliciesModule } from './policies/policies.module';
 import { ToolsetsModule } from './toolsets/toolsets.module';
 import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
@@ -68,6 +70,8 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     ToolsetsModule,
     PoliciesModule,
     HooksModule,
+    MembersModule,
+    AuditLogModule,
     HealthModule,
     StorageModule,
   ],

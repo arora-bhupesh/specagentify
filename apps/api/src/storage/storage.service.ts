@@ -1,5 +1,7 @@
 import {
+  DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   NoSuchKey,
   PutObjectCommand,
   S3Client,
@@ -107,6 +109,34 @@ export class StorageService {
         ContentType: contentType,
       }),
     );
+  }
+
+  /** Deletes every object under `prefix` (pages of 1,000). Returns the count. */
+  async deletePrefix(prefix: string): Promise<number> {
+    if (!prefix.endsWith('/') || prefix.length < 3) {
+      throw new Error(`Refusing to delete prefix "${prefix}"`);
+    }
+    let deleted = 0;
+    for (;;) {
+      const listed = await this.client.send(
+        new ListObjectsV2Command({
+          Bucket: this.bucket(),
+          Prefix: prefix,
+          MaxKeys: 1000,
+        }),
+      );
+      const keys = (listed.Contents ?? []).flatMap((o) =>
+        o.Key ? [{ Key: o.Key }] : [],
+      );
+      if (keys.length === 0) return deleted;
+      await this.client.send(
+        new DeleteObjectsCommand({
+          Bucket: this.bucket(),
+          Delete: { Objects: keys, Quiet: true },
+        }),
+      );
+      deleted += keys.length;
+    }
   }
 
   private bucket(): string {

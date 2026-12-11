@@ -12,6 +12,8 @@ export type WorkspaceContext = {
   workspaceId: string;
   role: WorkspaceRole;
   principal: UserPrincipal;
+  /** The workspace's MFA policy, as read by the resolver (S18). */
+  requireMfa?: boolean;
 };
 
 export function contextCan(context: WorkspaceContext, permission: Permission): boolean {

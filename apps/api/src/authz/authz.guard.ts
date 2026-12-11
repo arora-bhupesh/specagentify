@@ -71,6 +71,11 @@ export class AuthzGuard implements CanActivate {
       request.user,
       requested === '' ? undefined : requested,
     );
+    // MFA is a human-session control: checked before the permission so an
+    // aal1 session learns what to do, never for API keys (returned above).
+    if (workspace.requireMfa && !principal.isDevBypass && principal.aal !== 'aal2') {
+      throw new AppException('MFA_REQUIRED');
+    }
     if (!can(workspace.role, access.permission)) {
       throw new AppException('FORBIDDEN', {
         message: permissionDeniedReason(access.permission),

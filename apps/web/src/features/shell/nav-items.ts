@@ -5,10 +5,13 @@ import {
   LayoutDashboard,
   ListChecks,
   type LucideIcon,
+  ScrollText,
   Plug,
   Settings,
   Shield,
+  ShieldCheck,
   Trash2,
+  Users,
   Workflow,
 } from 'lucide-react';
 
@@ -71,7 +74,26 @@ export const navItems: NavItem[] = [
     to: '/settings',
     label: 'Workspace settings',
     icon: Settings,
-    keywords: ['members'],
+    keywords: ['mfa', 'export', 'delete workspace'],
+  },
+  {
+    to: '/settings/members',
+    label: 'Members',
+    icon: Users,
+    keywords: ['team', 'invite', 'roles', 'people'],
+  },
+  {
+    to: '/settings/audit',
+    label: 'Audit log',
+    icon: ScrollText,
+    keywords: ['history', 'who changed', 'security'],
+  },
+  {
+    to: '/account/security',
+    label: 'Account security',
+    icon: ShieldCheck,
+    keywords: ['mfa', '2fa', 'two-factor', 'sessions', 'sign out'],
+    paletteOnly: true,
   },
   {
     to: '/projects/trash',

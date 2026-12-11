@@ -6,19 +6,23 @@ import {
   workspaceSchema,
 } from '@specagentify/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Users } from 'lucide-react';
-import { useEffect, useId } from 'react';
+import { ScrollText, Users } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Can } from '@/components/can';
-import { EmptyState } from '@/components/empty-state';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { useAuth } from '@/features/auth/auth-context';
+import { downloadWorkspaceExport } from '@/features/members/api';
 import { apiFetch, isApiError } from '@/lib/api-client';
 import { describeError } from '@/lib/error-actions';
 import { applyServerFieldErrors } from '@/lib/form-errors';
@@ -87,7 +91,9 @@ export function WorkspaceSettingsPage() {
       <div className="max-w-3xl space-y-6">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">General</CardTitle>
+            <CardTitle as="h2" className="text-base">
+              General
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <form className="space-y-4" onSubmit={onSubmit} noValidate>
@@ -129,13 +135,216 @@ export function WorkspaceSettingsPage() {
             </form>
           </CardContent>
         </Card>
-        <EmptyState
-          icon={Users}
-          title="Members and roles are coming soon"
-          description="You’ll be able to invite teammates as Admins, Editors or Viewers, require MFA and review the audit log."
-        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Link
+            to="/settings/members"
+            className="flex items-start gap-3 rounded-lg border p-4 hover:bg-muted/40"
+          >
+            <Users aria-hidden className="mt-0.5" />
+            <span>
+              <span className="block font-medium">Members</span>
+              <span className="text-sm text-muted-foreground">
+                Invite people and choose what they can do.
+              </span>
+            </span>
+          </Link>
+          <Link
+            to="/settings/audit"
+            className="flex items-start gap-3 rounded-lg border p-4 hover:bg-muted/40"
+          >
+            <ScrollText aria-hidden className="mt-0.5" />
+            <span>
+              <span className="block font-medium">Audit log</span>
+              <span className="text-sm text-muted-foreground">
+                Who changed what, and when.
+              </span>
+            </span>
+          </Link>
+        </div>
+        <SecurityCard />
+        <DangerZone />
       </div>
       {guard}
     </div>
+  );
+}
+
+function SecurityCard() {
+  const { workspace, session } = useWorkspace();
+  const { authDisabled } = useAuth();
+  const canManage = usePermission('workspace:manage');
+  const queryClient = useQueryClient();
+  const switchId = useId();
+  const verified = session.aal === 'aal2' || authDisabled;
+  const update = useMutation({
+    mutationFn: async (requireMfa: boolean) =>
+      workspaceSchema.parse(
+        await apiFetch(`/workspaces/${workspace.id}`, {
+          method: 'PATCH',
+          body: { version: workspace.version, settings: { requireMfa } },
+        }),
+      ),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: sessionQueryKey(session.user.id) }),
+  });
+  const blockedReason = !canManage
+    ? permissionDeniedReason('workspace:manage')
+    : !verified && !workspace.settings.requireMfa
+      ? 'Verify two-factor authentication on your account first, so you can’t lock yourself out.'
+      : null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle as="h2" className="text-base">
+          Security
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <Label htmlFor={switchId}>Require two-factor authentication</Label>
+            <p className="text-muted-foreground">
+              Members must verify an authenticator app before using this workspace. API
+              keys are not affected.
+            </p>
+          </div>
+          <Switch
+            id={switchId}
+            checked={workspace.settings.requireMfa}
+            disabled={blockedReason !== null || update.isPending}
+            onCheckedChange={(checked) =>
+              update.mutate(checked, {
+                onSuccess: () =>
+                  toast.success(
+                    checked
+                      ? 'Two-factor authentication is now required'
+                      : 'No longer required',
+                  ),
+                onError: (error) => {
+                  const described = describeError(error);
+                  toast.error(described.title, { description: described.description });
+                },
+              })
+            }
+          />
+        </div>
+        {blockedReason && (
+          <p className="rounded-md bg-muted px-3 py-2 text-muted-foreground">
+            {blockedReason}{' '}
+            {canManage && (
+              <Link to="/account/security" className="underline">
+                Account security
+              </Link>
+            )}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function DangerZone() {
+  const { workspace, workspaces, session, switchWorkspace } = useWorkspace();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const remove = useMutation({
+    mutationFn: () =>
+      apiFetch(`/workspaces/${workspace.id}`, {
+        method: 'DELETE',
+        body: { confirmName: workspace.name },
+      }),
+  });
+
+  const exportJson = async () => {
+    setExporting(true);
+    try {
+      await downloadWorkspaceExport(workspace.id, workspace.slug);
+    } catch (error) {
+      const described = describeError(error);
+      toast.error(described.title, { description: described.description });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    try {
+      await remove.mutateAsync();
+      setConfirming(false);
+      const personal = workspaces.find((w) => w.personal);
+      if (personal) switchWorkspace(personal.id);
+      await queryClient.invalidateQueries({
+        queryKey: sessionQueryKey(session.user.id),
+      });
+      navigate('/');
+      toast.success(`Deleted ${workspace.name}`, {
+        description:
+          'Its keys and credentials stopped working. Data is purged after 30 days.',
+      });
+    } catch (error) {
+      const described = describeError(error);
+      toast.error(described.title, { description: described.description });
+    }
+  };
+
+  return (
+    <Card className="border-destructive/40">
+      <CardHeader>
+        <CardTitle as="h2" className="text-base">
+          Data
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-medium">Export workspace</p>
+            <p className="text-muted-foreground">
+              Projects, tools, toolsets, policies and hooks as JSON. Secrets are never
+              included.
+            </p>
+          </div>
+          <Can permission="workspace:manage">
+            <Button
+              variant="outline"
+              onClick={() => void exportJson()}
+              disabled={exporting}
+            >
+              {exporting ? 'Exporting…' : 'Export JSON'}
+            </Button>
+          </Can>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <div>
+            <p className="font-medium">Delete workspace</p>
+            <p className="text-muted-foreground">
+              {workspace.personal
+                ? 'Your personal workspace can’t be deleted.'
+                : 'Revokes every API key and credential right away. Everything is purged after 30 days.'}
+            </p>
+          </div>
+          {!workspace.personal && (
+            <Can permission="workspace:manage">
+              <Button variant="destructive" onClick={() => setConfirming(true)}>
+                Delete workspace
+              </Button>
+            </Can>
+          )}
+        </div>
+      </CardContent>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Delete ${workspace.name}?`}
+        description="Members lose access, API keys and credentials stop working immediately, and all data is purged after 30 days. This can’t be undone."
+        confirmLabel="Delete workspace"
+        destructive
+        confirmText={workspace.name}
+        pending={remove.isPending}
+        onConfirm={confirmDelete}
+      />
+    </Card>
   );
 }

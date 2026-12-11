@@ -9,6 +9,7 @@ export const operationTypes = [
   'RETENTION_SWEEP',
   'SECRET_ROTATION',
   'EVAL_RUN',
+  'EMAIL_DELIVERY',
 ] as const;
 
 export type OperationType = (typeof operationTypes)[number];
@@ -31,6 +32,7 @@ export const operationTypeLabels: Record<OperationType, string> = {
   RETENTION_SWEEP: 'Retention clean-up',
   SECRET_ROTATION: 'Secret rotation',
   EVAL_RUN: 'Tool evaluation',
+  EMAIL_DELIVERY: 'Email',
 };
 
 export const operationStatusLabels: Record<OperationStatus, string> = {

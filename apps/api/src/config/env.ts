@@ -160,6 +160,21 @@ const envSchema = z
      * base URL use it. Defaults to `http://localhost:<PORT>` outside production.
      */
     PUBLIC_API_URL: optionalUrl().transform((v) => v?.replace(/\/+$/, '')),
+    /**
+     * Where people open the web app, e.g. `https://app.example.com`. Invite
+     * links point here. Defaults to the first CORS origin outside production.
+     */
+    PUBLIC_WEB_URL: optionalUrl().transform((v) => v?.replace(/\/+$/, '')),
+
+    // Email (S18 invites). Default: `console` outside production, `none` in it.
+    EMAIL_PROVIDER: z.preprocess(
+      blankToUndefined,
+      z.enum(['console', 'resend', 'none']).optional(),
+    ),
+    /** Resend API key. A secret: never log it. */
+    RESEND_API_KEY: optionalString(),
+    /** Sender, e.g. `SpecAgentify <no-reply@example.com>`. */
+    EMAIL_FROM: optionalString(),
 
     // Jobs (RabbitMQ). Only the worker connects; the API writes outbox rows.
     /** Defaults to the docker-compose broker outside production. Contains credentials: never log it. */
@@ -256,18 +271,31 @@ const envSchema = z
     }
 
     // --- Network ------------------------------------------------------------
-    if (env.PUBLIC_API_URL !== undefined) {
-      const url = new URL(env.PUBLIC_API_URL);
+    for (const name of ['PUBLIC_API_URL', 'PUBLIC_WEB_URL'] as const) {
+      const value = env[name];
+      if (value === undefined) {
+        if (isProduction) fail(name, 'is required in production');
+        continue;
+      }
+      const url = new URL(value);
       if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-        fail('PUBLIC_API_URL', 'must use http:// or https://');
+        fail(name, 'must use http:// or https://');
       } else if (isProduction && url.protocol !== 'https:') {
-        fail('PUBLIC_API_URL', 'must use https:// when NODE_ENV=production');
+        fail(name, 'must use https:// when NODE_ENV=production');
       }
       if (url.search || url.hash || url.username || url.password) {
-        fail('PUBLIC_API_URL', 'must not contain credentials, a query or a fragment');
+        fail(name, 'must not contain credentials, a query or a fragment');
       }
-    } else if (isProduction) {
-      fail('PUBLIC_API_URL', 'is required in production');
+    }
+
+    // --- Email ---------------------------------------------------------------
+    if (env.EMAIL_PROVIDER === 'resend') {
+      if (!env.RESEND_API_KEY)
+        fail('RESEND_API_KEY', 'is required when EMAIL_PROVIDER=resend');
+      if (!env.EMAIL_FROM) fail('EMAIL_FROM', 'is required when EMAIL_PROVIDER=resend');
+      if (!keys) {
+        fail('SECRETS_ENCRYPTION_KEYS', 'is required when EMAIL_PROVIDER=resend');
+      }
     }
     if (isProduction && env.OUTBOUND_ALLOW_PRIVATE) {
       fail('OUTBOUND_ALLOW_PRIVATE', 'cannot be enabled when NODE_ENV=production');

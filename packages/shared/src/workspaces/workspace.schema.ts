@@ -47,6 +47,7 @@ export const updateWorkspaceSchema = z
   .object({
     version: z.number().int().positive(),
     name: workspaceNameSchema.optional(),
+    settings: z.object({ requireMfa: z.boolean() }).strict().optional(),
   })
   .strict();
 
@@ -58,6 +59,23 @@ export const sessionSchema = z.object({
   workspaces: z.array(workspaceSchema),
   /** Workspace to open when the client has no remembered choice. */
   defaultWorkspaceId: z.uuid(),
+  /** Assurance level of this session: `aal2` once a second factor was verified. */
+  aal: z.enum(['aal1', 'aal2']).nullable(),
 });
 
 export type Session = z.infer<typeof sessionSchema>;
+
+/** `POST /api/workspaces`: a new team workspace. */
+export const createWorkspaceSchema = z.object({ name: workspaceNameSchema }).strict();
+
+export type CreateWorkspaceInput = z.infer<typeof createWorkspaceSchema>;
+
+/** `DELETE /api/workspaces/:id`: the current name, typed to confirm. */
+export const deleteWorkspaceSchema = z
+  .object({ confirmName: z.string().max(200) })
+  .strict();
+
+export type DeleteWorkspaceInput = z.infer<typeof deleteWorkspaceSchema>;
+
+/** Team workspaces one user may own. */
+export const MAX_OWNED_TEAM_WORKSPACES = 20;

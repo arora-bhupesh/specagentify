@@ -10,6 +10,10 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthProvider } from '@/features/auth/auth-context';
 import { LoginPage } from '@/features/auth/login-page';
+import { AccountSecurityPage } from '@/features/members/account-security-page';
+import { AuditLogPage } from '@/features/members/audit-page';
+import { InvitePage } from '@/features/members/invite-page';
+import { MembersPage } from '@/features/members/members-page';
 import { ProtectedRoute } from '@/features/auth/protected-route';
 import { ProjectLayout } from '@/features/projects/project-layout';
 import { ProjectOverviewPage } from '@/features/projects/project-overview-page';
@@ -56,6 +60,8 @@ function WorkspaceRoot() {
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
+  // Outside ProtectedRoute: it keeps the token before a sign-in redirect.
+  { path: '/invite', element: <InvitePage /> },
   {
     element: <ProtectedRoute />,
     children: [
@@ -105,6 +111,9 @@ export const routes: RouteObject[] = [
             element: <OperationsPage />,
           },
           { path: 'settings', element: <WorkspaceSettingsPage /> },
+          { path: 'settings/members', element: <MembersPage /> },
+          { path: 'settings/audit', element: <AuditLogPage /> },
+          { path: 'account/security', element: <AccountSecurityPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

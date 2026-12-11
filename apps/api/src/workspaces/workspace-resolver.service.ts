@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AuthUser } from '@specagentify/shared';
+import { type AuthUser, workspaceSettingsSchema } from '@specagentify/shared';
 import type { UserPrincipal } from '../auth/principal';
 import type { WorkspaceContext } from '../authz/workspace-context';
 import { AppException } from '../common/errors/app-exception';
@@ -15,6 +15,12 @@ function workspaceNotFound(): AppException {
     message: 'Workspace not found',
     hint: 'Switch to a workspace you are a member of.',
   });
+}
+
+/** Fails closed: settings that don't parse are treated as requiring MFA. */
+export function requiresMfa(settings: unknown): boolean {
+  const parsed = workspaceSettingsSchema.safeParse(settings ?? {});
+  return parsed.success ? parsed.data.requireMfa : true;
 }
 
 /**
@@ -63,9 +69,17 @@ export class WorkspaceResolver {
   ): Promise<WorkspaceContext | null> {
     const membership = await this.prisma.workspaceMember.findUnique({
       where: { workspaceId_userId: { workspaceId, userId: principal.userId } },
-      select: { role: true, workspace: { select: { deletedAt: true } } },
+      select: {
+        role: true,
+        workspace: { select: { deletedAt: true, settings: true } },
+      },
     });
     if (!membership || membership.workspace.deletedAt) return null;
-    return { workspaceId, role: membership.role, principal };
+    return {
+      workspaceId,
+      role: membership.role,
+      principal,
+      requireMfa: requiresMfa(membership.workspace.settings),
+    };
   }
 }

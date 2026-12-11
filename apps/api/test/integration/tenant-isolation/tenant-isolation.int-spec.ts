@@ -138,7 +138,23 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       })
       .expect(201);
 
+    // Personal workspaces refuse invites; seed one directly to attack.
+    const victimInvite = await prisma.workspaceInvite.create({
+      data: {
+        workspaceId: victimWs,
+        email: 'friend@example.com',
+        emailNormalized: 'friend@example.com',
+        role: 'EDITOR',
+        tokenHash: randomBytes(32).toString('hex'),
+        invitedById: victim.user.id,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+
     fixtures = {
+      attackerWorkspaceId: attackerWorkspace,
+      memberUserId: victim.user.id,
+      inviteId: victimInvite.id,
       workspaceId: victimWs,
       projectSlug,
       sharedSlug,
@@ -273,6 +289,18 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       where: { id: fixtures.workspaceId },
     });
     expect(workspace.version).toBe(1);
+    expect(workspace.deletedAt).toBeNull();
+    expect(
+      await prisma.workspaceMember.findMany({
+        where: { workspaceId: fixtures.workspaceId },
+        select: { userId: true, role: true },
+      }),
+    ).toEqual([{ userId: fixtures.memberUserId, role: 'OWNER' }]);
+    expect(
+      await prisma.workspaceInvite.findFirstOrThrow({
+        where: { id: fixtures.inviteId, workspaceId: fixtures.workspaceId },
+      }),
+    ).toMatchObject({ revokedAt: null, acceptedAt: null });
     expect(
       await prisma.user.findUniqueOrThrow({ where: { id: attacker.user.id } }),
     ).toMatchObject({ lastWorkspaceId: attackerWorkspace });

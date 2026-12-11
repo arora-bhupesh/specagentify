@@ -45,6 +45,7 @@ export function session(role: WorkspaceRole = 'OWNER'): Session {
       }),
     ],
     defaultWorkspaceId: WORKSPACE_ID,
+    aal: 'aal1',
   };
 }
 
