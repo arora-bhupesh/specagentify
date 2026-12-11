@@ -488,9 +488,73 @@ model UpstreamAuthProfile {
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
 
+  oauthState    UpstreamOAuthState?
+  oauthRequests OAuthAuthorizationRequest[]
+
   @@unique([projectId, name])
+  @@unique([id, workspaceId])
   @@index([workspaceId])
   @@index([projectId, toolId, environmentId])
+}
+
+/// DB status of an OAUTH2 profile; the API view adds a derived PENDING.
+enum OAuthStatus {
+  DISCONNECTED
+  CONNECTED
+  ERROR
+}
+
+/// Token state of an OAUTH2 profile (S08), created with the profile. Tokens
+/// are sealed with SecretBox (AAD `UpstreamOAuthState:<profileId>:access` /
+/// `:refresh`). `leaseId` / `leaseUntil` give single-flight refreshes across
+/// instances; every wipe clears the lease so an in-flight refresh can't write.
+/// Tenant-owned.
+model UpstreamOAuthState {
+  profileId          String              @id @db.Uuid
+  workspaceId        String              @db.Uuid
+  profile            UpstreamAuthProfile @relation(fields: [profileId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  status             OAuthStatus         @default(DISCONNECTED)
+  accessTokenSealed  String?
+  refreshTokenSealed String?
+  tokenType          String?
+  /// null = the provider gave no expiry.
+  expiresAt          DateTime?
+  scopeGranted       String?
+  /// Curated, never a token.
+  lastError          String?
+  failures           Int                 @default(0)
+  retryAfter         DateTime?
+  leaseId            String?             @db.Uuid
+  leaseUntil         DateTime?
+  connectedById      String?             @db.Uuid
+  connectedAt        DateTime?
+  lastRefreshedAt    DateTime?
+  updatedAt          DateTime            @updatedAt
+
+  @@unique([profileId, workspaceId])
+  @@index([workspaceId])
+  @@index([status, expiresAt])
+}
+
+/// A short-lived PKCE sign-in (S08). Only the SHA-256 of `state` is stored;
+/// the verifier is sealed (AAD `OAuthAuthorizationRequest:<id>:verifier`).
+/// Single use, 10 minutes. Tenant-owned.
+model OAuthAuthorizationRequest {
+  id                 String              @id @db.Uuid
+  stateHash          String              @unique
+  workspaceId        String              @db.Uuid
+  profileId          String              @db.Uuid
+  profile            UpstreamAuthProfile @relation(fields: [profileId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  userId             String              @db.Uuid
+  codeVerifierSealed String
+  /// Hash of the profile config at start; a change voids the request.
+  configHash         String
+  expiresAt          DateTime
+  consumedAt         DateTime?
+  createdAt          DateTime            @default(now())
+
+  @@index([profileId])
+  @@index([workspaceId])
 }
 
 /// An agent's API key (S10). Only an HMAC of the secret is stored; the full

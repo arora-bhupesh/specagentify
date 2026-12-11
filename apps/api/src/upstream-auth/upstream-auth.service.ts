@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { type Prisma, type Project } from '@specagentify/database';
 import {
   type AuthProfile,
   authConfigSchemas,
   createAuthProfileSchema,
+  OAUTH_CONNECTION_FIELDS,
+  type OAuthConfig,
+  type OAuthStateView,
   secretSchemaFor,
   type UpdateAuthProfileInput,
 } from '@specagentify/shared';
@@ -14,20 +18,61 @@ import type { WorkspaceContext } from '../authz/workspace-context';
 import { SecretBoxService } from '../common/crypto/secret-box.service';
 import { AppException } from '../common/errors/app-exception';
 import { isUniqueViolation } from '../common/prisma-errors';
+import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
 import { profileAad } from './auth-resolver.service';
+import { wipedState } from './oauth/oauth-token.service';
 
 type Tx = Prisma.TransactionClient;
 
-const withNames = {
-  tool: { select: { wireName: true } },
-  environment: { select: { name: true } },
-} as const;
+/** Names for display, the OAuth state and whether a sign-in is open. */
+export function profileInclude() {
+  return {
+    tool: { select: { wireName: true } },
+    environment: { select: { name: true } },
+    oauthState: true,
+    oauthRequests: {
+      where: { consumedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true },
+      take: 1,
+    },
+  } satisfies Prisma.UpstreamAuthProfileInclude;
+}
 
-type ProfileRow = Prisma.UpstreamAuthProfileGetPayload<{ include: typeof withNames }>;
+type ProfileRow = Prisma.UpstreamAuthProfileGetPayload<{
+  include: ReturnType<typeof profileInclude>;
+}>;
 
-/** The only way a profile leaves the API: never the secret. */
+const iso = (date: Date | null | undefined): string | null =>
+  date?.toISOString() ?? null;
+
+/** Connection state for the UI: never a token. PENDING is derived. */
+function oauthView(row: ProfileRow): OAuthStateView | null {
+  if (row.type !== 'OAUTH2') return null;
+  const config = row.config as { grant?: string };
+  const state = row.oauthState;
+  const stored = state?.status ?? 'DISCONNECTED';
+  const connected = stored === 'CONNECTED';
+  return {
+    grant:
+      config.grant === 'authorization_code'
+        ? 'authorization_code'
+        : 'client_credentials',
+    status: !connected && row.oauthRequests.length > 0 ? 'PENDING' : stored,
+    expiresAt: connected ? iso(state?.expiresAt) : null,
+    scopeGranted: connected ? (state?.scopeGranted ?? null) : null,
+    lastError: state?.lastError ?? null,
+    lastRefreshedAt: iso(state?.lastRefreshedAt),
+    connectedAt: iso(state?.connectedAt),
+    retryAfter:
+      state?.retryAfter && state.retryAfter.getTime() > Date.now()
+        ? iso(state.retryAfter)
+        : null,
+  };
+}
+
+/** The only way a profile leaves the API: never the secret or tokens. */
 export function toAuthProfile(row: ProfileRow): AuthProfile {
   return {
     id: row.id,
@@ -42,6 +87,7 @@ export function toAuthProfile(row: ProfileRow): AuthProfile {
     environmentName: row.environment?.name ?? null,
     isActive: row.isActive,
     notes: row.notes,
+    oauth: oauthView(row),
     version: row.version,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -60,13 +106,21 @@ export class UpstreamAuthService {
     private readonly access: ProjectAccessService,
     private readonly secretBox: SecretBoxService,
     private readonly audit: AuditService,
+    private readonly config: ConfigService<AppEnv, true>,
   ) {}
+
+  /** Seals a secret, or says the server can't store one yet. */
+  private seal(secret: string, aad: string): string {
+    if (!this.secretBox.isConfigured)
+      throw new AppException('ENCRYPTION_NOT_CONFIGURED');
+    return this.secretBox.seal(secret, aad);
+  }
 
   async list(context: WorkspaceContext, slug: string): Promise<AuthProfile[]> {
     const project = await this.access.requireProject(context, slug);
     const rows = await this.prisma.upstreamAuthProfile.findMany({
       where: { workspaceId: context.workspaceId, projectId: project.id },
-      include: withNames,
+      include: profileInclude(),
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
     return rows.map(toAuthProfile);
@@ -82,7 +136,9 @@ export class UpstreamAuthService {
       slug,
       'credentials:write',
     );
+    if (body.type === 'OAUTH2') this.checkOAuthUrls(body.config);
     const id = randomUUID();
+    const secret = body.secret === undefined || body.secret === '' ? null : body.secret;
     return this.guard(async () =>
       this.prisma.$transaction(async (tx) => {
         await this.checkScope(
@@ -103,15 +159,18 @@ export class UpstreamAuthService {
             name: body.name,
             type: body.type,
             config: body.config as Prisma.InputJsonValue,
-            secretSealed: this.secretBox.seal(body.secret, profileAad(id)),
-            secretHint: this.secretBox.hint(body.secret),
+            secretSealed: secret === null ? null : this.seal(secret, profileAad(id)),
+            secretHint: secret === null ? null : this.secretBox.hint(secret),
             isActive: body.isActive,
             notes: body.notes ?? null,
+            ...(body.type === 'OAUTH2'
+              ? { oauthState: { create: { status: 'DISCONNECTED' } } }
+              : {}),
           },
-          include: withNames,
+          include: profileInclude(),
         });
         await this.record(tx, context, 'credential.created', row, {
-          valueChange: 'set',
+          valueChange: secret === null ? 'unchanged' : 'set',
         });
         return toAuthProfile(row);
       }),
@@ -137,11 +196,6 @@ export class UpstreamAuthService {
             details: { current: toAuthProfile(row) },
           });
         }
-        if (row.type === 'OAUTH2') {
-          throw new AppException('CONFLICT', {
-            message: 'OAuth credentials are managed by the OAuth flow',
-          });
-        }
         const data: Prisma.UpstreamAuthProfileUpdateManyMutationInput = {};
         const fields: string[] = [];
         let config = row.config as Record<string, unknown>;
@@ -150,6 +204,10 @@ export class UpstreamAuthService {
           data.config = config as Prisma.InputJsonValue;
           fields.push('config');
         }
+        let tokensCleared = false;
+        if (row.type === 'OAUTH2') {
+          tokensCleared = this.checkOAuthUpdate(row, config as OAuthConfig, body);
+        }
         let secret: 'set' | 'cleared' | 'unchanged' = 'unchanged';
         if (body.secret === null) {
           data.secretSealed = null;
@@ -157,7 +215,7 @@ export class UpstreamAuthService {
           secret = 'cleared';
         } else if (body.secret !== undefined) {
           this.checkSecret(row.type, config, body.secret);
-          data.secretSealed = this.secretBox.seal(body.secret, profileAad(row.id));
+          data.secretSealed = this.seal(body.secret, profileAad(row.id));
           data.secretHint = this.secretBox.hint(body.secret);
           secret = 'set';
         }
@@ -196,11 +254,29 @@ export class UpstreamAuthService {
             details: { current: toAuthProfile(row) },
           });
         }
+        if (row.type === 'OAUTH2') {
+          const grant = (config as OAuthConfig).grant;
+          if (tokensCleared) {
+            // Wipes win over an in-flight refresh (its lease is cleared).
+            await tx.upstreamOAuthState.updateMany({
+              where: { workspaceId: context.workspaceId, profileId: row.id },
+              data: wipedState('DISCONNECTED'),
+            });
+          } else if (secret !== 'unchanged' && grant === 'client_credentials') {
+            // A new client secret: fetch a new token (and retry after ERROR).
+            await tx.upstreamOAuthState.updateMany({
+              where: { workspaceId: context.workspaceId, profileId: row.id },
+              data: wipedState('DISCONNECTED'),
+            });
+            tokensCleared = true;
+          }
+        }
         const updated = await this.find(tx, context, project, row.id);
         if (fields.length > 0 || secret !== 'unchanged') {
           await this.record(tx, context, 'credential.updated', updated, {
             fields,
             valueChange: secret,
+            ...(tokensCleared ? { tokensCleared: true } : {}),
           });
         }
         if (body.isActive !== undefined && body.isActive !== row.isActive) {
@@ -247,7 +323,7 @@ export class UpstreamAuthService {
     if (!z.uuid().safeParse(profileId).success) throw profileNotFound();
     const row = await tx.upstreamAuthProfile.findFirst({
       where: { id: profileId, workspaceId: context.workspaceId, projectId: project.id },
-      include: withNames,
+      include: profileInclude(),
     });
     if (!row) throw profileNotFound();
     return row;
@@ -286,7 +362,6 @@ export class UpstreamAuthService {
     type: ProfileRow['type'],
     config: unknown,
   ): Record<string, unknown> {
-    if (type === 'OAUTH2') throw new AppException('CONFLICT');
     const result = authConfigSchemas[type].safeParse(config);
     if (!result.success) {
       throw new AppException('VALIDATION_FAILED', {
@@ -304,7 +379,6 @@ export class UpstreamAuthService {
     config: Record<string, unknown>,
     secret: string,
   ): void {
-    if (type === 'OAUTH2') return;
     const result = secretSchemaFor(type, config as { in?: string }).safeParse(secret);
     if (!result.success) {
       throw new AppException('VALIDATION_FAILED', {
@@ -314,6 +388,62 @@ export class UpstreamAuthService {
         },
       });
     }
+  }
+
+  /** Plain-http endpoints are for local development only. */
+  private checkOAuthUrls(config: OAuthConfig): void {
+    if (this.config.get('NODE_ENV', { infer: true }) !== 'production') return;
+    const fieldErrors: Record<string, string[]> = {};
+    for (const field of ['tokenUrl', 'authorizationUrl'] as const) {
+      const value = config[field];
+      if (value && new URL(value).protocol !== 'https:') {
+        fieldErrors[`config.${field}`] = ['Use an https URL'];
+      }
+    }
+    if (Object.keys(fieldErrors).length > 0) {
+      throw new AppException('VALIDATION_FAILED', {
+        details: { fieldErrors, formErrors: [] },
+      });
+    }
+  }
+
+  /**
+   * OAuth update rules. Returns whether stored tokens must be wiped (a
+   * connection setting changed). The grant can't change, and a new token URL
+   * needs the client secret again: otherwise someone who can't read secrets
+   * could send the stored one to a server of their choice.
+   */
+  private checkOAuthUpdate(
+    row: ProfileRow,
+    next: OAuthConfig,
+    body: UpdateAuthProfileInput,
+  ): boolean {
+    const previous = row.config as OAuthConfig;
+    const refuse = (field: string, message: string): never => {
+      throw new AppException('VALIDATION_FAILED', {
+        details: { fieldErrors: { [field]: [message] }, formErrors: [] },
+      });
+    };
+    if (next.grant !== previous.grant) {
+      refuse('config.grant', 'The grant type can’t change; create a new credential');
+    }
+    if (body.config !== undefined) this.checkOAuthUrls(next);
+    if (
+      next.tokenUrl !== previous.tokenUrl &&
+      row.secretSealed !== null &&
+      (body.secret === undefined || body.secret === null)
+    ) {
+      refuse('secret', 'Re-enter the client secret to change the token URL');
+    }
+    const secretAfter =
+      body.secret === undefined ? row.secretSealed !== null : Boolean(body.secret);
+    if (next.grant === 'client_credentials' && !secretAfter) {
+      refuse('secret', 'Client-credentials credentials need a client secret');
+    }
+    return OAUTH_CONNECTION_FIELDS.some(
+      (field) =>
+        JSON.stringify(next[field] ?? null) !== JSON.stringify(previous[field] ?? null),
+    );
   }
 
   private async record(

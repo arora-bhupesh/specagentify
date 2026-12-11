@@ -33,6 +33,9 @@ export const errorCodes = [
   'TOOL_NOT_DELETABLE',
   'CREDENTIAL_SCOPE_TAKEN',
   'CREDENTIAL_UNAVAILABLE',
+  'UPSTREAM_AUTH_NOT_CONNECTED',
+  'UPSTREAM_AUTH_UNAVAILABLE',
+  'OAUTH_STATE_INVALID',
   'API_KEY_INVALID',
   'API_KEY_NOT_ROTATABLE',
   'ENVIRONMENT_IN_USE',
@@ -189,6 +192,21 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 409,
     message: 'API keys are limited to this environment',
     hint: 'Change or revoke those keys first, then delete the environment.',
+  },
+  UPSTREAM_AUTH_NOT_CONNECTED: {
+    status: 409,
+    message: 'The OAuth credential isn’t connected',
+    hint: 'Reconnect it on the project’s Credentials page.',
+  },
+  UPSTREAM_AUTH_UNAVAILABLE: {
+    status: 503,
+    message: 'The OAuth token endpoint is unavailable',
+    hint: 'Try again shortly.',
+  },
+  OAUTH_STATE_INVALID: {
+    status: 400,
+    message: 'This sign-in link has expired or was already used',
+    hint: 'Start Connect again from the Credentials page.',
   },
   CREDENTIAL_UNAVAILABLE: {
     status: 503,
