@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   auditEventSchema,
@@ -351,6 +352,41 @@ describe('Team workspaces, members, MFA and lifecycle (S18)', () => {
         .post('/projects/doomed-api/auth-profiles')
         .send({ name: 'Token', type: 'BEARER', config: {}, secret: SECRET })
         .expect(201);
+      // A connected OAuth credential with an open sign-in (S08).
+      const oauth = await owner
+        .post('/projects/doomed-api/auth-profiles')
+        .send({
+          name: 'OAuth',
+          type: 'OAUTH2',
+          isActive: false,
+          config: {
+            grant: 'authorization_code',
+            tokenUrl: 'https://auth.example.com/token',
+            authorizationUrl: 'https://auth.example.com/authorize',
+            clientId: 'doomed',
+          },
+        })
+        .expect(201);
+      await prisma.upstreamOAuthState.updateMany({
+        where: { workspaceId: ws, profileId: oauth.body.id },
+        data: {
+          status: 'CONNECTED',
+          accessTokenSealed: 'sealed-a',
+          refreshTokenSealed: 'sealed-r',
+        },
+      });
+      await prisma.oAuthAuthorizationRequest.create({
+        data: {
+          id: randomUUID(),
+          stateHash: `doomed-${randomUUID()}`,
+          workspaceId: ws,
+          profileId: oauth.body.id,
+          userId: owner.user.id,
+          codeVerifierSealed: 'sealed-v',
+          configHash: 'x',
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
       const invite = await owner
         .post(`/workspaces/${ws}/invites`)
         .send({ email: 'late@example.com', role: 'EDITOR' })
@@ -377,8 +413,20 @@ describe('Team workspaces, members, MFA and lifecycle (S18)', () => {
       const list = await owner.get('/workspaces', null).expect(200);
       expect(list.body.items.map((w: { id: string }) => w.id)).not.toContain(ws);
       const profile = await prisma.upstreamAuthProfile.findFirstOrThrow({
-        where: { workspaceId: ws },
+        where: { workspaceId: ws, type: 'BEARER' },
       });
+      expect(
+        await prisma.upstreamOAuthState.findFirstOrThrow({
+          where: { workspaceId: ws, profileId: oauth.body.id },
+        }),
+      ).toMatchObject({
+        status: 'DISCONNECTED',
+        accessTokenSealed: null,
+        refreshTokenSealed: null,
+      });
+      expect(
+        await prisma.oAuthAuthorizationRequest.count({ where: { workspaceId: ws } }),
+      ).toBe(0);
       expect(profile).toMatchObject({
         secretSealed: null,
         secretHint: null,

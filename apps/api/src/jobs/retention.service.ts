@@ -32,6 +32,8 @@ export interface RetentionResult {
   processedMessages: number;
   importPreviews: number;
   idempotencyRecords: number;
+  /** Expired OAuth sign-in requests (S08). */
+  oauthRequests: number;
   /** -1 when the activity step failed (the others still ran). */
   toolInvocations: number;
 }
@@ -88,6 +90,13 @@ export class RetentionService {
             AND "expiresAt" < timezone('UTC', now()) - ${EXPIRED_PREVIEW_GRACE_DAYS}::int * interval '1 day'
           LIMIT ${limit})`,
     );
+    const oauthRequests = await this.deleteInBatches(
+      (limit) => this.prisma.$executeRaw`
+        DELETE FROM "OAuthAuthorizationRequest" WHERE "id" IN (
+          SELECT "id" FROM "OAuthAuthorizationRequest"
+          WHERE "expiresAt" < timezone('UTC', now()) - interval '1 day'
+          LIMIT ${limit})`,
+    );
     const idempotencyRecords = await this.idempotency.purgeExpired();
     const toolInvocations = await this.sweepActivity();
     return {
@@ -97,6 +106,7 @@ export class RetentionService {
       processedMessages,
       importPreviews,
       idempotencyRecords,
+      oauthRequests,
     };
   }
 

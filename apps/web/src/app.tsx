@@ -44,6 +44,7 @@ import { ProjectPoliciesPage } from '@/features/policies/project-policies-page';
 import { ToolsetBuilderPage } from '@/features/toolsets/toolset-builder-page';
 import { ToolsetsPage } from '@/features/toolsets/toolsets-page';
 import { CredentialsPage } from '@/features/upstream-auth/credentials-page';
+import { OAuthCallbackPage } from '@/features/upstream-auth/oauth-callback-page';
 import { NotFoundPage } from '@/features/shell/not-found-page';
 import { WorkspaceProvider } from '@/features/workspaces/workspace-context';
 import { WorkspaceSettingsPage } from '@/features/workspaces/workspace-settings-page';
@@ -114,6 +115,8 @@ export const routes: RouteObject[] = [
           { path: 'settings/members', element: <MembersPage /> },
           { path: 'settings/audit', element: <AuditLogPage /> },
           { path: 'account/security', element: <AccountSecurityPage /> },
+          // The redirect URI registered with OAuth providers (S08).
+          { path: 'oauth/callback', element: <OAuthCallbackPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

@@ -526,6 +526,20 @@ export class ExecutionService {
       if (error instanceof AppException && error.code === 'CREDENTIAL_UNAVAILABLE') {
         return { environment, ...fail('CREDENTIAL_UNAVAILABLE') };
       }
+      // OAuth2 (S08): never send the call without its token (W13).
+      if (
+        error instanceof AppException &&
+        (error.code === 'UPSTREAM_AUTH_NOT_CONNECTED' ||
+          error.code === 'UPSTREAM_AUTH_UNAVAILABLE')
+      ) {
+        return {
+          environment,
+          ...fail(error.code, {
+            message: error.message,
+            details: error.details as Record<string, unknown> | undefined,
+          }),
+        };
+      }
       throw error;
     }
     onCredential(credential);

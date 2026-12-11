@@ -145,6 +145,8 @@ export const securityEventActions = [
   'credential.created',
   'credential.updated',
   'credential.deleted',
+  'credential.oauth_connected',
+  'credential.oauth_disconnected',
   'invite.created',
   'invite.accepted',
   'member.role_changed',

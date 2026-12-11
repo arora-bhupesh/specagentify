@@ -15,6 +15,8 @@ export const executionErrorCodes = [
   'NO_ENVIRONMENT',
   'ENVIRONMENT_NOT_ALLOWED',
   'CREDENTIAL_UNAVAILABLE',
+  'UPSTREAM_AUTH_NOT_CONNECTED',
+  'UPSTREAM_AUTH_UNAVAILABLE',
   'OUTBOUND_BLOCKED',
   'UPSTREAM_TIMEOUT',
   'UPSTREAM_UNREACHABLE',
@@ -68,6 +70,14 @@ export const executionErrorCatalogue: Record<
   CREDENTIAL_UNAVAILABLE: {
     message: 'The credential for this call can’t be used',
     hint: 'Re-enter the credential’s secret on the Credentials tab.',
+  },
+  UPSTREAM_AUTH_NOT_CONNECTED: {
+    message: 'The OAuth credential for this call isn’t connected',
+    hint: 'Ask a workspace member to reconnect it on the project’s Credentials page. Retrying won’t help until then.',
+  },
+  UPSTREAM_AUTH_UNAVAILABLE: {
+    message: 'The OAuth token endpoint is unavailable',
+    hint: 'Try again shortly.',
   },
   OUTBOUND_BLOCKED: {
     message: 'The call was blocked by the outbound network policy',

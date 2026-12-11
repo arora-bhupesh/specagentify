@@ -48,7 +48,7 @@ export function ProjectLayout() {
         title={project.data.name}
         description={project.data.description ?? undefined}
       />
-      <nav aria-label="Project sections" className="flex gap-1 border-b">
+      <nav aria-label="Project sections" className="flex flex-wrap gap-1 border-b">
         {tabs.map((tab) => (
           <NavLink
             key={tab.label}
