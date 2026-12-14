@@ -136,7 +136,7 @@ export class UpstreamAuthService {
       slug,
       'credentials:write',
     );
-    if (body.type === 'OAUTH2') this.checkOAuthUrls(body.config);
+    this.requireHttpsEndpoints(body.type, body.config);
     const id = randomUUID();
     const secret = body.secret === undefined || body.secret === '' ? null : body.secret;
     return this.guard(async () =>
@@ -391,12 +391,14 @@ export class UpstreamAuthService {
   }
 
   /** Plain-http endpoints are for local development only. */
-  private checkOAuthUrls(config: OAuthConfig): void {
+  /** In production, OAuth endpoints must be https (other types have none). */
+  private requireHttpsEndpoints(type: string, config: Record<string, unknown>): void {
+    if (type !== 'OAUTH2') return;
     if (this.config.get('NODE_ENV', { infer: true }) !== 'production') return;
     const fieldErrors: Record<string, string[]> = {};
     for (const field of ['tokenUrl', 'authorizationUrl'] as const) {
       const value = config[field];
-      if (value && new URL(value).protocol !== 'https:') {
+      if (typeof value === 'string' && new URL(value).protocol !== 'https:') {
         fieldErrors[`config.${field}`] = ['Use an https URL'];
       }
     }
@@ -427,7 +429,7 @@ export class UpstreamAuthService {
     if (next.grant !== previous.grant) {
       refuse('config.grant', 'The grant type can’t change; create a new credential');
     }
-    if (body.config !== undefined) this.checkOAuthUrls(next);
+    this.requireHttpsEndpoints(row.type, next);
     if (
       next.tokenUrl !== previous.tokenUrl &&
       row.secretSealed !== null &&

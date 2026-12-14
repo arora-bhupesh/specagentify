@@ -27,7 +27,7 @@ import { profileInclude, toAuthProfile } from '../upstream-auth.service';
 import {
   authorizationUrl,
   clean,
-  configHash,
+  configBinding,
   hashState,
   newState,
   pkcePair,
@@ -120,7 +120,7 @@ export class OAuthConnectionService {
           profileId: row.id,
           userId,
           codeVerifierSealed: this.secretBox.seal(verifier, verifierAad(id)),
-          configHash: configHash(config),
+          configBinding: configBinding(config),
           expiresAt,
         },
       });
@@ -182,7 +182,7 @@ export class OAuthConnectionService {
       profile.project.deletedAt !== null ||
       !parsed.success ||
       parsed.data.grant !== 'authorization_code' ||
-      configHash(parsed.data) !== request.configHash
+      configBinding(parsed.data) !== request.configBinding
     ) {
       throw stateInvalid();
     }

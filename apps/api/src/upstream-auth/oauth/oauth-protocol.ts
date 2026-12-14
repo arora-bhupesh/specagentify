@@ -27,8 +27,12 @@ export function hashState(state: string): string {
   return createHash('sha256').update(state, 'utf8').digest('hex');
 }
 
-/** Stable hash of the settings that bind a connection (see OAUTH_CONNECTION_FIELDS). */
-export function configHash(config: OAuthConfig): string {
+/**
+ * Canonical form of the settings that bind a sign-in (see
+ * OAUTH_CONNECTION_FIELDS). Stored with the request and compared verbatim: it
+ * holds no secrets, so there is nothing to hash.
+ */
+export function configBinding(config: OAuthConfig): string {
   const binding = {
     tokenUrl: config.tokenUrl,
     authorizationUrl: config.authorizationUrl ?? null,
@@ -39,7 +43,7 @@ export function configHash(config: OAuthConfig): string {
       Object.entries(config.extraParams).sort(([a], [b]) => a.localeCompare(b)),
     ),
   };
-  return createHash('sha256').update(JSON.stringify(binding)).digest('hex');
+  return JSON.stringify(binding);
 }
 
 /** The provider sign-in URL. Every parameter we own is set, never appended. */

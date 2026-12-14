@@ -383,7 +383,7 @@ describe('Team workspaces, members, MFA and lifecycle (S18)', () => {
           profileId: oauth.body.id,
           userId: owner.user.id,
           codeVerifierSealed: 'sealed-v',
-          configHash: 'x',
+          configBinding: 'x',
           expiresAt: new Date(Date.now() + 60_000),
         },
       });

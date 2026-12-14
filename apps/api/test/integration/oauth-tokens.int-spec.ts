@@ -504,8 +504,9 @@ describe('OAuth tokens on calls', () => {
         'next',
       ),
     );
-    const result = await new SecretRotationService(prisma, box).rotate();
-    expect(result.failed).toBe(0);
+    // Other files' rows (sealed with their own keys) may fail here: only
+    // this file's rows are checked.
+    await new SecretRotationService(prisma, box).rotate();
     const after = await state(profileId);
     expect(after.accessTokenSealed!.split('.')[1]).toBe('next');
     expect(

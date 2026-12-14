@@ -2,7 +2,7 @@ import { oauthConfigSchema } from '@specagentify/shared';
 import {
   authorizationUrl,
   clean,
-  configHash,
+  configBinding,
   hashState,
   newState,
   parseTokenResponse,
@@ -39,11 +39,13 @@ describe('PKCE and state', () => {
     expect(hashState(state)).not.toContain(state);
   });
 
-  it('hashes only the settings that bind a connection', () => {
-    expect(configHash({ ...config, prefix: 'Token' })).toBe(configHash(config));
-    expect(configHash({ ...config, clientId: 'other' })).not.toBe(configHash(config));
-    expect(configHash({ ...config, extraParams: { resource: 'r2' } })).not.toBe(
-      configHash(config),
+  it('binds only the settings that define a connection', () => {
+    expect(configBinding({ ...config, prefix: 'Token' })).toBe(configBinding(config));
+    expect(configBinding({ ...config, clientId: 'other' })).not.toBe(
+      configBinding(config),
+    );
+    expect(configBinding({ ...config, extraParams: { resource: 'r2' } })).not.toBe(
+      configBinding(config),
     );
   });
 });

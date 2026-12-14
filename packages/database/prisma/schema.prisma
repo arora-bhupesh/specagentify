@@ -548,7 +548,7 @@ model OAuthAuthorizationRequest {
   userId             String              @db.Uuid
   codeVerifierSealed String
   /// Hash of the profile config at start; a change voids the request.
-  configHash         String
+  configBinding      String
   expiresAt          DateTime
   consumedAt         DateTime?
   createdAt          DateTime            @default(now())

@@ -271,7 +271,11 @@ describe('Job pipeline (RabbitMQ)', () => {
       () => operation(op.id),
       (o) => o.status === 'RUNNING',
     );
-    expect(effects.get(op.id)).toBe(1);
+    // RUNNING is set before the handler's effect lands: wait for it.
+    await waitFor(
+      async () => effects.get(op.id),
+      (count) => count === 1,
+    );
 
     // The crash: A's connection drops with the message unacked.
     await doomed.get(BrokerConnection).close();
