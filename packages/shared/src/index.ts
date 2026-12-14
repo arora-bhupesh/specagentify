@@ -229,6 +229,27 @@ export {
   type UpstreamAuthType,
 } from './upstream-auth/upstream-auth.schema';
 export {
+  OAUTH_CONNECTION_FIELDS,
+  OAUTH_RESERVED_PARAMS,
+  OAUTH_STATE_TTL_MINUTES,
+  oauthAuthorizeResponseSchema,
+  oauthCompleteResultSchema,
+  oauthCompleteSchema,
+  oauthConfigSchema,
+  oauthGrants,
+  oauthRedirectUriSchema,
+  oauthScopeSchema,
+  oauthStatuses,
+  oauthStateViewSchema,
+  type OAuthAuthorizeResponse,
+  type OAuthCompleteInput,
+  type OAuthCompleteResult,
+  type OAuthConfig,
+  type OAuthGrant,
+  type OAuthStateView,
+  type OAuthStatus,
+} from './upstream-auth/oauth.schema';
+export {
   DEFAULT_API_KEY_CAPABILITIES,
   DEFAULT_API_KEY_TTL_DAYS,
   MAX_API_KEY_PROJECTS,

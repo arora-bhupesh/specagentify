@@ -8,6 +8,7 @@ import {
   secretAad,
 } from '../common/crypto/secret-box.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { OAuthTokenService } from './oauth/oauth-token.service';
 import {
   type AuthConfig,
   credentialValues,
@@ -45,6 +46,7 @@ export class AuthResolver {
   constructor(
     private readonly prisma: PrismaService,
     private readonly secretBox: SecretBoxService,
+    private readonly oauth: OAuthTokenService,
   ) {}
 
   /** Which profile applies, without touching the secret. */
@@ -57,7 +59,10 @@ export class AuthResolver {
     if (!chosen) return null;
     let secret: string;
     try {
-      secret = this.secretBox.open(chosen.row.secretSealed!, profileAad(chosen.row.id));
+      secret =
+        chosen.row.type === 'OAUTH2'
+          ? await this.oauth.getAccessToken(chosen.row)
+          : this.secretBox.open(chosen.row.secretSealed!, profileAad(chosen.row.id));
     } catch (error) {
       if (error instanceof SecretBoxError) {
         throw new AppException('CREDENTIAL_UNAVAILABLE', {
@@ -88,12 +93,22 @@ export class AuthResolver {
         workspaceId: target.workspaceId,
         projectId: target.projectId,
         isActive: true,
-        secretSealed: { not: null },
-        OR: [{ toolId: null }, ...(target.toolId ? [{ toolId: target.toolId }] : [])],
+        AND: [
+          {
+            OR: [
+              { toolId: null },
+              ...(target.toolId ? [{ toolId: target.toolId }] : []),
+            ],
+          },
+          { OR: [{ secretSealed: { not: null } }, { type: 'OAUTH2' }] },
+        ],
       },
     });
     const picked = pickProfile(
-      rows.map((row) => ({ ...row, hasSecret: row.secretSealed !== null })),
+      rows.map((row) => ({
+        ...row,
+        hasSecret: row.secretSealed !== null || row.type === 'OAUTH2',
+      })),
       { toolId: target.toolId, environmentId: target.environmentId },
     );
     if (!picked) return null;

@@ -18,6 +18,7 @@ import type { WorkspaceContext } from '../authz/workspace-context';
 import { AppException } from '../common/errors/app-exception';
 import { lockWorkspace } from '../members/workspace-lock';
 import { PrismaService } from '../prisma/prisma.service';
+import { wipedState } from '../upstream-auth/oauth/oauth-token.service';
 import { AccountService, toAuthUser } from './account.service';
 import { requiresMfa } from './workspace-resolver.service';
 
@@ -230,6 +231,13 @@ export class WorkspacesService {
         where: { workspaceId },
         data: { secretSealed: null, secretHint: null, isActive: false },
       });
+      // OAuth tokens and open sign-ins (S08); clearing the lease voids any
+      // refresh in flight.
+      const oauth = await tx.upstreamOAuthState.updateMany({
+        where: { workspaceId },
+        data: wipedState('DISCONNECTED'),
+      });
+      await tx.oAuthAuthorizationRequest.deleteMany({ where: { workspaceId } });
       await tx.workspaceInvite.updateMany({
         where: { workspaceId, acceptedAt: null, revokedAt: null },
         data: { revokedAt: now, tokenSealed: null },
@@ -260,6 +268,7 @@ export class WorkspacesService {
             name: workspace.name,
             apiKeysRevoked: keys.count,
             credentialsDestroyed: credentials.count,
+            oauthDisconnected: oauth.count,
             operationsCancelled: queued.count,
           },
         },

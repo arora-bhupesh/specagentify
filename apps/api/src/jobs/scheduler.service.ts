@@ -4,12 +4,15 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ReaperService } from './reaper.service';
 import { RetentionService } from './retention.service';
 import { SecretRotationService } from './secret-rotation.service';
+import { OAuthRefreshService } from '../upstream-auth/oauth/oauth-refresh.service';
 import { WorkspacePurgeService } from './workspace-purge.service';
 
 const REAPER = 'jobs.reaper';
 const RETENTION = 'jobs.retention';
 const ROTATION = 'jobs.secret-rotation';
 const PURGE = 'jobs.workspace-purge';
+const OAUTH_REFRESH = 'jobs.oauth-refresh';
+const CRONS = [RETENTION, ROTATION, PURGE];
 
 interface JobsStats {
   outboxBacklog: number;
@@ -40,6 +43,7 @@ export class SchedulerService {
     private readonly retention: RetentionService,
     private readonly rotation: SecretRotationService,
     private readonly workspacePurge: WorkspacePurgeService,
+    private readonly oauthRefresh: OAuthRefreshService,
   ) {}
 
   @Interval(REAPER, 60_000)
@@ -47,6 +51,20 @@ export class SchedulerService {
     return this.track(REAPER, async () => {
       await this.reaper.reap();
       this.logger.log({ event: 'jobs.stats', ...(await this.stats()) }, 'jobs.stats');
+    });
+  }
+
+  /** Refreshes OAuth tokens that expire within 10 minutes (S08). */
+  @Interval(OAUTH_REFRESH, 5 * 60_000)
+  oauthRefreshTick(): Promise<void> {
+    return this.track(OAUTH_REFRESH, async () => {
+      const result = await this.oauthRefresh.refreshExpiring();
+      if (result.candidates > 0) {
+        this.logger.log(
+          { event: 'jobs.oauth_refresh', ...result },
+          'OAuth refresh finished',
+        );
+      }
     });
   }
 
@@ -87,9 +105,9 @@ export class SchedulerService {
   async stop(): Promise<void> {
     this.stopped = true;
     for (const name of this.registry.getIntervals()) {
-      if (name === REAPER) this.registry.deleteInterval(name);
+      if (name === REAPER || name === OAUTH_REFRESH) this.registry.deleteInterval(name);
     }
-    for (const name of [RETENTION, ROTATION]) {
+    for (const name of CRONS) {
       if (this.registry.doesExist('cron', name))
         void this.registry.getCronJob(name).stop();
     }

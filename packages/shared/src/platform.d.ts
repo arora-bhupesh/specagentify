@@ -10,4 +10,5 @@ declare class URL {
   readonly hostname: string;
   readonly search: string;
   readonly hash: string;
+  readonly searchParams: { keys(): IterableIterator<string> };
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { oauthConfigSchema, oauthStateViewSchema } from './oauth.schema';
 
 export const upstreamAuthTypes = [
   'HEADER',
@@ -9,8 +10,14 @@ export const upstreamAuthTypes = [
 ] as const;
 export type UpstreamAuthType = (typeof upstreamAuthTypes)[number];
 
-/** Types that can be created now (OAuth2 arrives in S08). */
-export const creatableAuthTypes = ['HEADER', 'API_KEY', 'BEARER', 'BASIC'] as const;
+/** Types that can be created. */
+export const creatableAuthTypes = [
+  'HEADER',
+  'API_KEY',
+  'BEARER',
+  'BASIC',
+  'OAUTH2',
+] as const;
 
 export const MAX_SECRET_LENGTH = 8 * 1024;
 
@@ -129,11 +136,12 @@ export const authConfigSchemas = {
   API_KEY: apiKeyConfigSchema,
   BEARER: bearerConfigSchema,
   BASIC: basicConfigSchema,
+  OAUTH2: oauthConfigSchema,
 } as const;
 
 /** The secret's rules depend on where it travels. */
 export function secretSchemaFor(type: UpstreamAuthType, config?: { in?: string }) {
-  if (type === 'BASIC') return anySecret;
+  if (type === 'BASIC' || type === 'OAUTH2') return anySecret;
   if (type === 'API_KEY' && config?.in === 'query') return anySecret;
   return headerSafe(type === 'BEARER' ? 'token' : 'value');
 }
@@ -180,8 +188,30 @@ export const createAuthProfileSchema = z
         ...scopeFields,
       })
       .strict(),
+    z
+      .object({
+        type: z.literal('OAUTH2'),
+        config: oauthConfigSchema,
+        /** The client secret: required for client credentials, optional
+         *  for a public (PKCE-only) authorization-code client. */
+        secret: z.string().optional(),
+        ...scopeFields,
+      })
+      .strict(),
   ])
   .superRefine((body, ctx) => {
+    if (body.type === 'OAUTH2') {
+      if (body.secret === undefined || body.secret === '') {
+        if (body.config.grant === 'client_credentials') {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['secret'],
+            message: 'Enter the client secret',
+          });
+        }
+        return;
+      }
+    }
     const result = secretSchemaFor(body.type, body.config as { in?: string }).safeParse(
       body.secret,
     );
@@ -231,6 +261,8 @@ export const authProfileSchema = z.object({
   environmentName: z.string().nullable(),
   isActive: z.boolean(),
   notes: z.string().nullable(),
+  /** OAuth2 connection state; null for other types. */
+  oauth: oauthStateViewSchema.nullable(),
   version: z.number().int().positive(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

@@ -5,11 +5,11 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { can, permissionDeniedReason, roleLabels } from '@specagentify/shared';
 import { IS_PUBLIC_KEY } from '../auth/public.decorator';
 import { AppException } from '../common/errors/app-exception';
 import { WorkspaceResolver } from '../workspaces/workspace-resolver.service';
 import { ROUTE_ACCESS_KEY, type RouteAccess } from './authz.decorators';
+import { assertWorkspaceAccess } from './workspace-access';
 import type { WorkspaceScopedRequest } from './workspace-context';
 
 export const WORKSPACE_HEADER_NAME = 'x-workspace-id';
@@ -71,17 +71,7 @@ export class AuthzGuard implements CanActivate {
       request.user,
       requested === '' ? undefined : requested,
     );
-    // MFA is a human-session control: checked before the permission so an
-    // aal1 session learns what to do, never for API keys (returned above).
-    if (workspace.requireMfa && !principal.isDevBypass && principal.aal !== 'aal2') {
-      throw new AppException('MFA_REQUIRED');
-    }
-    if (!can(workspace.role, access.permission)) {
-      throw new AppException('FORBIDDEN', {
-        message: permissionDeniedReason(access.permission),
-        hint: `Your role in this workspace is ${roleLabels[workspace.role]}. Ask an owner or admin for access.`,
-      });
-    }
+    assertWorkspaceAccess(workspace, principal, access.permission);
     request.workspace = workspace;
     return true;
   }

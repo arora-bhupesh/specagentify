@@ -2,6 +2,12 @@ import {
   type AuthProfile,
   authProfileSchema,
   type CreateAuthProfileInput,
+  type OAuthAuthorizeResponse,
+  type OAuthCompleteInput,
+  type OAuthCompleteResult,
+  oauthAuthorizeResponseSchema,
+  oauthCompleteResultSchema,
+  oauthRedirectUriSchema,
   type UpdateAuthProfileInput,
 } from '@specagentify/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -87,4 +93,66 @@ export function useDeleteCredential(slug: string) {
     });
     return null;
   });
+}
+
+const oauthPath = (slug: string, id: string, action: string) =>
+  `${profilesPath(slug)}/${encodeURIComponent(id)}/oauth/${action}`;
+
+/** Starts a sign-in; the caller sends the browser to `authorizationUrl`. */
+export function useAuthorizeOAuth(slug: string) {
+  return useCredentialMutation(
+    slug,
+    async (id: string, workspaceId): Promise<OAuthAuthorizeResponse> =>
+      oauthAuthorizeResponseSchema.parse(
+        await apiFetch(oauthPath(slug, id, 'authorize'), {
+          method: 'POST',
+          workspaceId,
+        }),
+      ),
+  );
+}
+
+/** Fetches a token now (client credentials) or refreshes it (sign-in). */
+export function useTestOAuth(slug: string) {
+  return useCredentialMutation(
+    slug,
+    async (id: string, workspaceId): Promise<AuthProfile> =>
+      authProfileSchema.parse(
+        await apiFetch(oauthPath(slug, id, 'test'), { method: 'POST', workspaceId }),
+      ),
+  );
+}
+
+export function useDisconnectOAuth(slug: string) {
+  return useCredentialMutation(
+    slug,
+    async (id: string, workspaceId): Promise<AuthProfile> =>
+      authProfileSchema.parse(
+        await apiFetch(oauthPath(slug, id, 'disconnect'), {
+          method: 'POST',
+          workspaceId,
+        }),
+      ),
+  );
+}
+
+/** The callback URL to register with the provider (not workspace-scoped). */
+export function useOAuthRedirectUri(enabled: boolean) {
+  return useQuery({
+    queryKey: ['oauth', 'redirect-uri'],
+    enabled,
+    staleTime: Infinity,
+    queryFn: async ({ signal }) =>
+      oauthRedirectUriSchema.parse(await apiFetch('/oauth/redirect-uri', { signal }))
+        .redirectUri,
+  });
+}
+
+/** Finishes a sign-in from the provider's redirect. */
+export async function completeOAuth(
+  input: OAuthCompleteInput,
+): Promise<OAuthCompleteResult> {
+  return oauthCompleteResultSchema.parse(
+    await apiFetch('/oauth/complete', { method: 'POST', body: input }),
+  );
 }

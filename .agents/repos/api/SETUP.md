@@ -153,6 +153,26 @@ in one transaction, refusing if `Project.toolsVersion` moved.
 - The daily `jobs.secret-rotation` tick re-seals rows under the active key;
   add new sealed tables to `SecretRotationService`.
 
+## Upstream OAuth2 (S08) — `src/upstream-auth/oauth/`
+
+- `OAUTH2` profiles keep the client secret in `secretSealed`; tokens live in
+  `UpstreamOAuthState` (one row per profile, sealed with `accessAad` /
+  `refreshAad`), sign-ins in `OAuthAuthorizationRequest` (hashed state,
+  sealed PKCE verifier).
+- `OAuthTokenService.getAccessToken` is the only way to a token: it caches,
+  dedupes in process and takes a database lease (`leaseId`) across
+  processes, and writes results back only while holding the lease. Anything
+  that wipes tokens uses `wipedState()`, which also drops the lease.
+- Failures: a definitive provider answer (`invalid_grant`, `invalid_client`)
+  sets `ERROR` and calls fail with `UPSTREAM_AUTH_NOT_CONNECTED`; a transient
+  one backs off per profile (`UPSTREAM_AUTH_UNAVAILABLE` + `retryAfterMs`).
+- The redirect URI is `${PUBLIC_WEB_URL}/oauth/callback` (else the first
+  `CORS_ORIGIN`); the web page posts
+  the code to `POST /oauth/complete` (authenticated).
+- The worker's `jobs.oauth-refresh` tick (5 min) refreshes tokens expiring
+  within 10 minutes. Locally the token URL may be `http://localhost`;
+  integration tests use `test/fakes/oauth-server.ts`.
+
 ## Agent API keys (S10) — `src/api-keys/`
 
 - Format `sa_<live|test>_<publicId>_<secret>_<check>`; `parseKey` rejects

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SecretBoxService } from '../common/crypto/secret-box.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { accessAad, refreshAad } from '../upstream-auth/oauth/oauth-token.service';
 import { profileAad } from '../upstream-auth/auth-resolver.service';
 
 const BATCH = 200;
@@ -63,11 +64,64 @@ export class SecretRotationService {
       }
       if (rows.length < BATCH) break;
     }
+    await this.rotateOAuthTokens(activeKid, result);
     if (result.failed > 0) {
       this.logger.error(
         `${result.failed} credential(s) could not be re-sealed (key missing?)`,
       );
     }
     return result;
+  }
+
+  /**
+   * OAuth access and refresh tokens (S08). Conditional on both old values,
+   * so a refresh that wrote new tokens meanwhile wins.
+   */
+  private async rotateOAuthTokens(
+    activeKid: string,
+    result: RotationResult,
+  ): Promise<void> {
+    const stale = (sealed: string | null) =>
+      sealed !== null && sealed.split('.')[1] !== activeKid;
+    let lastId = '00000000-0000-0000-0000-000000000000';
+    for (;;) {
+      const rows = await this.prisma.$queryRaw<
+        {
+          profileId: string;
+          workspaceId: string;
+          accessTokenSealed: string | null;
+          refreshTokenSealed: string | null;
+        }[]
+      >`
+        SELECT "profileId", "workspaceId", "accessTokenSealed", "refreshTokenSealed"
+        FROM "UpstreamOAuthState"
+        WHERE "profileId" > ${lastId}::uuid
+          AND (split_part(coalesce("accessTokenSealed", ''), '.', 2) NOT IN ('', ${activeKid})
+            OR split_part(coalesce("refreshTokenSealed", ''), '.', 2) NOT IN ('', ${activeKid}))
+        ORDER BY "profileId"
+        LIMIT ${BATCH}`;
+      for (const row of rows) {
+        lastId = row.profileId;
+        try {
+          const reseal = (sealed: string | null, aad: string) =>
+            stale(sealed)
+              ? this.secretBox.seal(this.secretBox.open(sealed!, aad), aad)
+              : sealed;
+          const access = reseal(row.accessTokenSealed, accessAad(row.profileId));
+          const refresh = reseal(row.refreshTokenSealed, refreshAad(row.profileId));
+          const changed = await this.prisma.$executeRaw`
+            UPDATE "UpstreamOAuthState"
+            SET "accessTokenSealed" = ${access}, "refreshTokenSealed" = ${refresh}
+            WHERE "profileId" = ${row.profileId}::uuid
+              AND "workspaceId" = ${row.workspaceId}::uuid
+              AND "accessTokenSealed" IS NOT DISTINCT FROM ${row.accessTokenSealed}
+              AND "refreshTokenSealed" IS NOT DISTINCT FROM ${row.refreshTokenSealed}`;
+          result.resealed += changed;
+        } catch {
+          result.failed += 1;
+        }
+      }
+      if (rows.length < BATCH) break;
+    }
   }
 }

@@ -9,6 +9,8 @@ export function fixLinkFor(
   const project = `/projects/${projectSlug}`;
   switch (code as ExecutionErrorCode | null) {
     case 'CREDENTIAL_UNAVAILABLE':
+    case 'UPSTREAM_AUTH_NOT_CONNECTED':
+    case 'UPSTREAM_AUTH_UNAVAILABLE':
       return { to: `${project}/credentials`, label: 'Open credentials' };
     case 'NO_ENVIRONMENT':
     case 'ENVIRONMENT_NOT_ALLOWED':

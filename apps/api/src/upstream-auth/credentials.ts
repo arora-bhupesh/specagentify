@@ -17,7 +17,9 @@ export interface ProfileCandidate {
 
 /**
  * Most specific wins: tool+environment → tool → project+environment →
- * project. Only active profiles with a secret count. The database allows one
+ * project. Only active, usable profiles count: static ones need a secret;
+ * OAuth ones always count (an unconnected one fails the call rather than
+ * falling back to a broader credential). The database allows one
  * active profile per scope; should two exist anyway, the newest is used.
  */
 export function pickProfile<T extends ProfileCandidate>(
@@ -74,7 +76,8 @@ export type AuthConfig =
   | { type: 'HEADER'; config: { headerName: string } }
   | { type: 'API_KEY'; config: { in: 'header' | 'query'; name: string } }
   | { type: 'BEARER'; config: { prefix?: string } }
-  | { type: 'BASIC'; config: { username: string } };
+  | { type: 'BASIC'; config: { username: string } }
+  | { type: 'OAUTH2'; config: { prefix?: string } };
 
 /** What a credential adds to an upstream request. */
 export function credentialValues(auth: AuthConfig, secret: string): CredentialValues {
@@ -90,6 +93,8 @@ export function credentialValues(auth: AuthConfig, secret: string): CredentialVa
         ? { headers: {}, query: Object.fromEntries([[auth.config.name, secret]]) }
         : header(auth.config.name, secret);
     case 'BEARER':
+    case 'OAUTH2':
+      // For OAuth2 the "secret" is the current access token.
       return header('authorization', `${auth.config.prefix ?? 'Bearer'} ${secret}`);
     case 'BASIC':
       return header(

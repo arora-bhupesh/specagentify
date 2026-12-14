@@ -368,6 +368,14 @@ export const isolationCases: IsolationCase[] = [
     url: (f) => `/projects/${f.sharedSlug}/auth-profiles/${f.profileId}`,
     fromOwnWorkspace: true,
   },
+  // OAuth2 connections (S08): another workspace's profile id looks missing.
+  ...(['authorize', 'test', 'disconnect'] as const).map((action) => ({
+    method: 'POST' as const,
+    route: `/projects/:slug/auth-profiles/:profileId/oauth/${action}`,
+    url: (f: IsolationFixtures) =>
+      `/projects/${f.sharedSlug}/auth-profiles/${f.profileId}/oauth/${action}`,
+    fromOwnWorkspace: true,
+  })),
   // Agent API keys (S10)
   {
     method: 'GET',

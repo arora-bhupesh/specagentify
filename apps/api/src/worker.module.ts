@@ -1,6 +1,8 @@
 import { type DynamicModule, type ModuleMetadata, Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
+import { AuditModule } from './audit/audit.module';
 import { AppLoggerModule } from './common/logging/logger.module';
+import { NetModule } from './common/net/net.module';
 import { CryptoModule } from './common/crypto/crypto.module';
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
 import { AppConfigModule } from './config/config.module';
@@ -34,6 +36,9 @@ export class WorkerModule {
         ObservabilityModule,
         PrismaModule,
         CryptoModule,
+        // Outbound HTTP and audit for the OAuth refresh tick (S08).
+        NetModule,
+        AuditModule,
         IdempotencyModule,
         HealthModule,
         ScheduleModule.forRoot(),

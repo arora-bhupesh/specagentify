@@ -12,6 +12,8 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   'ImportPreview',
   'SpecImport',
   'UpstreamAuthProfile',
+  'UpstreamOAuthState',
+  'OAuthAuthorizationRequest',
   'ToolInvocation',
   'Toolset',
   'ToolsetTool',

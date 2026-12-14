@@ -21,8 +21,9 @@ import { useProject } from '@/features/projects/api';
 import { useTools } from '@/features/tools/api';
 import { describeError } from '@/lib/error-actions';
 import { useCreateCredential, useUpdateCredential } from './api';
+import { OAuthFields, oauthConfigFrom, oauthFormFrom } from './oauth-fields';
 
-type PresetId = 'bearer' | 'header-key' | 'query-key' | 'basic' | 'custom';
+type PresetId = 'bearer' | 'header-key' | 'query-key' | 'basic' | 'custom' | 'oauth';
 
 const presets: Record<
   PresetId,
@@ -63,12 +64,19 @@ const presets: Record<
     type: 'HEADER',
     config: { headerName: 'X-Auth' },
   },
+  oauth: {
+    label: 'OAuth 2',
+    help: 'SpecAgentify gets and refreshes access tokens for you.',
+    type: 'OAUTH2',
+    config: {},
+  },
 };
 
 function presetOf(profile: AuthProfile): PresetId {
   if (profile.type === 'BEARER') return 'bearer';
   if (profile.type === 'BASIC') return 'basic';
   if (profile.type === 'HEADER') return 'custom';
+  if (profile.type === 'OAUTH2') return 'oauth';
   return profile.config.in === 'query' ? 'query-key' : 'header-key';
 }
 
@@ -103,6 +111,7 @@ export function CredentialDialog({
   const [config, setConfig] = useState<Record<string, string>>(
     (profile?.config as Record<string, string>) ?? presets.bearer.config,
   );
+  const [oauth, setOAuth] = useState(() => oauthFormFrom(profile?.config ?? null));
   const [secret, setSecret] = useState('');
   const [environmentId, setEnvironmentId] = useState(profile?.environmentId ?? '');
   const [toolId, setToolId] = useState(profile?.toolId ?? '');
@@ -112,14 +121,22 @@ export function CredentialDialog({
   const create = useCreateCredential(slug);
   const update = useUpdateCredential(slug);
   const spec = presets[preset];
-  const configKey = Object.keys(spec.config).find((key) => key !== 'in')!;
+  const isOAuth = preset === 'oauth';
+  const configKey = Object.keys(spec.config).find((key) => key !== 'in');
+  // Sign-in clients may be public (PKCE only): the secret is optional.
+  const secretOptional = isOAuth && oauth.grant === 'authorization_code';
+  const tokenUrlMoved =
+    editing &&
+    isOAuth &&
+    profile.hasSecret &&
+    oauth.tokenUrl !== profile.config.tokenUrl;
   const fieldLabel =
     {
       prefix: 'Prefix',
       name: spec.config.in === 'query' ? 'Parameter name' : 'Header name',
       username: 'Username',
       headerName: 'Header name',
-    }[configKey] ?? configKey;
+    }[configKey ?? ''] ?? configKey;
 
   const choosePreset = (next: PresetId) => {
     setPreset(next);
@@ -128,19 +145,34 @@ export function CredentialDialog({
 
   const submit = async () => {
     const scope = { environmentId: environmentId || null, toolId: toolId || null };
+    let body = config as Record<string, unknown>;
+    if (isOAuth) {
+      const built = oauthConfigFrom(oauth);
+      if (!built.ok) {
+        setErrors(built.errors);
+        return;
+      }
+      body = built.config;
+    }
     try {
       if (profile) {
-        const body: UpdateAuthProfileInput = {
+        const changes: UpdateAuthProfileInput = {
           version: profile.version,
           name,
-          config,
+          config: body,
           ...scope,
           ...(secret ? { secret } : {}),
         };
-        await update.mutateAsync({ id: profile.id, body });
+        await update.mutateAsync({ id: profile.id, body: changes });
         toast.success('Credential saved');
       } else {
-        const candidate = { name, type: spec.type, config, secret, ...scope };
+        const candidate = {
+          name,
+          type: spec.type,
+          config: body,
+          ...(secret || !secretOptional ? { secret } : {}),
+          ...scope,
+        };
         const parsed = createAuthProfileSchema.safeParse(candidate);
         if (!parsed.success) {
           setErrors(parsed.error.issues.map((i) => i.message));
@@ -197,18 +229,30 @@ export function CredentialDialog({
               onChange={(e) => setName(e.target.value)}
             />
           </div>
-          <div className="space-y-1">
-            <Label htmlFor={ids.field}>{fieldLabel}</Label>
-            <Input
-              id={ids.field}
-              className="font-mono"
-              value={config[configKey] ?? ''}
-              onChange={(e) => setConfig({ ...config, [configKey]: e.target.value })}
-            />
-          </div>
+          {isOAuth ? (
+            <OAuthFields form={oauth} onChange={setOAuth} editing={editing} />
+          ) : (
+            configKey && (
+              <div className="space-y-1">
+                <Label htmlFor={ids.field}>{fieldLabel}</Label>
+                <Input
+                  id={ids.field}
+                  className="font-mono"
+                  value={config[configKey] ?? ''}
+                  onChange={(e) =>
+                    setConfig({ ...config, [configKey]: e.target.value })
+                  }
+                />
+              </div>
+            )
+          )}
           <div className="space-y-1">
             <Label htmlFor={ids.secret}>
-              {preset === 'basic' ? 'Password' : 'Secret'}
+              {preset === 'basic'
+                ? 'Password'
+                : isOAuth
+                  ? `Client secret${secretOptional ? ' (optional)' : ''}`
+                  : 'Secret'}
             </Label>
             <Input
               id={ids.secret}
@@ -222,6 +266,11 @@ export function CredentialDialog({
               value={secret}
               onChange={(e) => setSecret(e.target.value)}
             />
+            {tokenUrlMoved && !secret && (
+              <p className="text-xs text-muted-foreground">
+                Re-enter the client secret to send it to a new token URL.
+              </p>
+            )}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
@@ -272,7 +321,9 @@ export function CredentialDialog({
             Cancel
           </Button>
           <Button
-            disabled={pending || !name.trim() || (!editing && !secret)}
+            disabled={
+              pending || !name.trim() || (!editing && !secret && !secretOptional)
+            }
             onClick={() => void submit()}
           >
             {pending ? 'Saving…' : editing ? 'Save' : 'Add'}

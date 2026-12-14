@@ -74,6 +74,7 @@ const tracer = trace.getTracer('specagentify.outbound');
  */
 export class SafeHttpClient {
   private readonly agent: Agent;
+  private closing: Promise<void> | undefined;
   private readonly isAddressAllowed: AddressPolicy;
   private readonly resolve: typeof dnsLookup;
 
@@ -124,8 +125,10 @@ export class SafeHttpClient {
     );
   }
 
+  /** Safe to call more than once (an app closed twice must not throw). */
   async close(): Promise<void> {
-    await this.agent.close();
+    this.closing ??= this.agent.close();
+    await this.closing;
   }
 
   private async execute(

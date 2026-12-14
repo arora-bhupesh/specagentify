@@ -114,7 +114,12 @@ specagentify/
 - **API:** `apps/api/src/upstream-auth/` — sealed profiles, `credentials.ts`
   (pure precedence + request values), `AuthResolver` (exported for S09).
   Rotation: `apps/api/src/jobs/secret-rotation.service.ts`.
-- **Web:** `apps/web/src/features/upstream-auth/` (project Credentials tab).
+- **OAuth2 (S08):** `apps/api/src/upstream-auth/oauth/` — pure protocol
+  helpers, `OAuthTokenService` (cache, lease, refresh), sign-in
+  (`OAuthConnectionService`), proactive refresh (worker). Shared schemas in
+  `packages/shared/src/upstream-auth/oauth.schema.ts`.
+- **Web:** `apps/web/src/features/upstream-auth/` (project Credentials tab;
+  `/oauth/callback` finishes provider sign-ins).
 
 ## Agent API keys (S10)
 

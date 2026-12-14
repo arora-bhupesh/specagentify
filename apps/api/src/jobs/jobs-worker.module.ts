@@ -8,6 +8,7 @@ import { ReaperService } from './reaper.service';
 import { RetentionService } from './retention.service';
 import { SchedulerService } from './scheduler.service';
 import { StorageCoreModule } from '../storage/storage-core.module';
+import { OAuthCoreModule } from '../upstream-auth/oauth/oauth-core.module';
 import { SecretRotationService } from './secret-rotation.service';
 import { WorkerLifecycle } from './worker-lifecycle.service';
 import { WorkspacePurgeService } from './workspace-purge.service';
@@ -18,7 +19,7 @@ export class JobsWorkerModule {
   static forRoot(timings: Partial<JobsTimings> = {}): DynamicModule {
     return {
       module: JobsWorkerModule,
-      imports: [DiscoveryModule, JobsModule, StorageCoreModule],
+      imports: [DiscoveryModule, JobsModule, StorageCoreModule, OAuthCoreModule],
       providers: [
         { provide: JOBS_TIMINGS, useValue: { ...DEFAULT_JOBS_TIMINGS, ...timings } },
         OutboxRelay,
