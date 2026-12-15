@@ -578,17 +578,18 @@ describe('MCP server', () => {
       expect((await rpc('other', 'tools/list', {}, {}, 'pets-other')).status).toBe(200);
     });
 
-    it('401s without a valid key and points at the resource metadata', async () => {
+    it('401s without a valid key (OAuth off: no resource metadata to point at)', async () => {
       await owner.post(`/api-keys/${keys.get('revoked')!.id}/revoke`).expect(200);
       for (const res of [
         await rpc(null, 'tools/list'),
         await rpc('revoked', 'tools/list'),
       ]) {
         expect(res.status).toBe(401);
-        expect(res.headers.get('www-authenticate')).toBe(
-          `Bearer realm="specagentify", resource_metadata="${base}/.well-known/oauth-protected-resource/mcp/pets"`,
-        );
+        expect(res.headers.get('www-authenticate')).toBe('Bearer realm="specagentify"');
       }
+      // No OAuth (S19) while it's off: no metadata document either.
+      const prm = await fetch(`${base}/.well-known/oauth-protected-resource/mcp/pets`);
+      expect(prm.status).toBe(404);
     });
 
     it('rejects browser origins that are not allowlisted', async () => {

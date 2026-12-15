@@ -20,6 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { ConnectedAppsSection } from '@/features/connected-apps/connected-apps-section';
 import { usePermission } from '@/features/workspaces/workspace-context';
 import { describeError } from '@/lib/error-actions';
 import { formatDateTime, formatRelative } from '@/lib/format';
@@ -268,6 +269,7 @@ export function ApiKeysPage() {
           }
         />
       )}
+      {allowed && <ConnectedAppsSection seesAll={seesAll} />}
       {editing !== null && (
         <ApiKeyDialog
           key={editing === 'new' ? 'new' : editing.id}

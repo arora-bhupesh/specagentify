@@ -129,6 +129,19 @@ specagentify/
 - **Web:** `apps/web/src/features/api-keys/` (create, show-once, rotate,
   revoke).
 
+## MCP OAuth for clients (S19)
+
+- **API:** `apps/api/src/mcp-grants/` (`McpGrantsService.authenticate()` for
+  the guard, `/mcp-grants` management), `apps/api/src/mcp/mcp.guard.ts` (API
+  key or OAuth token), `apps/api/src/mcp/protected-resource.controller.ts`
+  (RFC 9728), `apps/api/src/mcp/oauth-resource.ts`;
+  `JwtVerifierService.verifyAgentToken`; `AgentPrincipal` / `isAgent` /
+  `agentKey` in `apps/api/src/auth/principal.ts`.
+- **Shared:** `packages/shared/src/mcp-grants/mcp-grant.schema.ts`.
+- **Web:** `apps/web/src/features/connected-apps/` (`/oauth/consent`, the
+  Connected apps section on the API keys page, "Apps signed in with your
+  account" on Account → Security).
+
 ## Tool execution (S09)
 
 - **API:** `apps/api/src/execution/` — `ExecutionService.execute()` (exported

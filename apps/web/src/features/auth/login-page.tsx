@@ -3,6 +3,7 @@ import { loginSchema, type LoginInput } from '@specagentify/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate } from 'react-router-dom';
+import { pendingConsentId } from '@/features/connected-apps/consent-page';
 import { pendingInviteToken } from '@/features/members/invite-page';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/features/auth/auth-context';
 import { getSupabaseClient } from '@/lib/supabase';
+
+/** Where a finished sign-in continues: a pending invite or app consent first. */
+function afterSignIn(): string {
+  if (pendingInviteToken()) return '/invite';
+  if (pendingConsentId()) return '/oauth/consent';
+  return '/';
+}
 
 export function LoginPage() {
   const { user, authDisabled } = useAuth();
@@ -24,11 +32,11 @@ export function LoginPage() {
   });
 
   if (authDisabled) {
-    return <Navigate to={pendingInviteToken() ? '/invite' : '/'} replace />;
+    return <Navigate to={afterSignIn()} replace />;
   }
 
   if (user) {
-    return <Navigate to={pendingInviteToken() ? '/invite' : '/'} replace />;
+    return <Navigate to={afterSignIn()} replace />;
   }
 
   const onSubmit = handleSubmit(async (values) => {

@@ -15,7 +15,7 @@ import {
   shapeOutput,
   ToolArgumentError,
 } from '@specagentify/tool-engine';
-import type { Principal } from '../auth/principal';
+import { agentKey, isAgent, type Principal } from '../auth/principal';
 import { AppException } from '../common/errors/app-exception';
 import { findOutboundError } from '../common/net/outbound-error';
 import { FixedWindowLimiter } from '../common/rate-limiter';
@@ -254,7 +254,12 @@ export class ExecutionService {
         toolNameSnapshot: tool.wireName,
         caller: call.caller === 'mcp' ? 'MCP' : 'CONSOLE',
         apiKeyId: call.principal.kind === 'apiKey' ? call.principal.keyId : null,
-        userId: call.principal.kind === 'user' ? call.principal.userId : null,
+        mcpGrantId: call.principal.kind === 'oauth' ? call.principal.grantId : null,
+        // A person's console call, or the person an OAuth client acts for (S19).
+        userId:
+          call.principal.kind === 'user' || call.principal.kind === 'oauth'
+            ? call.principal.userId
+            : null,
         environmentId: outcome.environment?.id ?? null,
         environmentName: outcome.environment?.name ?? null,
         ok: result.ok,
@@ -281,7 +286,7 @@ export class ExecutionService {
     return result;
   }
 
-  /** Project slot, plus (for API keys) a per-key slot (S11); undefined when full. */
+  /** Project slot, plus (for agents) a per-key or per-grant slot (S11); undefined when full. */
   private acquire(
     principal: Principal,
     projectId: string,
@@ -291,9 +296,9 @@ export class ExecutionService {
       `project:${projectId}`,
       maxConcurrentCalls,
     );
-    if (!releaseProject || principal.kind !== 'apiKey') return releaseProject;
+    if (!releaseProject || !isAgent(principal)) return releaseProject;
     const releaseKey = this.bulkhead.tryAcquire(
-      `key:${principal.keyId}`,
+      agentKey(principal),
       MAX_CONCURRENT_CALLS_PER_KEY,
     );
     if (!releaseKey) {
@@ -364,12 +369,12 @@ export class ExecutionService {
     return undefined;
   }
 
-  /** API keys only reach their own workspace and projects; system never calls tools. */
+  /** Agents only reach their own workspace and projects; system never calls tools. */
   private assertCallerScope(call: ExecutionCall): void {
     const { principal } = call;
     if (principal.kind === 'system') throw new AppException('FORBIDDEN');
     if (
-      principal.kind === 'apiKey' &&
+      isAgent(principal) &&
       (principal.workspaceId !== call.workspaceId ||
         !principal.projects.some((p) => p.projectId === call.projectId))
     ) {
@@ -393,7 +398,7 @@ export class ExecutionService {
 
     // Who may run this tool.
     const { principal } = call;
-    if (principal.kind === 'apiKey') {
+    if (isAgent(principal)) {
       const needed = mutating ? 'mcp:tools:call:write' : 'mcp:tools:call:read';
       if (!principal.capabilities.includes(needed)) {
         return fail('SCOPE_INSUFFICIENT', { details: { required: needed } });
@@ -462,10 +467,9 @@ export class ExecutionService {
     }
 
     // Environment.
-    const pinned =
-      principal.kind === 'apiKey'
-        ? principal.projects.find((p) => p.projectId === call.projectId)?.environmentId
-        : undefined;
+    const pinned = isAgent(principal)
+      ? principal.projects.find((p) => p.projectId === call.projectId)?.environmentId
+      : undefined;
     const decision = chooseEnvironment(environments, call.environmentId, pinned);
     if (!decision.ok) return fail(decision.code);
     const environment = decision.environment;

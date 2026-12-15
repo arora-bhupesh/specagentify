@@ -56,6 +56,7 @@ model Workspace {
   specImports           SpecImport[]
   authProfiles          UpstreamAuthProfile[]
   apiKeys               ApiKey[]
+  mcpGrants             McpGrant[]
   toolInvocations       ToolInvocation[]
   toolsets              Toolset[]
   toolsetTools          ToolsetTool[]
@@ -136,6 +137,7 @@ model Project {
   apiKeyProjects  ApiKeyProject[]
   toolInvocations ToolInvocation[]
   toolsets        Toolset[]
+  mcpGrants       McpGrant[]
   policies        Policy[]
   hooks           Hook[]
 
@@ -605,6 +607,33 @@ model ApiKeyProject {
   @@index([projectId])
 }
 
+/// What an MCP client a person signed in to with OAuth (S19) may reach: one
+/// project (optionally one toolset) with read or read/write capability. The
+/// Supabase token names the person and client; this row is the binding to our
+/// resource. One active grant per (user, client): a partial unique index in
+/// the migration. Not a TENANT_MODELS entry, like ApiKey: the auth lookup
+/// can't know the workspace yet; every other query is scoped by hand.
+model McpGrant {
+  id           String    @id @default(uuid()) @db.Uuid
+  workspaceId  String    @db.Uuid
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Supabase user id (`sub`).
+  userId       String    @db.Uuid
+  clientId     String    @db.VarChar(255)
+  clientName   String    @db.VarChar(200)
+  projectId    String    @db.Uuid
+  project      Project   @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  toolsetId    String?   @db.Uuid
+  toolset      Toolset?  @relation(fields: [toolsetId, projectId], references: [id, projectId], onDelete: Cascade)
+  /// mcp:tools:list | mcp:tools:call:read | mcp:tools:call:write
+  capabilities String[]
+  lastUsedAt   DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
 /// A curated subset of a project's tools with its own MCP endpoint (S20).
 /// Members = explicit picks ∪ tools matching every rule. Tenant-owned.
 model Toolset {
@@ -626,6 +655,7 @@ model Toolset {
   updatedAt    DateTime        @updatedAt
   tools        ToolsetTool[]
   apiKeys      ApiKeyToolset[]
+  mcpGrants    McpGrant[]
 
   @@unique([projectId, slug])
   @@unique([id, projectId])
@@ -679,6 +709,8 @@ model ToolInvocation {
   caller           InvocationCaller
   apiKeyId         String?          @db.Uuid
   userId           String?          @db.Uuid
+  /// The OAuth grant (S19) an MCP client called through; no FK, like apiKeyId.
+  mcpGrantId       String?          @db.Uuid
   environmentId    String?          @db.Uuid
   environmentName  String?
   ok               Boolean

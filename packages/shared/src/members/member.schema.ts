@@ -142,6 +142,8 @@ export const securityEventActions = [
   'apikey.rotated',
   'apikey.revoked',
   'apikey.deleted',
+  'mcp_grant.created',
+  'mcp_grant.revoked',
   'credential.created',
   'credential.updated',
   'credential.deleted',

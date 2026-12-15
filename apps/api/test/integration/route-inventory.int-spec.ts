@@ -46,6 +46,8 @@ describe('Route inventory', () => {
         (r) => `${r.method.padEnd(6)} ${r.path} → ${describeAccess(r.access)}`,
       ),
     ).toEqual([
+      'GET    /.well-known/oauth-protected-resource/mcp/:projectSlug → public',
+      'GET    /.well-known/oauth-protected-resource/mcp/:projectSlug/:toolsetSlug → public',
       'GET    /activity → activity:read',
       'GET    /activity/:id → activity:read',
       'GET    /activity/export → activity:read',
@@ -74,6 +76,9 @@ describe('Route inventory', () => {
       'POST   /hooks/dry-run → workspace:read',
       'POST   /invites/accept → authenticated',
       'POST   /invites/lookup → authenticated',
+      'GET    /mcp-grants → apikeys:manage:own',
+      'POST   /mcp-grants → apikeys:manage:own',
+      'DELETE /mcp-grants/:id → apikeys:manage:own',
       'DELETE /mcp/:projectSlug → api-key',
       'GET    /mcp/:projectSlug → api-key',
       'POST   /mcp/:projectSlug → api-key',
