@@ -57,6 +57,7 @@ model Workspace {
   authProfiles          UpstreamAuthProfile[]
   apiKeys               ApiKey[]
   mcpGrants             McpGrant[]
+  notifications         Notification[]
   toolInvocations       ToolInvocation[]
   toolsets              Toolset[]
   toolsetTools          ToolsetTool[]
@@ -734,6 +735,8 @@ model ToolInvocation {
   @@index([projectId, createdAt, id])
   @@index([workspaceId, createdAt, id])
   @@index([toolId, createdAt])
+  /// Projects active in the last minutes (S21 error-rate scan).
+  @@index([createdAt])
 }
 
 enum PolicyScope {
@@ -814,4 +817,41 @@ model Hook {
   @@index([workspaceId, scope])
   @@index([projectId])
   @@index([toolId])
+}
+
+/// An alert for one person in one workspace (S21). Built from names and
+/// counts only: never error text, payloads or secrets. In TENANT_MODELS.
+model Notification {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String    @db.Uuid
+  type        String    @db.VarChar(64)
+  targetType  String    @db.VarChar(64)
+  targetId    String    @db.Uuid
+  title       String    @db.VarChar(200)
+  body        String    @db.VarChar(1000)
+  /// App-relative path built by the server from ids and slugs.
+  link        String?   @db.VarChar(500)
+  /// Type, target and time bucket: the same alert lands once per person.
+  dedupeKey   String    @db.VarChar(200)
+  emailedAt   DateTime?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, workspaceId, dedupeKey])
+  @@index([userId, workspaceId, createdAt, id])
+  @@index([workspaceId])
+  @@index([createdAt])
+}
+
+/// A person's email choice per notification type (S21); in-app is always on.
+/// Belongs to the person, not a workspace.
+model NotificationPreference {
+  userId    String   @db.Uuid
+  type      String   @db.VarChar(64)
+  email     Boolean
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, type])
 }

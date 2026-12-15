@@ -23,6 +23,8 @@ export function activityRetentionDays(settings: unknown): number {
 }
 const SENT_OUTBOX_RETENTION_DAYS = 7;
 const PROCESSED_MESSAGE_RETENTION_DAYS = 14;
+/** Alerts are worth little after a quarter (S21). */
+const NOTIFICATION_RETENTION_DAYS = 90;
 /** Uncommitted import previews are useless after expiry; keep a day for support. */
 const EXPIRED_PREVIEW_GRACE_DAYS = 1;
 
@@ -34,6 +36,8 @@ export interface RetentionResult {
   idempotencyRecords: number;
   /** Expired OAuth sign-in requests (S08). */
   oauthRequests: number;
+  /** Notifications older than 90 days (S21). */
+  notifications: number;
   /** -1 when the activity step failed (the others still ran). */
   toolInvocations: number;
 }
@@ -97,6 +101,13 @@ export class RetentionService {
           WHERE "expiresAt" < timezone('UTC', now()) - interval '1 day'
           LIMIT ${limit})`,
     );
+    const notifications = await this.deleteInBatches(
+      (limit) => this.prisma.$executeRaw`
+        DELETE FROM "Notification" WHERE "id" IN (
+          SELECT "id" FROM "Notification"
+          WHERE "createdAt" < timezone('UTC', now()) - ${NOTIFICATION_RETENTION_DAYS}::int * interval '1 day'
+          LIMIT ${limit})`,
+    );
     const idempotencyRecords = await this.idempotency.purgeExpired();
     const toolInvocations = await this.sweepActivity();
     return {
@@ -107,6 +118,7 @@ export class RetentionService {
       importPreviews,
       idempotencyRecords,
       oauthRequests,
+      notifications,
     };
   }
 

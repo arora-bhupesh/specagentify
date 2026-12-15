@@ -6,12 +6,15 @@ import { RetentionService } from './retention.service';
 import { SecretRotationService } from './secret-rotation.service';
 import { OAuthRefreshService } from '../upstream-auth/oauth/oauth-refresh.service';
 import { WorkspacePurgeService } from './workspace-purge.service';
+import { NotificationScanService } from '../notifications/notification-scan.service';
 
 const REAPER = 'jobs.reaper';
 const RETENTION = 'jobs.retention';
 const ROTATION = 'jobs.secret-rotation';
 const PURGE = 'jobs.workspace-purge';
 const OAUTH_REFRESH = 'jobs.oauth-refresh';
+const NOTIFICATION_SCAN = 'jobs.notification-scan';
+const INTERVALS = [REAPER, OAUTH_REFRESH, NOTIFICATION_SCAN];
 const CRONS = [RETENTION, ROTATION, PURGE];
 
 interface JobsStats {
@@ -44,6 +47,7 @@ export class SchedulerService {
     private readonly rotation: SecretRotationService,
     private readonly workspacePurge: WorkspacePurgeService,
     private readonly oauthRefresh: OAuthRefreshService,
+    private readonly notificationScan: NotificationScanService,
   ) {}
 
   @Interval(REAPER, 60_000)
@@ -63,6 +67,20 @@ export class SchedulerService {
         this.logger.log(
           { event: 'jobs.oauth_refresh', ...result },
           'OAuth refresh finished',
+        );
+      }
+    });
+  }
+
+  /** Alerts for keys about to expire and error-rate spikes (S21). */
+  @Interval(NOTIFICATION_SCAN, 15 * 60_000)
+  notificationScanTick(): Promise<void> {
+    return this.track(NOTIFICATION_SCAN, async () => {
+      const result = await this.notificationScan.scan();
+      if (result.notified > 0) {
+        this.logger.log(
+          { event: 'jobs.notification_scan', ...result },
+          'Notification scan finished',
         );
       }
     });
@@ -105,7 +123,7 @@ export class SchedulerService {
   async stop(): Promise<void> {
     this.stopped = true;
     for (const name of this.registry.getIntervals()) {
-      if (name === REAPER || name === OAUTH_REFRESH) this.registry.deleteInterval(name);
+      if (INTERVALS.includes(name)) this.registry.deleteInterval(name);
     }
     for (const name of CRONS) {
       if (this.registry.doesExist('cron', name))

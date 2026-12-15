@@ -9,6 +9,7 @@ import {
   type ExecutionResult,
 } from '@specagentify/shared';
 import { AuditService } from '../../src/audit/audit.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { StaticKeyProvider } from '../../src/common/crypto/key-provider';
 import { SecretBoxService } from '../../src/common/crypto/secret-box.service';
 import { SafeHttpClient } from '../../src/common/net/safe-http-client';
@@ -422,6 +423,7 @@ describe('OAuth tokens on calls', () => {
         app.get(SecretBoxService),
         app.get(SafeHttpClient),
         app.get(AuditService),
+        app.get(NotificationsService),
       );
       const row = await profileRow(profileId);
       fake.setDelay(300);

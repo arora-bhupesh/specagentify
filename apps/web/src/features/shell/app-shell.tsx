@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { MfaGate } from '@/features/members/mfa-gate';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
+import { NotificationBell } from '@/features/notifications/notification-bell';
 import { cn } from '@/lib/utils';
 import { CommandPalette } from './command-palette';
 import { navItems } from './nav-items';
@@ -60,6 +61,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             ))}
         </ul>
       </nav>
+      <NotificationBell />
       <UserMenu />
     </div>
   );

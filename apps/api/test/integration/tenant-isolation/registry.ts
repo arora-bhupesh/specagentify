@@ -30,6 +30,8 @@ export type IsolationFixtures = {
   mcpGrantId: string;
   /** A tool invocation (activity row, with a payload) in A. */
   invocationId: string;
+  /** An alert (S21) for the victim in A. */
+  notificationId: string;
   /** A toolset of A's `sharedSlug` project (slug unique to A). */
   toolsetSlug: string;
   /** A tool policy (S13) on A's victim tool. */
@@ -441,6 +443,44 @@ export const isolationCases: IsolationCase[] = [
     route: '/mcp-grants/:id',
     url: (f) => `/mcp-grants/${f.mcpGrantId}`,
     fromOwnWorkspace: true,
+  },
+  // Notifications (S21): the caller's own, in the active workspace.
+  {
+    method: 'GET',
+    route: '/notifications',
+    url: () => '/notifications',
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'GET',
+    route: '/notifications/unread-count',
+    url: () => '/notifications/unread-count',
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/notifications/read-all',
+    url: () => '/notifications/read-all',
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/notifications/:id/read',
+    url: (f) => `/notifications/${f.notificationId}/read`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'GET',
+    route: '/notification-preferences',
+    url: () => '/notification-preferences',
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'PUT',
+    route: '/notification-preferences/:type',
+    url: () => '/notification-preferences/apikey.expiring',
+    body: () => ({ email: false }),
+    fromOwnWorkspace: false,
   },
   // Activity (S12)
   {

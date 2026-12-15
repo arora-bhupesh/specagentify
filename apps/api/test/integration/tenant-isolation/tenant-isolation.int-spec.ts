@@ -149,6 +149,21 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       })
       .expect(201);
 
+    // An unread alert for the victim (S21).
+    const victimNotification = await prisma.notification.create({
+      data: {
+        workspaceId: victimWs,
+        userId: victim.user.id,
+        type: 'apikey.expiring',
+        targetType: 'api_key',
+        targetId: randomUUID(),
+        title: 'Victim alert',
+        body: 'Victim alert body',
+        link: '/api-keys',
+        dedupeKey: 'victim-alert',
+      },
+    });
+
     // Personal workspaces refuse invites; seed one directly to attack.
     const victimInvite = await prisma.workspaceInvite.create({
       data: {
@@ -180,6 +195,7 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       toolsetSlug: 'victim-set',
       policyId: victimPolicy.body.id,
       hookId: victimHook.body.id,
+      notificationId: victimNotification.id,
       mcpGrantId: victimGrant.body.id,
     };
   });
@@ -283,6 +299,12 @@ describe('Tenant isolation (generated from the route inventory)', () => {
         rotatedToId: null,
       }),
     ]);
+    expect(
+      await prisma.notification.findMany({
+        where: { workspaceId: fixtures.workspaceId },
+        select: { id: true, readAt: true },
+      }),
+    ).toEqual([{ id: fixtures.notificationId, readAt: null }]);
     expect(
       await prisma.mcpGrant.findMany({
         where: { workspaceId: fixtures.workspaceId },

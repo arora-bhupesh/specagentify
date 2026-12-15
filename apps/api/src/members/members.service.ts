@@ -178,6 +178,10 @@ export class MembersService {
     reason: RevokeReason,
   ): Promise<void> {
     const now = new Date();
+    if (role === null) {
+      // Their alerts name things in a workspace they can no longer see.
+      await tx.notification.deleteMany({ where: { workspaceId, userId } });
+    }
     if (role === null || !can(role, 'apikeys:manage:own')) {
       const keys = await tx.apiKey.findMany({
         where: { workspaceId, createdById: userId, revokedAt: null },

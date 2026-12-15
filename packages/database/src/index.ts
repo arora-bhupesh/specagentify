@@ -17,6 +17,8 @@ export {
 export type {
   ApiKey,
   ApiKeyProject,
+  Notification,
+  NotificationPreference,
   ToolInvocation,
   AuditEvent,
   Hook,

@@ -12,6 +12,7 @@ import {
 import { AppException } from '../../common/errors/app-exception';
 import { OutboundRequestError } from '../../common/net/outbound-error';
 import { SafeHttpClient } from '../../common/net/safe-http-client';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   parseTokenResponse,
@@ -147,6 +148,7 @@ export class OAuthTokenService {
     private readonly secretBox: SecretBoxService,
     private readonly http: SafeHttpClient,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** A usable access token for `profile`, or an AppException. */
@@ -371,6 +373,9 @@ export class OAuthTokenService {
             },
             tx,
           );
+          // Alert the admins once, when a working connection breaks; a
+          // failing forced Test on an already broken one tells nobody again.
+          if (state.status !== 'ERROR') await this.notifyBroken(tx, profile);
         }
       });
       throw notConnected(profile.name);
@@ -390,6 +395,24 @@ export class OAuthTokenService {
       },
     });
     throw unavailable(profile.name, retryAfterMs);
+  }
+
+  private async notifyBroken(
+    tx: Prisma.TransactionClient,
+    profile: OAuthProfile,
+  ): Promise<void> {
+    const row = await tx.upstreamAuthProfile.findFirst({
+      where: { id: profile.id, workspaceId: profile.workspaceId },
+      select: { project: { select: { slug: true } } },
+    });
+    if (!row) return;
+    await this.notifications.emit(tx, {
+      type: 'oauth.connection_error',
+      workspaceId: profile.workspaceId,
+      profileId: profile.id,
+      profileName: profile.name,
+      projectSlug: row.project.slug,
+    });
   }
 
   /** The update for a successful token answer (rotation honoured). */

@@ -11,6 +11,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthProvider } from '@/features/auth/auth-context';
 import { LoginPage } from '@/features/auth/login-page';
 import { AccountSecurityPage } from '@/features/members/account-security-page';
+import { NotificationSettingsPage } from '@/features/notifications/notification-settings-page';
 import { AuditLogPage } from '@/features/members/audit-page';
 import { InvitePage } from '@/features/members/invite-page';
 import { ConsentPage } from '@/features/connected-apps/consent-page';
@@ -119,6 +120,7 @@ export const routes: RouteObject[] = [
           { path: 'settings/members', element: <MembersPage /> },
           { path: 'settings/audit', element: <AuditLogPage /> },
           { path: 'account/security', element: <AccountSecurityPage /> },
+          { path: 'account/notifications', element: <NotificationSettingsPage /> },
           // The redirect URI registered with OAuth providers (S08).
           { path: 'oauth/callback', element: <OAuthCallbackPage /> },
           { path: '*', element: <NotFoundPage /> },
