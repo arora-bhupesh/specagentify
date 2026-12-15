@@ -147,7 +147,6 @@ export class MembersService {
         tx,
       );
       await this.revokeAccess(tx, context.workspaceId, userId, null, 'member_removed');
-      // TODO(S19): revoke the member's MCP OAuth grants in this workspace here.
     });
   }
 
@@ -197,6 +196,34 @@ export class MembersService {
             workspaceId,
             target: { type: 'api_key', id: key.id },
             metadata: { name: key.name, publicId: key.publicId, reason },
+          },
+          tx,
+        );
+      }
+
+      // Apps they connected with OAuth (S19) lose access with the same rule.
+      const grants = await tx.mcpGrant.findMany({
+        where: { workspaceId, userId, revokedAt: null },
+        select: { id: true, clientId: true, clientName: true },
+      });
+      if (grants.length > 0) {
+        await tx.mcpGrant.updateMany({
+          where: { workspaceId, id: { in: grants.map((g) => g.id) }, revokedAt: null },
+          data: { revokedAt: now },
+        });
+      }
+      for (const grant of grants) {
+        await this.audit.record(
+          {
+            action: 'mcp_grant.revoked',
+            workspaceId,
+            target: { type: 'mcp_grant', id: grant.id },
+            metadata: {
+              client: grant.clientName,
+              clientId: grant.clientId,
+              userId,
+              reason,
+            },
           },
           tx,
         );

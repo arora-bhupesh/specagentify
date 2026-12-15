@@ -26,6 +26,8 @@ export type IsolationFixtures = {
   sharedProjectId: string;
   /** An agent API key in A, scoped to `sharedSlug`. */
   apiKeyId: string;
+  /** An OAuth grant (S19) the victim gave an MCP client in A. */
+  mcpGrantId: string;
   /** A tool invocation (activity row, with a payload) in A. */
   invocationId: string;
   /** A toolset of A's `sharedSlug` project (slug unique to A). */
@@ -413,6 +415,31 @@ export const isolationCases: IsolationCase[] = [
     method: 'DELETE',
     route: '/api-keys/:id',
     url: (f) => `/api-keys/${f.apiKeyId}`,
+    fromOwnWorkspace: true,
+  },
+  // OAuth grants for MCP clients (S19)
+  {
+    method: 'GET',
+    route: '/mcp-grants',
+    url: () => '/mcp-grants',
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/mcp-grants',
+    url: () => '/mcp-grants',
+    body: (f) => ({
+      clientId: 'planted',
+      clientName: 'Planted',
+      projectId: f.sharedProjectId,
+      access: 'write',
+    }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'DELETE',
+    route: '/mcp-grants/:id',
+    url: (f) => `/mcp-grants/${f.mcpGrantId}`,
     fromOwnWorkspace: true,
   },
   // Activity (S12)

@@ -317,7 +317,8 @@ idempotency keys, common secret fields and query strings are redacted.
   rules (`roleChangeBlocker`, `removalBlocker`, `canInviteRole`). Never trust
   the role resolved by the guard inside these transactions.
 - **Removing or demoting someone** must call `revokeAccess` in the same
-  transaction (their API keys and the invites they can no longer send).
+  transaction (their API keys, OAuth app grants and the invites they can no
+  longer send).
 - **Invite email:** `EMAIL_PROVIDER=console` (dev default) logs that an email
   went out, never the link; use the link shown in the UI. `resend` needs
   `RESEND_API_KEY`, `EMAIL_FROM` and `SECRETS_ENCRYPTION_KEYS`. Production
@@ -329,6 +330,46 @@ idempotency keys, common secret fields and query strings are redacted.
   not sessions and are not affected.
 - **Purge:** the worker's scheduler purges workspaces deleted more than 30
   days ago (S3 prefix, activity, then rows). Audit rows outlive the purge.
+
+## MCP OAuth for clients (S19) — `src/mcp-grants/`, `src/mcp/mcp.guard.ts`
+
+Off by default (`MCP_OAUTH_ENABLED=false`). When it's off, `/mcp` accepts only
+API keys and the metadata URL returns 404.
+
+**How it works**
+
+- Supabase's OAuth 2.1 server is the authorization server. Its token says who the person is and which client they used (`client_id`).
+- Our `McpGrant` says what that client may reach: one workspace, one project, optionally a toolset, and read or read/write. It is made on the consent page `/oauth/consent`.
+- The guard checks the grant, membership, role and MFA on every request.
+- A token is never passed to upstream APIs.
+
+**Rules for code**
+
+- Agent code checks `isAgent(principal)`, never `kind === 'apiKey'`. Rate limits and concurrency use `agentKey(principal)`.
+- The user API refuses any token that carries `client_id`. Don't relax this: without it, every connected client could act as its person across the whole API.
+- `McpGrant` is not in `TENANT_MODELS`, the same as `ApiKey`. Scope every query by hand, except the auth lookup.
+- Grant problems answer **403** (with a hint), never 401. A 401 makes the client sign in again, Supabase approves that silently after the first consent, and the client loops.
+
+**Enabling it (per environment)**
+
+1. Supabase dashboard → Authentication → OAuth Server: enable it.
+   - Set the authorization path to `/oauth/consent`. The site URL must be the web app.
+   - Enable dynamic client registration.
+   - Use asymmetric JWT signing keys.
+   - Locally, with Supabase CLI ≥ 2.54.11, put `[auth.oauth_server] enabled = true`, `authorization_url_path = "/oauth/consent"` and `allow_dynamic_registration = true` in `supabase/config.toml`.
+2. API: set `MCP_OAUTH_ENABLED=true`, `SUPABASE_URL` (required) and `PUBLIC_API_URL`.
+   - Clients check the metadata's `resource` against the URL they were given, so `PUBLIC_API_URL` must be the exact public origin.
+   - If the API sits under a path prefix, the proxy must also serve `/.well-known/oauth-protected-resource/<prefix>/mcp/...` from the origin.
+3. Check `GET /.well-known/oauth-protected-resource/mcp/<slug>`. It should name `<SUPABASE_URL>/auth/v1`.
+
+**Manual check (still open: needs a live project)**
+
+- Connect Claude Code (`claude mcp add --transport http <name> <url>`) and MCP Inspector to `/mcp/<slug>` with no key.
+- Each should open the consent page. Approve read-only and confirm `tools/list` hides write tools.
+- Disconnect the app under API keys → Connected apps and confirm the next call gets 403.
+- Record whether tokens carry `aal2` after an MFA sign-in. If they don't, workspaces that require MFA can't use OAuth.
+
+**Escape hatch:** after an admin revokes a grant, the person signs the app out under Account → Security, then connects it again.
 
 ## Container
 

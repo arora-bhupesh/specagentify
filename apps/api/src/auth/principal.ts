@@ -43,8 +43,41 @@ export type ApiKeyPrincipal = {
   expiresAt: Date | null;
 };
 
-/** Every authenticated actor. S19 adds `oauth`. */
-export type Principal = UserPrincipal | SystemPrincipal | ApiKeyPrincipal;
+/**
+ * An MCP client a person signed in to with OAuth (S19). The token names the
+ * person and client; the grant they approved on our consent screen decides
+ * what it reaches, in the same shape as an API key's scope.
+ */
+export type OAuthPrincipal = {
+  kind: 'oauth';
+  grantId: string;
+  userId: string;
+  clientId: string;
+  clientName: string;
+  workspaceId: string;
+  /** Exactly one project; `environmentId` is never pinned. */
+  projects: ApiKeyPrincipal['projects'];
+  capabilities: string[];
+  /** When the access token expires. */
+  expiresAt: Date;
+};
+
+/** An AI agent on the MCP endpoint, by either way in. */
+export type AgentPrincipal = ApiKeyPrincipal | OAuthPrincipal;
+
+/** Every authenticated actor. */
+export type Principal = UserPrincipal | SystemPrincipal | AgentPrincipal;
+
+export function isAgent(principal: Principal): principal is AgentPrincipal {
+  return principal.kind === 'apiKey' || principal.kind === 'oauth';
+}
+
+/** Stable per-agent key for rate limits and concurrency slots. */
+export function agentKey(principal: AgentPrincipal): string {
+  return principal.kind === 'apiKey'
+    ? `key:${principal.keyId}`
+    : `grant:${principal.grantId}`;
+}
 
 export type AuthenticatedRequest = Request & {
   id?: string;
@@ -68,5 +101,7 @@ export function principalActor(principal: Principal): {
       return { actorType: 'system', actorId: principal.name };
     case 'apiKey':
       return { actorType: 'apiKey', actorId: principal.keyId };
+    case 'oauth':
+      return { actorType: 'oauthClient', actorId: principal.grantId };
   }
 }

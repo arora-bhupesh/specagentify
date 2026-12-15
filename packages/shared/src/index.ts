@@ -270,6 +270,17 @@ export {
   type UpdateApiKeyInput,
 } from './api-keys/api-key.schema';
 export {
+  accessOf,
+  capabilitiesFor,
+  createMcpGrantSchema,
+  mcpGrantAccessLabels,
+  mcpGrantAccessLevels,
+  mcpGrantSchema,
+  type CreateMcpGrantInput,
+  type McpGrant,
+  type McpGrantAccess,
+} from './mcp-grants/mcp-grant.schema';
+export {
   executeToolRequestSchema,
   executionErrorCatalogue,
   executionErrorCodes,

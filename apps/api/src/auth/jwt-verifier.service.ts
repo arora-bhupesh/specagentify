@@ -44,6 +44,10 @@ export type JwtFailureReason =
   | 'TOKEN_UNKNOWN_KEY'
   | 'TOKEN_MALFORMED'
   | 'TOKEN_TOO_LARGE'
+  /** An MCP client's token (S19) presented to the user API. */
+  | 'TOKEN_CLIENT_NOT_ALLOWED'
+  /** A user session presented where only an MCP client token is accepted. */
+  | 'TOKEN_CLIENT_REQUIRED'
   | 'TOKEN_INVALID';
 
 export type VerifiedSession = {
@@ -51,16 +55,35 @@ export type VerifiedSession = {
   principal: UserPrincipal;
 };
 
+/** Who an MCP client's token (S19) speaks for; what it may do is our grant's call. */
+export type VerifiedAgentToken = {
+  userId: string;
+  clientId: string;
+  aal: UserPrincipal['aal'];
+  expiresAt: Date;
+};
+
 const MAX_TOKEN_LENGTH = 8 * 1024;
 const CLOCK_TOLERANCE_SECONDS = 30;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type SupabaseClaims = JWTPayload & {
   email?: unknown;
   aal?: unknown;
   amr?: unknown;
   session_id?: unknown;
+  /** Set by the Supabase OAuth 2.1 server on tokens it issues to clients. */
+  client_id?: unknown;
   user_metadata?: { display_name?: unknown; full_name?: unknown; avatar_url?: unknown };
 };
+
+/** An MCP client token was refused; the MCP guard answers with its own challenge. */
+export class AgentTokenRejected extends Error {
+  constructor(readonly reason: JwtFailureReason) {
+    super(`Agent token rejected: ${reason}`);
+    this.name = 'AgentTokenRejected';
+  }
+}
 
 export class JwtVerificationError extends Error {
   constructor(readonly reason: JwtFailureReason) {
@@ -153,18 +176,68 @@ export class JwtVerifierService {
     @Inject(JWT_VERIFICATION_CONFIG) private readonly config: JwtVerificationConfig,
   ) {}
 
+  /**
+   * A person's session for the user API. Tokens the OAuth server issued to an
+   * MCP client carry the same issuer and audience, so `client_id` is what
+   * keeps an agent from acting as the person across the whole API.
+   */
   async verifyBearerToken(token: string): Promise<VerifiedSession> {
+    return this.guard(async () => {
+      const payload = await this.verify(token);
+      if ('client_id' in payload) {
+        throw new JwtVerificationError('TOKEN_CLIENT_NOT_ALLOWED');
+      }
+      return this.toSession(payload);
+    });
+  }
+
+  /**
+   * An MCP client's token (S19): same keys and checks, `client_id` required.
+   * Throws `AgentTokenRejected` (the caller builds the MCP 401 challenge) or
+   * a 503 when the signing keys can't be loaded.
+   */
+  async verifyAgentToken(token: string): Promise<VerifiedAgentToken> {
     try {
       const payload = await this.verify(token);
-      return this.toSession(payload);
+      const clientId = asString(payload.client_id);
+      if (!clientId) throw new JwtVerificationError('TOKEN_CLIENT_REQUIRED');
+      const userId = asString(payload.sub);
+      if (!userId || typeof payload.exp !== 'number') {
+        throw new JwtVerificationError('TOKEN_MISSING_CLAIMS');
+      }
+      // Both are looked up in uuid/varchar columns: refuse anything else here.
+      if (!UUID.test(userId) || clientId.length > 255) {
+        throw new JwtVerificationError('TOKEN_INVALID_CLAIMS');
+      }
+      return {
+        userId,
+        clientId,
+        aal: readAal(payload.aal),
+        expiresAt: new Date(payload.exp * 1000),
+      };
     } catch (error) {
       if (error instanceof AppException) throw error;
-      if (isJwksUnavailable(error)) {
-        this.logger.error({ err: error }, 'JWKS unavailable; cannot verify tokens');
-        throw new AppException('SERVICE_UNAVAILABLE', {
-          headers: { 'Retry-After': '5' },
-        });
-      }
+      this.throwIfKeysUnavailable(error);
+      throw new AgentTokenRejected(classifyJoseError(error));
+    }
+  }
+
+  private throwIfKeysUnavailable(error: unknown): void {
+    if (isJwksUnavailable(error)) {
+      this.logger.error({ err: error }, 'JWKS unavailable; cannot verify tokens');
+      throw new AppException('SERVICE_UNAVAILABLE', {
+        headers: { 'Retry-After': '5' },
+      });
+    }
+  }
+
+  /** User-API failure contract: 503 when keys can't load, else a generic 401. */
+  private async guard<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof AppException) throw error;
+      this.throwIfKeysUnavailable(error);
       const reason = classifyJoseError(error);
       const level = reason === 'TOKEN_EXPIRED' ? 'debug' : 'warn';
       this.logger[level]({ reason }, 'Rejected bearer token');

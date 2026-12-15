@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SignedInAppsCard } from '@/features/connected-apps/signed-in-apps-card';
 import { sessionQueryKey, useWorkspace } from '@/features/workspaces/workspace-context';
 import { formatDateTime, formatRelative } from '@/lib/format';
 import { getSupabaseClient } from '@/lib/supabase';
@@ -61,6 +62,7 @@ export function AccountSecurityPage() {
           <>
             <TwoFactorCard />
             <SessionsCard />
+            <SignedInAppsCard />
           </>
         ) : (
           <Card>
@@ -336,6 +338,8 @@ const actionLabels: Record<string, string> = {
   'apikey.rotated': 'Rotated an API key',
   'apikey.revoked': 'Revoked an API key',
   'apikey.deleted': 'Deleted an API key',
+  'mcp_grant.created': 'Connected an app with OAuth',
+  'mcp_grant.revoked': 'Disconnected an OAuth app',
   'credential.created': 'Added a credential',
   'credential.updated': 'Changed a credential',
   'credential.deleted': 'Deleted a credential',

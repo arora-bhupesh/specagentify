@@ -13,6 +13,7 @@ import { LoginPage } from '@/features/auth/login-page';
 import { AccountSecurityPage } from '@/features/members/account-security-page';
 import { AuditLogPage } from '@/features/members/audit-page';
 import { InvitePage } from '@/features/members/invite-page';
+import { ConsentPage } from '@/features/connected-apps/consent-page';
 import { MembersPage } from '@/features/members/members-page';
 import { ProtectedRoute } from '@/features/auth/protected-route';
 import { ProjectLayout } from '@/features/projects/project-layout';
@@ -63,6 +64,9 @@ export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
   // Outside ProtectedRoute: it keeps the token before a sign-in redirect.
   { path: '/invite', element: <InvitePage /> },
+  // Supabase's OAuth server sends people here to approve an MCP client (S19);
+  // outside ProtectedRoute so the request survives a sign-in redirect.
+  { path: '/oauth/consent', element: <ConsentPage /> },
   {
     element: <ProtectedRoute />,
     children: [

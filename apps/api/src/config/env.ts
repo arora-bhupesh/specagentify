@@ -144,6 +144,11 @@ const envSchema = z
     MCP_RATE_LIMIT_PER_MINUTE: positiveInt(600),
     /** Calls of one tool per API key per minute. */
     MCP_TOOL_RATE_LIMIT_PER_MINUTE: positiveInt(120),
+    /**
+     * OAuth 2.1 sign-in for MCP clients (S19), with Supabase's OAuth server
+     * as the authorization server. Off by default while that server is beta.
+     */
+    MCP_OAUTH_ENABLED: flag(false),
     /** Browser origins allowed to call `/mcp` (DNS-rebinding defence). Default none. */
     MCP_ALLOWED_ORIGINS: z
       .preprocess(blankToUndefined, z.string().optional())
@@ -225,6 +230,18 @@ const envSchema = z
         'SUPABASE_JWT_SECRET',
         'HS256 shared-secret verification is not allowed in production; use Supabase asymmetric signing keys (JWKS)',
       );
+    }
+
+    if (env.MCP_OAUTH_ENABLED) {
+      if (env.DISABLE_AUTH) {
+        fail('MCP_OAUTH_ENABLED', 'needs real authentication (DISABLE_AUTH=false)');
+      }
+      if (!env.SUPABASE_URL) {
+        fail(
+          'MCP_OAUTH_ENABLED',
+          'needs SUPABASE_URL: Supabase Auth is the authorization server',
+        );
+      }
     }
 
     // --- Secrets at rest ---------------------------------------------------

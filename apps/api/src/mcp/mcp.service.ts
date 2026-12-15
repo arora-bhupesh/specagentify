@@ -11,7 +11,7 @@ import {
   McpError,
 } from '@modelcontextprotocol/sdk/types.js';
 import type { Response } from 'express';
-import type { ApiKeyPrincipal } from '../auth/principal';
+import { type AgentPrincipal, agentKey } from '../auth/principal';
 import { AppException } from '../common/errors/app-exception';
 import type { AppEnv } from '../config/env';
 import { ExecutionService } from '../execution/execution.service';
@@ -69,6 +69,11 @@ export function decodeCursor(raw: string): Cursor | null {
  * Streamable HTTP transport (JSON responses) per HTTP request — the SDK's
  * stateless pattern. The expensive part, the tool list, is cached.
  */
+/** How messages name the agent's credential. */
+function credentialLabel(principal: AgentPrincipal): string {
+  return principal.kind === 'apiKey' ? 'API key' : 'connection';
+}
+
 @Injectable()
 export class McpService {
   private readonly logger = new Logger(McpService.name);
@@ -144,7 +149,7 @@ export class McpService {
   }
 
   private async listTools(
-    principal: ApiKeyPrincipal,
+    principal: AgentPrincipal,
     project: McpProject,
     toolset: McpToolset | undefined,
     cursor: string | undefined,
@@ -152,7 +157,7 @@ export class McpService {
     if (!principal.capabilities.includes('mcp:tools:list')) {
       throw new McpError(
         ErrorCode.InvalidRequest,
-        'This API key lacks the mcp:tools:list capability',
+        `This ${credentialLabel(principal)} lacks the mcp:tools:list capability`,
       );
     }
     const registry = await this.registryOf(project);
@@ -195,7 +200,7 @@ export class McpService {
   }
 
   private async callTool(
-    principal: ApiKeyPrincipal,
+    principal: AgentPrincipal,
     project: McpProject,
     toolset: McpToolset | undefined,
     name: string,
@@ -212,14 +217,14 @@ export class McpService {
       throw unknownTool(name);
     }
     const retryAfterMs = this.toolLimiter.hit(
-      `${principal.keyId}|${tool.id}`,
+      `${agentKey(principal)}|${tool.id}`,
       this.toolLimit,
     );
     if (retryAfterMs !== undefined) {
       return errorResult(
         {
           code: 'RATE_LIMITED',
-          message: `Too many calls of this tool with this API key (limit ${this.toolLimit} per minute)`,
+          message: `Too many calls of this tool with this ${credentialLabel(principal)} (limit ${this.toolLimit} per minute)`,
           details: { retryAfterMs },
         },
         this.maxChars,

@@ -138,6 +138,17 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       })
       .expect(201);
 
+    // An app the victim connected with OAuth (S19).
+    const victimGrant = await victim
+      .post('/mcp-grants')
+      .send({
+        clientId: 'victim-client',
+        clientName: 'Victim app',
+        projectId: sharedProject.id,
+        access: 'read',
+      })
+      .expect(201);
+
     // Personal workspaces refuse invites; seed one directly to attack.
     const victimInvite = await prisma.workspaceInvite.create({
       data: {
@@ -169,6 +180,7 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       toolsetSlug: 'victim-set',
       policyId: victimPolicy.body.id,
       hookId: victimHook.body.id,
+      mcpGrantId: victimGrant.body.id,
     };
   });
 
@@ -270,6 +282,19 @@ describe('Tenant isolation (generated from the route inventory)', () => {
         revokedAt: null,
         rotatedToId: null,
       }),
+    ]);
+    expect(
+      await prisma.mcpGrant.findMany({
+        where: { workspaceId: fixtures.workspaceId },
+        select: { id: true, clientId: true, capabilities: true, revokedAt: true },
+      }),
+    ).toEqual([
+      {
+        id: fixtures.mcpGrantId,
+        clientId: 'victim-client',
+        capabilities: ['mcp:tools:list', 'mcp:tools:call:read'],
+        revokedAt: null,
+      },
     ]);
     expect(
       await prisma.toolset.findMany({

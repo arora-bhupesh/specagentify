@@ -40,6 +40,8 @@ export const auditActions = [
   'apikey.rotated',
   'apikey.revoked',
   'apikey.deleted',
+  'mcp_grant.created',
+  'mcp_grant.revoked',
   'activity.exported',
   'toolset.created',
   'toolset.updated',

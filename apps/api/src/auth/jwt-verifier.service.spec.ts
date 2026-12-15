@@ -182,6 +182,52 @@ describe('JwtVerifierService (JWKS mode)', () => {
   });
 });
 
+describe('JwtVerifierService: MCP client tokens (S19)', () => {
+  const clientClaims = { ...validClaims, client_id: 'client-123' };
+
+  it('refuses a client token on the user API', async () => {
+    const service = new JwtVerifierService(jwks);
+    await expectUnauthenticated(service, await sign(clientClaims));
+  });
+
+  it('maps a client token to the user and client', async () => {
+    const service = new JwtVerifierService(jwks);
+    const verified = await service.verifyAgentToken(await sign(clientClaims));
+    expect(verified).toMatchObject({
+      userId: USER_ID,
+      clientId: 'client-123',
+      aal: 'aal2',
+    });
+    expect(verified.expiresAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("refuses a person's session where a client token is required", async () => {
+    const service = new JwtVerifierService(jwks);
+    await expect(
+      service.verifyAgentToken(await sign(validClaims)),
+    ).rejects.toMatchObject({
+      name: 'AgentTokenRejected',
+      reason: 'TOKEN_CLIENT_REQUIRED',
+    });
+  });
+
+  it.each([
+    ['another issuer', { iss: 'https://project-b.supabase.co/auth/v1' }, {}],
+    ['another audience', { aud: 'https://elsewhere.example/mcp' }, {}],
+    ['a non-uuid subject', { sub: 'not-a-uuid' }, {}],
+    ['an oversized client id', { client_id: 'x'.repeat(256) }, {}],
+    ['an unknown key', {}, { kid: 'other' }],
+    ['an expired token', {}, { expiresIn: Math.floor(Date.now() / 1000) - 120 }],
+  ])('refuses a client token with %s', async (_label, claims, options) => {
+    const service = new JwtVerifierService(jwks);
+    const key = (options as { kid?: string }).kid ? otherEs256.privateKey : undefined;
+    const token = await sign({ ...clientClaims, ...claims }, { ...options, key });
+    await expect(service.verifyAgentToken(token)).rejects.toMatchObject({
+      name: 'AgentTokenRejected',
+    });
+  });
+});
+
 describe('JwtVerifierService (HS256 local mode)', () => {
   const secret = 'local-dev-secret-local-dev-secret';
   const config = buildJwtVerificationConfig({

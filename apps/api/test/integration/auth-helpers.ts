@@ -1,15 +1,63 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
-import { SignJWT } from 'jose';
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
+import type { JwtVerificationConfig } from '../../src/auth/jwt-verifier.service';
 import request from 'supertest';
 
 // Throwaway HS256 key used only by in-process test apps.
 const SECRET = 'integration-hs256-secret-integration-hs256'; // gitleaks:allow
 
+type PrivateKey = Awaited<ReturnType<typeof generateKeyPair>>['privateKey'];
+
+type Signing = {
+  key: PrivateKey | Uint8Array;
+  alg: string;
+  kid?: string;
+  issuer?: string;
+};
+
+let signing: Signing = { key: new TextEncoder().encode(SECRET), alg: 'HS256' };
+
 /** Switch the next `createTestApp()` to real JWT verification (HS256 dev mode). */
 export function useHs256Auth(): void {
   process.env.DISABLE_AUTH = 'false';
   process.env.SUPABASE_JWT_SECRET = SECRET;
+}
+
+export const TEST_SUPABASE_URL = 'https://test-project.supabase.co';
+export const TEST_ISSUER = `${TEST_SUPABASE_URL}/auth/v1`;
+
+/**
+ * Production-shaped verification: ES256 with a pinned issuer, from a JWKS
+ * held in memory. Override `JWT_VERIFICATION_CONFIG` with the returned config
+ * (Supabase's JWKS URL is never fetched); tokens from `tokenFor` are signed to
+ * match. `otherKey` signs tokens the server must not trust.
+ */
+export async function useLocalJwksAuth(): Promise<{
+  config: JwtVerificationConfig;
+  otherKey: PrivateKey;
+}> {
+  process.env.DISABLE_AUTH = 'false';
+  process.env.SUPABASE_URL = TEST_SUPABASE_URL;
+  process.env.SUPABASE_JWT_SECRET = '';
+  const pair = await generateKeyPair('ES256');
+  const other = await generateKeyPair('ES256');
+  const jwk = { ...(await exportJWK(pair.publicKey)), kid: 'test-key', alg: 'ES256' };
+  signing = {
+    key: pair.privateKey,
+    alg: 'ES256',
+    kid: 'test-key',
+    issuer: TEST_ISSUER,
+  };
+  return {
+    config: {
+      mode: 'jwks',
+      issuer: TEST_ISSUER,
+      audience: 'authenticated',
+      keys: createLocalJWKSet({ keys: [jwk] }),
+    },
+    otherKey: other.privateKey,
+  };
 }
 
 export type TestUser = { id: string; email: string; name: string };
@@ -24,18 +72,23 @@ export async function tokenFor(
   user: TestUser,
   claims: Record<string, unknown> = {},
   expiresAt: number | string = '10m',
+  key: Signing['key'] = signing.key,
 ): Promise<string> {
-  return new SignJWT({
+  const jwt = new SignJWT({
     email: user.email,
     aud: 'authenticated',
     user_metadata: { display_name: user.name },
+    ...(signing.issuer ? { iss: signing.issuer } : {}),
     ...claims,
   })
-    .setProtectedHeader({ alg: 'HS256' })
+    .setProtectedHeader({
+      alg: signing.alg,
+      ...(signing.kid ? { kid: signing.kid } : {}),
+    })
     .setSubject(user.id)
     .setIssuedAt()
-    .setExpirationTime(expiresAt)
-    .sign(new TextEncoder().encode(SECRET));
+    .setExpirationTime(expiresAt);
+  return jwt.sign(key);
 }
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
