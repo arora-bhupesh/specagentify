@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ActivityModule } from './activity/activity.module';
 import { ApiKeysModule } from './api-keys/api-keys.module';
 import { McpGrantsModule } from './mcp-grants/mcp-grants.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { AuditLogModule } from './audit/audit-log.module';
 import { AuditModule } from './audit/audit.module';
 import { ExecutionModule } from './execution/execution.module';
@@ -64,6 +65,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     UpstreamAuthModule,
     ApiKeysModule,
     McpGrantsModule,
+    NotificationsModule,
     ExecutionModule,
     McpModule,
     ActivityModule,

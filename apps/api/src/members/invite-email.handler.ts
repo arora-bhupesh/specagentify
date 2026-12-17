@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { roleLabels } from '@specagentify/shared';
 import { SecretBoxService } from '../common/crypto/secret-box.service';
+import { quoted } from '../common/text/quoted';
 import type { AppEnv } from '../config/env';
 import { JobHandler, type JobContext } from '../jobs/job-handler.decorator';
 import { PrismaService } from '../prisma/prisma.service';
@@ -9,17 +10,6 @@ import { EMAIL_SENDER, type EmailSender } from './email-sender';
 import { inviteEmailJob } from './invite-email.job';
 import { inviteTokenAad, inviteUrl } from './invite-token';
 import { publicWebUrl } from './web-url';
-
-/** Workspace and inviter names are user-controlled: quoted and capped. */
-function quoted(value: string, max = 80): string {
-  const clean = Array.from(value, (ch) => {
-    const code = ch.codePointAt(0)!;
-    return code < 0x20 || code === 0x7f ? ' ' : ch;
-  })
-    .join('')
-    .trim();
-  return `“${clean.length > max ? `${clean.slice(0, max - 1)}…` : clean}”`;
-}
 
 @Injectable()
 @JobHandler(inviteEmailJob)

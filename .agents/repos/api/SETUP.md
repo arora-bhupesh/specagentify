@@ -371,6 +371,38 @@ API keys and the metadata URL returns 404.
 
 **Escape hatch:** after an admin revokes a grant, the person signs the app out under Account → Security, then connects it again.
 
+## Notifications (S21) — `src/notifications/`
+
+- **Two channels.** Alerts always show under the bell. Email is a per-person
+  choice per type (`NotificationPreference`, not per workspace), with
+  defaults in `notificationTypeInfo`.
+- **Emit in the source's transaction.** Call
+  `NotificationsService.emit(tx, event)`. Recipients come from the role
+  matrix (`recipientPermission`), and an emit with nobody to tell returns 0
+  instead of throwing.
+- **Dedupe.** The unique `(userId, workspaceId, dedupeKey)` drops repeats.
+  Choose the key to set the cadence: `<type>:<target>:<UTC hour>` gives at
+  most once per hour.
+- **Email.** One `notifications.alert-email.v1` job per notification. The
+  handler re-checks membership, role, email preference and that the workspace
+  is live right before sending, then sets `emailedAt`.
+- **Scan.** The worker's `notifications.scan` runs every 15 minutes. It
+  covers keys expiring in 7 days and in 1 day (skipping revoked keys and the
+  old key of a rotation), and error-rate spikes (at least 20 calls in 15
+  minutes with at least 25 % failing).
+- **Never put upstream error text, request or response data, or secrets in a
+  notification.** Templates take ids, slugs, names and counts.
+  `redactSensitive` runs last as a safety net.
+
+Adding a type:
+
+1. Add it to `notificationTypes` and `notificationTypeInfo` in shared.
+2. Add a `NotificationEvent` member and its template, recipient permission
+   and dedupe key in `notification-templates.ts`.
+3. Call `emit` from the source, inside its transaction, or from the scan.
+4. Add an integration test that checks recipients, dedupe and that no secrets
+   appear.
+
 ## Container
 
 `apps/api/Dockerfile` builds a production image: non-root `node` user,

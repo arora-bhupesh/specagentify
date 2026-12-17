@@ -129,6 +129,22 @@ specagentify/
 - **Web:** `apps/web/src/features/api-keys/` (create, show-once, rotate,
   revoke).
 
+## Notifications (S21)
+
+- **API:** `apps/api/src/notifications/`:
+  - `NotificationsService.emit(tx, event)` and `notification-templates.ts`
+    (recipients, content, dedupe);
+  - `NotificationScanService` (expiring keys, error spikes; run by the
+    scheduler);
+  - `NotificationEmailHandler` (worker);
+  - inbox and preference routes.
+- **Shared:** `packages/shared/src/notifications/notification.schema.ts`.
+- **Web:** `apps/web/src/features/notifications/`:
+  - the bell in the sidebar;
+  - `/account/notifications`.
+
+  `WorkspaceProvider` honours `?workspace=<id>`, which alert emails use.
+
 ## MCP OAuth for clients (S19)
 
 - **API:** `apps/api/src/mcp-grants/` (`McpGrantsService.authenticate()` for

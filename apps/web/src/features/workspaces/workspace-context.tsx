@@ -10,9 +10,11 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ErrorState } from '@/components/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/auth-context';
@@ -68,11 +70,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // `?workspace=<id>` (links in alert emails) opens that workspace once.
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('workspace');
 
   const session = sessionQuery.data;
   const workspace = useMemo(() => {
     if (!session) return undefined;
     const candidates = [
+      requested,
       selectedId,
       readRemembered(session.user.id),
       session.defaultWorkspaceId,
@@ -82,7 +88,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (match) return match;
     }
     return session.workspaces[0];
-  }, [session, selectedId]);
+  }, [session, selectedId, requested]);
 
   const switchWorkspace = useCallback(
     (workspaceId: string) => {
@@ -99,6 +105,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     },
     [session, queryClient],
   );
+
+  useEffect(() => {
+    if (!session || !requested) return;
+    if (session.workspaces.some((w) => w.id === requested)) switchWorkspace(requested);
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete('workspace');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [session, requested, switchWorkspace, setParams]);
 
   const value = useMemo<WorkspaceState | null>(
     () =>

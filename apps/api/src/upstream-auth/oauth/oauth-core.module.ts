@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NotificationsCoreModule } from '../../notifications/notifications-core.module';
 import { OAuthRefreshService } from './oauth-refresh.service';
 import { OAuthTokenService } from './oauth-token.service';
 
@@ -8,6 +9,7 @@ import { OAuthTokenService } from './oauth-token.service';
  * `NetModule` and `AuditModule`.
  */
 @Module({
+  imports: [NotificationsCoreModule],
   providers: [OAuthTokenService, OAuthRefreshService],
   exports: [OAuthTokenService, OAuthRefreshService],
 })

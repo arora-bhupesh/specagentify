@@ -504,3 +504,21 @@ export {
   type SecurityEventList,
   type UpdateMemberInput,
 } from './members/member.schema';
+
+export {
+  isAppPath,
+  type NotificationPreferences,
+  type NotificationPreferenceView,
+  type NotificationType,
+  type NotificationView,
+  type UpdateNotificationPreference,
+  notificationPreferenceSchema,
+  notificationPreferencesSchema,
+  notificationSchema,
+  notificationTypeInfo,
+  notificationTypes,
+  notificationTypeSchema,
+  UNREAD_COUNT_CAP,
+  unreadCountSchema,
+  updateNotificationPreferenceSchema,
+} from './notifications/notification.schema';

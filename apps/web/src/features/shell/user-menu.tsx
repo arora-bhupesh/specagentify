@@ -1,4 +1,4 @@
-import { LogOut, Monitor, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { Bell, LogOut, Monitor, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import {
@@ -57,6 +57,11 @@ export function UserMenu() {
         <DropdownMenuItem asChild>
           <Link to="/account/security">
             <ShieldCheck aria-hidden /> Account security
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/account/notifications">
+            <Bell aria-hidden /> Notifications
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
