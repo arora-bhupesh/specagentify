@@ -403,6 +403,35 @@ Adding a type:
 4. Add an integration test that checks recipients, dedupe and that no secrets
    appear.
 
+## AI suggestions (S15) — `src/enrichment/`
+
+- **On or off.** On exactly when `LLM_API_KEY` is set (API and worker need the
+  same `LLM_*` values) and the workspace opted in (`aiEnrichment`, Owner only).
+  `aiAllowed` fails closed.
+- **One job, many tools.** `enrichment.tools.v1` takes up to 300 tool ids and
+  makes one model call per tool. After 15 minutes it queues the rest as a new
+  operation. A retry skips finished tools.
+- **Never pay twice.** `Tool.enrichedWith` (`<prompt version>|<model>`) marks a
+  tool as done, also after an unusable answer. A changed definition clears it,
+  and so does choosing the tool by hand. Bump `PROMPT_VERSION` when the prompt
+  or the output schema changes.
+- **Layers.** Values go to `Tool.enrichment`, never to `overrides`. `findGaps`
+  decides what may be asked; everything that writes a field re-checks it under
+  the lock.
+- **Lock order.** Call `lockProject` first, then touch tools. Every path that
+  writes tools does this, so they can't deadlock.
+- **Versions.** Accepting bumps `Project.policyVersion` (MCP clients reload),
+  not `toolsVersion` or `Tool.version`, so open import previews and editors
+  stay valid.
+- **Before any safety check on a new definition, call `pruneEnrichment`.**
+  Otherwise AI text could hide poisoned spec text from the check.
+- **Model text is untrusted.** `buildSuggestions` runs it through the same lint
+  as spec text. Spec text goes to the model escaped, inside `<tool_definition>`.
+- **Budget.** The sum of tokens of this UTC month's `SCHEMA_ENRICHMENT`
+  operations. Counters start NULL, so add to them with `COALESCE`.
+- **Tests never call a provider.** Override `LLM_CLIENT`, or pass `fetch` to a
+  client.
+
 ## Container
 
 `apps/api/Dockerfile` builds a production image: non-root `node` user,

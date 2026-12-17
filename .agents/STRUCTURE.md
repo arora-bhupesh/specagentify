@@ -129,6 +129,18 @@ specagentify/
 - **Web:** `apps/web/src/features/api-keys/` (create, show-once, rotate,
   revoke).
 
+## AI suggestions (S15)
+
+- **API:** `apps/api/src/enrichment/`:
+  - `llm/` (the `LLM_CLIENT` port, Anthropic and OpenAI clients, prices);
+  - pure units `layer.ts` (gaps, AI layer, pruning), `prompt.ts`,
+    `suggestions.ts`;
+  - `EnrichmentStarter` (opt-in, budget, queueing; used by the import),
+    `EnrichmentService` (routes), `EnrichToolsHandler` (worker).
+- **Shared:** `packages/shared/src/enrichment/enrichment.schema.ts`.
+- **Web:** `apps/web/src/features/enrichment/` (Suggestions tab, tool page
+  section, run dialog); the opt-in is on workspace settings.
+
 ## Notifications (S21)
 
 - **API:** `apps/api/src/notifications/`:

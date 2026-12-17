@@ -286,3 +286,23 @@ describe('S18 email and web URL', () => {
     );
   });
 });
+
+describe('AI suggestions (S15)', () => {
+  const ai = { ...prodBase, LLM_API_KEY: 'k' };
+
+  it('is optional, and Anthropic needs only a key', () => {
+    expect(problemsOf(prodBase)).toEqual([]);
+    expect(problemsOf({ ...prodBase, LLM_PROVIDER: 'openai-compatible' })).toEqual([]);
+    expect(problemsOf(ai)).toEqual([]);
+  });
+
+  it.each([
+    [{ LLM_PROVIDER: 'openai' }, /LLM_MODEL/],
+    [{ LLM_PROVIDER: 'openai-compatible', LLM_MODEL: 'm' }, /LLM_BASE_URL/],
+    [{ LLM_BASE_URL: 'http://llm.internal' }, /https/],
+    [{ OPERATIONS_RETENTION_DAYS: '30' }, /OPERATIONS_RETENTION_DAYS/],
+    [{ LLM_PROVIDER: 'other' }, /LLM_PROVIDER/],
+  ])('rejects %j', (extra, problem) => {
+    expect(problemsOf({ ...ai, ...extra }).join()).toMatch(problem);
+  });
+});

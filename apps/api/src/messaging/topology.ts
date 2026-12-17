@@ -26,7 +26,8 @@ export type QueueType = 'classic' | 'quorum';
 /** Unacked messages per consumer (04 §3). */
 export const PREFETCH: Readonly<Record<JobQueue, number>> = {
   import: 2,
-  enrichment: 4,
+  // Each job already makes several model calls at once.
+  enrichment: 2,
   maintenance: 5,
   notifications: 5,
 };

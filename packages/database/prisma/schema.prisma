@@ -63,6 +63,7 @@ model Workspace {
   toolsetTools          ToolsetTool[]
   policies              Policy[]
   hooks                 Hook[]
+  proposals             EnrichmentProposal[]
   invites               WorkspaceInvite[]
 }
 
@@ -245,6 +246,39 @@ enum OperationStatus {
 
 /// Ledger row for one background job (S04). Tenant-owned. The broker message
 /// only carries `{ operationId, workspaceId, attempt }`; job data lives here.
+enum ProposalStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  /// The tool or the field changed; it can't be applied any more.
+  STALE
+}
+
+/// One AI suggestion for one field of one tool (S15).
+model EnrichmentProposal {
+  id          String         @id @default(uuid()) @db.Uuid
+  workspaceId String         @db.Uuid
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId   String         @db.Uuid
+  toolId      String         @db.Uuid
+  tool        Tool           @relation(fields: [toolId, projectId], references: [id, projectId], onDelete: Cascade)
+  /// `description`, `examples`, `argDescriptions.<argument>`, …
+  field       String         @db.VarChar(200)
+  before      Json?
+  after       Json
+  status      ProposalStatus @default(PENDING)
+  scoreGain   Int            @default(0)
+  model       String         @db.VarChar(100)
+  operationId String?        @db.Uuid
+  decidedById String?        @db.Uuid
+  decidedAt   DateTime?
+  createdAt   DateTime       @default(now())
+
+  @@index([workspaceId])
+  @@index([projectId, status, createdAt, id])
+  @@index([toolId, status])
+}
+
 model Operation {
   id               String          @id @default(uuid()) @db.Uuid
   workspaceId      String          @db.Uuid
@@ -367,6 +401,9 @@ model Tool {
   /// The builder input of a MANUAL tool (S06); `base` is generated from it.
   manualDefinition     Json?
   enrichmentState      EnrichmentState @default(NONE)
+  /// `<prompt version>|<model>` of the last AI pass over this definition (S15);
+  /// cleared when the definition changes.
+  enrichedWith         String?         @db.VarChar(120)
   enabled              Boolean         @default(true)
   /// Set when the operation vanished from the spec; the tool is kept, disabled.
   removedFromSpecAt    DateTime?
@@ -384,6 +421,7 @@ model Tool {
   toolsets     ToolsetTool[]
   policies     Policy[]
   hooks        Hook[]
+  proposals    EnrichmentProposal[]
 
   @@unique([projectId, sourceOperationRef])
   @@unique([projectId, canonicalName])

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 /**
  * Tenant-isolation registry. Every workspace-scoped route (`@RequirePermission`)
  * must have a case here; the harness fails when one is missing. Each story
@@ -568,6 +570,33 @@ export const isolationCases: IsolationCase[] = [
     route: '/projects/:slug/toolsets/:toolsetSlug',
     url: (f) => `/projects/${f.sharedSlug}/toolsets/${f.toolsetSlug}`,
     fromOwnWorkspace: true,
+  },
+  // AI suggestions (S15)
+  {
+    method: 'GET',
+    route: '/projects/:slug/enrichment',
+    url: (f) => `/projects/${f.sharedSlug}/enrichment`,
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/enrichment/runs',
+    url: (f) => `/projects/${f.sharedSlug}/enrichment/runs`,
+    body: (f) => ({ toolIds: [f.toolId] }),
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'GET',
+    route: '/projects/:slug/enrichment/proposals',
+    url: (f) => `/projects/${f.sharedSlug}/enrichment/proposals`,
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/enrichment/proposals/decide',
+    url: (f) => `/projects/${f.sharedSlug}/enrichment/proposals/decide`,
+    body: () => ({ ids: [randomUUID()], decision: 'accept' }),
+    fromOwnWorkspace: false,
   },
   // Policies (S13)
   {

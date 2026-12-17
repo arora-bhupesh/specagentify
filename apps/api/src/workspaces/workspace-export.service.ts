@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { WorkspaceContext } from '../authz/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
-import { requiresMfa } from './workspace-resolver.service';
+import { aiAllowed, requiresMfa } from './workspace-settings';
 
 export const WORKSPACE_EXPORT_FORMAT = 'specagentify.workspace-export.v1';
 
@@ -69,7 +69,10 @@ export class WorkspaceExportService {
       workspace: {
         name: workspace.name,
         slug: workspace.slug,
-        settings: { requireMfa: requiresMfa(workspace.settings) },
+        settings: {
+          requireMfa: requiresMfa(workspace.settings),
+          aiEnrichment: aiAllowed(workspace.settings),
+        },
       },
       policies,
       hooks,

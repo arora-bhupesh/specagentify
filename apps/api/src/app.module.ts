@@ -36,6 +36,7 @@ import { ObservabilityModule } from './observability/observability.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProjectsModule } from './projects/projects.module';
 import { StorageModule } from './storage/storage.module';
+import { EnrichmentModule } from './enrichment/enrichment.module';
 import { ToolsModule } from './tools/tools.module';
 import { UpstreamAuthModule } from './upstream-auth/upstream-auth.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
@@ -62,6 +63,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     OperationsModule,
     ImportsModule,
     ToolsModule,
+    EnrichmentModule,
     UpstreamAuthModule,
     ApiKeysModule,
     McpGrantsModule,

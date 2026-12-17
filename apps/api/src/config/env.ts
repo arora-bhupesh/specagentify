@@ -192,6 +192,23 @@ const envSchema = z
     /** Worker health endpoint (`/api/health/live|ready`). */
     WORKER_PORT: positiveInt(3002),
 
+    // AI suggestions (S15). Off unless LLM_API_KEY is set.
+    LLM_PROVIDER: z
+      .preprocess(
+        blankToUndefined,
+        z.enum(['anthropic', 'openai', 'openai-compatible']).optional(),
+      )
+      .transform((v) => v ?? 'anthropic'),
+    /** A secret: never log it. */
+    LLM_API_KEY: optionalString(),
+    LLM_MODEL: optionalString(),
+    LLM_MODEL_QUALITY: optionalString(),
+    LLM_BASE_URL: optionalUrl(),
+    /** Parallel model calls inside one job. */
+    LLM_MAX_CONCURRENCY: positiveInt(4),
+    /** Tokens per workspace per UTC month. */
+    LLM_MONTHLY_TOKEN_BUDGET: positiveInt(2_000_000),
+
     // Observability (all optional; disabled when unset)
     OTEL_EXPORTER_OTLP_ENDPOINT: optionalUrl(),
     OTEL_SERVICE_NAME: optionalString().transform((v) => v ?? 'specagentify-api'),
@@ -312,6 +329,30 @@ const envSchema = z
       if (!env.EMAIL_FROM) fail('EMAIL_FROM', 'is required when EMAIL_PROVIDER=resend');
       if (!keys) {
         fail('SECRETS_ENCRYPTION_KEYS', 'is required when EMAIL_PROVIDER=resend');
+      }
+    }
+
+    // --- AI --------------------------------------------------------------------
+    if (env.LLM_API_KEY) {
+      if (env.LLM_PROVIDER !== 'anthropic' && !env.LLM_MODEL) {
+        fail('LLM_MODEL', `is required when LLM_PROVIDER=${env.LLM_PROVIDER}`);
+      }
+      if (env.LLM_PROVIDER === 'openai-compatible' && !env.LLM_BASE_URL) {
+        fail('LLM_BASE_URL', 'is required when LLM_PROVIDER=openai-compatible');
+      }
+      if (
+        isProduction &&
+        env.LLM_BASE_URL &&
+        !env.LLM_BASE_URL.startsWith('https://')
+      ) {
+        fail('LLM_BASE_URL', 'must use https:// when NODE_ENV=production');
+      }
+      // The monthly budget is a sum over operations.
+      if (env.OPERATIONS_RETENTION_DAYS < 31) {
+        fail(
+          'OPERATIONS_RETENTION_DAYS',
+          'must be at least 31 when LLM_API_KEY is set',
+        );
       }
     }
     if (isProduction && env.OUTBOUND_ALLOW_PRIVATE) {

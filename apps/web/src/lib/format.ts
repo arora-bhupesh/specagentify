@@ -40,3 +40,10 @@ export function formatDuration(ms: number): string {
   const rest = minutes % 60;
   return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
+
+/** Millionths of a dollar: "$1.20", "less than $0.01". */
+export function formatMicroUsd(microUsd: number): string {
+  return microUsd > 0 && microUsd < 10_000
+    ? 'less than $0.01'
+    : `$${(microUsd / 1_000_000).toFixed(2)}`;
+}

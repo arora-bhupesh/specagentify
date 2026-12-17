@@ -8,6 +8,7 @@ export {
   OperationType,
   PolicyKind,
   PolicyScope,
+  ProposalStatus,
   ToolSource,
   UpstreamAuthType,
   Prisma,
@@ -17,6 +18,7 @@ export {
 export type {
   ApiKey,
   ApiKeyProject,
+  EnrichmentProposal,
   Notification,
   NotificationPreference,
   ToolInvocation,

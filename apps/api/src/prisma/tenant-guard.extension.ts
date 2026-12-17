@@ -21,6 +21,7 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   'Hook',
   'WorkspaceInvite',
   'Notification',
+  'EnrichmentProposal',
 ]);
 
 /** Thrown when a query on a tenant model is not scoped to a workspace. */

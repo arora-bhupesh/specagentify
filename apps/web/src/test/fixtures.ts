@@ -21,7 +21,7 @@ export function workspaceView(
     personal: true,
     role,
     permissions: permissionsFor(role) as Permission[],
-    settings: { requireMfa: false },
+    settings: { requireMfa: false, aiEnrichment: false },
     version: 1,
     createdAt: '2026-12-01T10:00:00.000Z',
     ...overrides,
@@ -46,6 +46,7 @@ export function session(role: WorkspaceRole = 'OWNER'): Session {
     ],
     defaultWorkspaceId: WORKSPACE_ID,
     aal: 'aal1',
+    aiProvider: null,
   };
 }
 
@@ -74,6 +75,7 @@ export function projectDetail(overrides: Partial<ProjectDetail> = {}): ProjectDe
       payloadCapKb: 64,
       redactPaths: [],
       encryptPayloads: false,
+      autoAcceptEnrichment: 'descriptions',
     },
     version: 1,
     createdAt: '2026-12-01T10:00:00.000Z',

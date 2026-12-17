@@ -120,6 +120,8 @@ export function toToolSummary(row: ToolRow): ToolSummary {
     readOnly: READ_METHODS.includes(row.method),
     reviewRequired: row.reviewRequired,
     qualityScore: row.qualityScore,
+    // Counted by the callers that show it.
+    pendingSuggestions: 0,
     version: row.version,
     updatedAt: row.updatedAt.toISOString(),
   };

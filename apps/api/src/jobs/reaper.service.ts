@@ -10,6 +10,12 @@ import {
 
 const BATCH = 100;
 
+/**
+ * AI runs take minutes each, so one can wait behind others for hours without
+ * being lost. Its message gets this many times longer.
+ */
+const SLOW_QUEUE_FACTOR = 12;
+
 const WORKER_LOST: ClassifiedError = {
   retryable: true,
   code: 'WORKER_LOST',
@@ -72,7 +78,8 @@ export class ReaperService {
           SELECT 1 FROM "OutboxMessage" m
           WHERE m."operationId" = o."id"
             AND (m."sentAt" IS NULL
-              OR m."sentAt" > timezone('UTC', now()) - ${this.timings.lostQueuedMs}::int * interval '1 millisecond')
+              OR m."sentAt" > timezone('UTC', now()) - ${this.timings.lostQueuedMs}::int * interval '1 millisecond'
+                * (CASE WHEN o."type" = 'SCHEMA_ENRICHMENT' THEN ${SLOW_QUEUE_FACTOR}::int ELSE 1 END))
         )
       ORDER BY o."queuedAt"
       LIMIT ${BATCH}`;

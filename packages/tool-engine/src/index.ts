@@ -19,6 +19,11 @@ export {
   type OverrideLayer,
 } from './effective/resolve-effective-tool';
 export { renderToolDescription } from './description/render';
+export {
+  descriptionSentence,
+  hasWeakDescription,
+  withDescriptionSentence,
+} from './description/structured';
 export { compactDescription } from './description/wire-compact';
 export { toWireName } from './naming/wire-name';
 export { uniqueCanonicalName } from './naming/canonical-name';
@@ -36,6 +41,7 @@ export {
   type McpToolAnnotations,
 } from './safety/annotations';
 export {
+  LINT_PENALTY,
   lintTool,
   lintProject,
   textSecurityFindings,

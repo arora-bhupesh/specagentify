@@ -21,6 +21,7 @@ export type OperationFilters = {
   type?: OperationType;
   status?: OperationStatus;
   deadLettered?: boolean;
+  projectSlug?: string;
 };
 
 /** Poll while anything shown is still queued or running (03 UX principle 6). */
@@ -39,7 +40,11 @@ const operationPageSchema = pageSchema(operationSchema);
 const anyActive = (operations: Operation[]): boolean =>
   operations.some((operation) => isOperationActive(operation.status));
 
-export function useOperations(filters: OperationFilters) {
+export function useOperations(
+  filters: OperationFilters,
+  /** Keep checking for new operations this often while none is active. */
+  idlePollMs: number | false = false,
+) {
   const workspaceId = useWorkspace().workspace.id;
   return useInfiniteQuery({
     queryKey: operationKeys.list(workspaceId, filters),
@@ -49,6 +54,7 @@ export function useOperations(filters: OperationFilters) {
       if (filters.type) params.set('type', filters.type);
       if (filters.status) params.set('status', filters.status);
       if (filters.deadLettered) params.set('deadLettered', 'true');
+      if (filters.projectSlug) params.set('projectSlug', filters.projectSlug);
       if (pageParam) params.set('cursor', pageParam);
       return operationPageSchema.parse(
         await apiFetch(`/operations?${params.toString()}`, { workspaceId, signal }),
@@ -58,7 +64,7 @@ export function useOperations(filters: OperationFilters) {
     refetchInterval: (query) =>
       anyActive(query.state.data?.pages.flatMap((page) => page.items) ?? [])
         ? ACTIVE_POLL_MS
-        : false,
+        : idlePollMs,
   });
 }
 

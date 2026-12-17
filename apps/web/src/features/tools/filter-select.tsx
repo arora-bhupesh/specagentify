@@ -1,4 +1,4 @@
-const selectClass =
+export const selectClass =
   'h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export function FilterSelect({

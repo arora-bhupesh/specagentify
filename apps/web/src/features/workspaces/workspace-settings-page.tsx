@@ -3,6 +3,7 @@ import {
   permissionDeniedReason,
   roleLabels,
   workspaceNameSchema,
+  type WorkspaceSettings,
   workspaceSchema,
 } from '@specagentify/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -22,6 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/features/auth/auth-context';
+import { providerLabel } from '@/features/enrichment/labels';
 import { downloadWorkspaceExport } from '@/features/members/api';
 import { apiFetch, isApiError } from '@/lib/api-client';
 import { describeError } from '@/lib/error-actions';
@@ -162,6 +164,7 @@ export function WorkspaceSettingsPage() {
           </Link>
         </div>
         <SecurityCard />
+        <AiCard />
         <DangerZone />
       </div>
       {guard}
@@ -169,24 +172,94 @@ export function WorkspaceSettingsPage() {
   );
 }
 
+/** Changes only the settings passed in. */
+function useUpdateSettings() {
+  const { workspace, session } = useWorkspace();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (settings: Partial<WorkspaceSettings>) =>
+      workspaceSchema.parse(
+        await apiFetch(`/workspaces/${workspace.id}`, {
+          method: 'PATCH',
+          body: { version: workspace.version, settings },
+        }),
+      ),
+    onError: (error) => {
+      const described = describeError(error);
+      toast.error(described.title, { description: described.description });
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: sessionQueryKey(session.user.id) }),
+  });
+}
+
+function AiCard() {
+  const { workspace, session } = useWorkspace();
+  const canManage = usePermission('workspace:manage');
+  const switchId = useId();
+  const update = useUpdateSettings();
+  const enabled = workspace.settings.aiEnrichment;
+  const blockedReason = !canManage
+    ? permissionDeniedReason('workspace:manage')
+    : !session.aiProvider && !enabled
+      ? 'This server has no AI provider. Whoever runs the server can add one.'
+      : null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle as="h2" className="text-base">
+          AI suggestions
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-2">
+            <Label htmlFor={switchId}>Suggest better tool descriptions with AI</Label>
+            <p id={`${switchId}-help`} className="text-muted-foreground">
+              Sends tool definitions (names, paths, arguments and descriptions) to{' '}
+              {session.aiProvider
+                ? providerLabel(session.aiProvider)
+                : 'the server’s AI provider'}
+              , after each import and when someone asks. Credentials, call data and
+              member details are never sent.
+            </p>
+          </div>
+          <Switch
+            id={switchId}
+            aria-describedby={`${switchId}-help`}
+            checked={enabled}
+            disabled={blockedReason !== null || update.isPending}
+            onCheckedChange={(checked) =>
+              update.mutate(
+                { aiEnrichment: checked },
+                {
+                  onSuccess: () =>
+                    toast.success(
+                      checked ? 'AI suggestions are on' : 'AI suggestions are off',
+                    ),
+                },
+              )
+            }
+          />
+        </div>
+        {blockedReason && (
+          <p className="rounded-md bg-muted px-3 py-2 text-muted-foreground">
+            {blockedReason}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function SecurityCard() {
   const { workspace, session } = useWorkspace();
   const { authDisabled } = useAuth();
   const canManage = usePermission('workspace:manage');
-  const queryClient = useQueryClient();
   const switchId = useId();
   const verified = session.aal === 'aal2' || authDisabled;
-  const update = useMutation({
-    mutationFn: async (requireMfa: boolean) =>
-      workspaceSchema.parse(
-        await apiFetch(`/workspaces/${workspace.id}`, {
-          method: 'PATCH',
-          body: { version: workspace.version, settings: { requireMfa } },
-        }),
-      ),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: sessionQueryKey(session.user.id) }),
-  });
+  const update = useUpdateSettings();
   const blockedReason = !canManage
     ? permissionDeniedReason('workspace:manage')
     : !verified && !workspace.settings.requireMfa
@@ -214,18 +287,17 @@ function SecurityCard() {
             checked={workspace.settings.requireMfa}
             disabled={blockedReason !== null || update.isPending}
             onCheckedChange={(checked) =>
-              update.mutate(checked, {
-                onSuccess: () =>
-                  toast.success(
-                    checked
-                      ? 'Two-factor authentication is now required'
-                      : 'No longer required',
-                  ),
-                onError: (error) => {
-                  const described = describeError(error);
-                  toast.error(described.title, { description: described.description });
+              update.mutate(
+                { requireMfa: checked },
+                {
+                  onSuccess: () =>
+                    toast.success(
+                      checked
+                        ? 'Two-factor authentication is now required'
+                        : 'No longer required',
+                    ),
                 },
-              })
+              )
             }
           />
         </div>

@@ -99,7 +99,7 @@ function consentApi(sessionOverrides: Partial<ReturnType<typeof session>> = {}) 
             id: OTHER_WS,
             name: 'Locked',
             personal: false,
-            settings: { requireMfa: true },
+            settings: { requireMfa: true, aiEnrichment: false },
           }),
         ],
         ...sessionOverrides,

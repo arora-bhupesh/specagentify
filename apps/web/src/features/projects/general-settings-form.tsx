@@ -1,5 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  type AutoAcceptMode,
+  autoAcceptModes,
   permissionDeniedReason,
   type ProjectDetail,
   MAX_REDACT_PATHS,
@@ -24,6 +26,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { selectClass } from '@/features/tools/filter-select';
 import { usePermission, useWorkspace } from '@/features/workspaces/workspace-context';
 import { isApiError } from '@/lib/api-client';
 import { describeError } from '@/lib/error-actions';
@@ -53,6 +56,7 @@ const formSchema = z.object({
     .int('Use whole KB')
     .min(1, 'At least 1 KB')
     .max(512, 'At most 512 KB'),
+  autoAcceptEnrichment: z.enum(autoAcceptModes),
   redactPaths: z.string().superRefine((text, ctx) => {
     const paths = linesOf(text);
     if (paths.length > MAX_REDACT_PATHS) {
@@ -89,6 +93,7 @@ function toForm(project: ProjectDetail): FormInput {
     retentionDays: String(project.settings.activityRetentionDays),
     payloadCapKb: String(project.settings.payloadCapKb),
     redactPaths: project.settings.redactPaths.join('\n'),
+    autoAcceptEnrichment: project.settings.autoAcceptEnrichment,
   };
 }
 
@@ -102,10 +107,19 @@ const labels: Record<keyof FormInput, string> = {
   retentionDays: 'Keep activity (days)',
   payloadCapKb: 'Payload limit (KB)',
   redactPaths: 'Extra fields to redact',
+  autoAcceptEnrichment: 'Accept AI suggestions automatically',
+};
+
+const autoAcceptLabels: Record<AutoAcceptMode, string> = {
+  none: 'Never: review every suggestion',
+  descriptions: 'Missing argument descriptions only',
+  all: 'Everything that fills a gap',
 };
 
 function display(value: unknown): string {
   if (typeof value === 'boolean') return value ? 'On' : 'Off';
+  if (autoAcceptModes.includes(value as AutoAcceptMode))
+    return autoAcceptLabels[value as AutoAcceptMode];
   if (typeof value === 'string' && value.includes('\n'))
     return linesOf(value).join(', ');
   return String(value ?? '');
@@ -126,6 +140,7 @@ export function GeneralSettingsForm({ project }: { project: ProjectDetail }) {
     retention: useId(),
     cap: useId(),
     paths: useId(),
+    autoAccept: useId(),
   };
   const [baseVersion, setBaseVersion] = useState(project.version);
   const [conflict, setConflict] = useState<{
@@ -164,6 +179,8 @@ export function GeneralSettingsForm({ project }: { project: ProjectDetail }) {
     if (dirty.retentionDays) settings.activityRetentionDays = values.retentionDays;
     if (dirty.payloadCapKb) settings.payloadCapKb = values.payloadCapKb;
     if (dirty.redactPaths) settings.redactPaths = linesOf(values.redactPaths);
+    if (dirty.autoAcceptEnrichment)
+      settings.autoAcceptEnrichment = values.autoAcceptEnrichment;
     if (Object.keys(settings).length > 0) input.settings = settings;
 
     try {
@@ -361,6 +378,31 @@ export function GeneralSettingsForm({ project }: { project: ProjectDetail }) {
                 )}
               </div>
             </section>
+
+            <div className="space-y-2 border-t pt-5">
+              <Label htmlFor={ids.autoAccept}>
+                Accept AI suggestions automatically
+              </Label>
+              <select
+                id={ids.autoAccept}
+                className={selectClass}
+                aria-describedby={`${ids.autoAccept}-help`}
+                {...register('autoAcceptEnrichment')}
+              >
+                {autoAcceptModes.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {autoAcceptLabels[mode]}
+                  </option>
+                ))}
+              </select>
+              <p
+                id={`${ids.autoAccept}-help`}
+                className="text-xs text-muted-foreground"
+              >
+                Text you wrote is never replaced, and you can undo anything accepted on
+                the Suggestions tab.
+              </p>
+            </div>
           </fieldset>
 
           <div className="flex items-center gap-2">

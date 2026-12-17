@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { type AuthUser, workspaceSettingsSchema } from '@specagentify/shared';
+import type { AuthUser } from '@specagentify/shared';
 import type { UserPrincipal } from '../auth/principal';
 import type { WorkspaceContext } from '../authz/workspace-context';
 import { AppException } from '../common/errors/app-exception';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccountService } from './account.service';
+import { requiresMfa } from './workspace-settings';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -15,12 +16,6 @@ function workspaceNotFound(): AppException {
     message: 'Workspace not found',
     hint: 'Switch to a workspace you are a member of.',
   });
-}
-
-/** Fails closed: settings that don't parse are treated as requiring MFA. */
-export function requiresMfa(settings: unknown): boolean {
-  const parsed = workspaceSettingsSchema.safeParse(settings ?? {});
-  return parsed.success ? parsed.data.requireMfa : true;
 }
 
 /**

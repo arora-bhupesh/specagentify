@@ -46,6 +46,35 @@ function humanTemplate(
   }
 }
 
+const ENDPOINT = ' Endpoint: ';
+
+/** The human sentence of a structured description, without the endpoint. */
+export function descriptionSentence(sd: StructuredDescription): string {
+  const end = sd.context.lastIndexOf(ENDPOINT);
+  return (end === -1 ? sd.context : sd.context.slice(0, end)).trim();
+}
+
+/**
+ * Whether the API documented nothing useful about the operation: the sentence
+ * is our own template, or too short to choose a tool by.
+ */
+export function hasWeakDescription(sd: StructuredDescription): boolean {
+  const sentence = descriptionSentence(sd);
+  return (
+    sentence.length < 20 || sentence === humanTemplate(sd.action, sd.resource, sd.verb)
+  );
+}
+
+/** The same description with another sentence; endpoint and constraints stay. */
+export function withDescriptionSentence(
+  sd: StructuredDescription,
+  sentence: string,
+): StructuredDescription {
+  const end = sd.context.lastIndexOf(ENDPOINT);
+  const endpoint = end === -1 ? '' : sd.context.slice(end);
+  return { ...sd, context: `${sentence}${endpoint}`.slice(0, CONTEXT_MAX) };
+}
+
 function capText(s: string, max: number): string {
   return s.length <= max ? s : `${s.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
 }
@@ -72,7 +101,7 @@ export function buildStructuredDescription(
 
   const lead = capText(human, HUMAN_MAX);
   const sentence = /[.!?…]$/.test(lead) ? lead : `${lead}.`;
-  const context = `${sentence} Endpoint: ${input.method} ${input.canonicalPath}.`
+  const context = `${sentence}${ENDPOINT}${input.method} ${input.canonicalPath}.`
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, CONTEXT_MAX);

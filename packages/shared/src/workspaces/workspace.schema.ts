@@ -11,7 +11,15 @@ export const workspaceRoleSchema = z.enum(workspaceRoles);
 export const workspaceSettingsSchema = z.object({
   /** Enforced from S18 (MFA). */
   requireMfa: z.boolean().default(false),
+  /** Tool definitions may be sent to the configured AI provider (S15). */
+  aiEnrichment: z.boolean().default(false),
 });
+
+/** A patch: only the keys sent change. */
+const workspaceSettingsPatchSchema = z
+  .object({ requireMfa: z.boolean(), aiEnrichment: z.boolean() })
+  .partial()
+  .strict();
 
 export type WorkspaceSettings = z.infer<typeof workspaceSettingsSchema>;
 
@@ -47,7 +55,7 @@ export const updateWorkspaceSchema = z
   .object({
     version: z.number().int().positive(),
     name: workspaceNameSchema.optional(),
-    settings: z.object({ requireMfa: z.boolean() }).strict().optional(),
+    settings: workspaceSettingsPatchSchema.optional(),
   })
   .strict();
 
@@ -61,6 +69,8 @@ export const sessionSchema = z.object({
   defaultWorkspaceId: z.uuid(),
   /** Assurance level of this session: `aal2` once a second factor was verified. */
   aal: z.enum(['aal1', 'aal2']).nullable(),
+  /** The AI provider this server sends tool definitions to, if any (S15). */
+  aiProvider: z.string().nullable().default(null),
 });
 
 export type Session = z.infer<typeof sessionSchema>;

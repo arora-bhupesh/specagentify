@@ -19,7 +19,8 @@ import type {
   ImportDiffItem,
   ToolOverrides,
 } from '@specagentify/shared';
-import { overridesToLayer } from '../tools/effective';
+import { pruneEnrichment } from '../enrichment/layer';
+import { overridesToLayer, qualityScoreOf } from '../tools/effective';
 import {
   dereferenceInternal,
   extractServers,
@@ -246,19 +247,41 @@ export function enabledOnAdd(candidate: Candidate, choices: CommitChoices): bool
 }
 
 /**
- * Whether an updated tool needs review: lint of what agents will actually
- * see (new base ⊕ the user's existing enrichment and overrides), so a tool a
- * user already fixed with an override isn't flagged on every re-import.
+ * An updated tool as agents will see it: new base ⊕ what is left of the AI
+ * layer ⊕ the user's overrides. A tool a user already fixed isn't flagged on
+ * every re-import, and AI text never hides new spec text from the lint: the
+ * layer is pruned first.
  */
-export function reviewRequiredAfterUpdate(update: PlannedUpdate): boolean {
-  const { enrichment, overrides } = update.existing;
-  if (!enrichment && !overrides) return update.candidate.reviewRequired;
-  const effective = resolveEffectiveTool(
-    update.candidate.tool,
-    (enrichment as EditableLayer | null) ?? undefined,
-    overridesToLayer(overrides as ToolOverrides | null),
+export function afterUpdate(update: PlannedUpdate): {
+  layer: EditableLayer | null;
+  /** AI fields the new definition replaced. */
+  dropped: string[];
+  reviewRequired: boolean;
+  qualityScore: number;
+} {
+  const { base, enrichment, overrides } = update.existing;
+  const { layer, dropped } = pruneEnrichment(base, update.candidate.tool, enrichment);
+  if (!layer && !overrides) {
+    const { reviewRequired, qualityScore } = update.candidate;
+    return { layer, dropped, reviewRequired, qualityScore };
+  }
+  const lint = lintTool(
+    resolveEffectiveTool(
+      update.candidate.tool,
+      layer ?? undefined,
+      overridesToLayer(overrides as ToolOverrides | null),
+    ),
   );
-  return lintTool(effective).recommendDisabled;
+  return {
+    layer,
+    dropped,
+    reviewRequired: lint.recommendDisabled,
+    qualityScore: qualityScoreOf(lint),
+  };
+}
+
+export function reviewRequiredAfterUpdate(update: PlannedUpdate): boolean {
+  return afterUpdate(update).reviewRequired;
 }
 
 /** Enabled state after a changed tool is updated (poisoning disables it). */

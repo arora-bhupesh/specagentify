@@ -34,6 +34,15 @@ export type NotificationEvent =
       projectName: string;
       calls: number;
       errors: number;
+    }
+  | {
+      type: 'enrichment.ready';
+      workspaceId: string;
+      projectId: string;
+      projectSlug: string;
+      projectName: string;
+      startedById: string;
+      suggestions: number;
     };
 
 export type RenderedNotification = {
@@ -54,6 +63,7 @@ export const recipientPermission: Readonly<Record<NotificationType, Permission>>
   'oauth.connection_error': 'credentials:write',
   'apikey.expiring': 'apikeys:manage:own',
   'activity.error_rate_spike': 'tools:write',
+  'enrichment.ready': 'tools:write',
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -130,6 +140,18 @@ function render(event: NotificationEvent, now: Date): RenderedNotification {
         title: `Error rate spiked in ${name}`,
         body: `${event.errors} of ${event.calls} calls (${percent}%) failed in the last 15 minutes. Check the project’s activity for the failing tools.`,
         link: `/projects/${segment(event.projectSlug)}/activity`,
+        dedupeKey: `${event.type}:${event.projectId}:${hourBucket(now)}`,
+      };
+    }
+    case 'enrichment.ready': {
+      const name = quoted(event.projectName);
+      const one = event.suggestions === 1;
+      return {
+        targetType: 'project',
+        targetId: event.projectId,
+        title: `AI suggestions are ready for ${name}`,
+        body: `${event.suggestions} suggestion${one ? ' is' : 's are'} waiting for your review. Nothing changes for agents until you accept ${one ? 'it' : 'them'}.`,
+        link: `/projects/${segment(event.projectSlug)}/suggestions`,
         dedupeKey: `${event.type}:${event.projectId}:${hourBucket(now)}`,
       };
     }

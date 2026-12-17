@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Workspace, WorkspaceMember } from '@specagentify/database';
 import {
   type AuthUser,
@@ -9,7 +10,6 @@ import {
   slugify,
   type UpdateWorkspaceInput,
   type WorkspaceView,
-  workspaceSettingsSchema,
 } from '@specagentify/shared';
 import { randomBytes } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
@@ -17,10 +17,12 @@ import type { Principal, UserPrincipal } from '../auth/principal';
 import type { WorkspaceContext } from '../authz/workspace-context';
 import { AppException } from '../common/errors/app-exception';
 import { lockWorkspace } from '../members/workspace-lock';
+import type { AppEnv } from '../config/env';
+import { llmSettings } from '../enrichment/llm/llm-config';
 import { PrismaService } from '../prisma/prisma.service';
 import { wipedState } from '../upstream-auth/oauth/oauth-token.service';
 import { AccountService, toAuthUser } from './account.service';
-import { requiresMfa } from './workspace-resolver.service';
+import { aiAllowed, requiresMfa } from './workspace-settings';
 
 type Membership = WorkspaceMember & { workspace: Workspace };
 
@@ -34,7 +36,10 @@ export function toWorkspaceView(membership: Membership): WorkspaceView {
     personal: workspace.personalOwnerId === membership.userId,
     role,
     permissions: permissionsFor(role),
-    settings: { requireMfa: requiresMfa(workspace.settings) },
+    settings: {
+      requireMfa: requiresMfa(workspace.settings),
+      aiEnrichment: aiAllowed(workspace.settings),
+    },
     version: workspace.version,
     createdAt: workspace.createdAt.toISOString(),
   };
@@ -52,6 +57,7 @@ export class WorkspacesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly account: AccountService,
+    private readonly config: ConfigService<AppEnv, true>,
   ) {}
 
   async listForUser(userId: string): Promise<WorkspaceView[]> {
@@ -72,6 +78,7 @@ export class WorkspacesService {
       workspaces,
       defaultWorkspaceId: remembered?.id ?? account.personalWorkspaceId,
       aal: principal.kind === 'user' ? principal.aal : null,
+      aiProvider: llmSettings(this.config)?.provider ?? null,
     };
   }
 
@@ -167,12 +174,14 @@ export class WorkspacesService {
           where: { id: context.workspaceId },
           select: { settings: true },
         });
-        const parsed = workspaceSettingsSchema.safeParse(current?.settings ?? {});
+        // Only the keys sent change. Settings that don't parse count as
+        // requiring MFA, and stay that way.
         changes.settings = {
-          ...(parsed.success ? parsed.data : {}),
-          requireMfa: input.settings.requireMfa,
+          requireMfa: requiresMfa(current?.settings),
+          aiEnrichment: aiAllowed(current?.settings),
+          ...input.settings,
         };
-        fields.push('settings.requireMfa');
+        fields.push(...Object.keys(input.settings).map((key) => `settings.${key}`));
       }
       const { count } = await tx.workspace.updateMany({
         where: { id: context.workspaceId, version: input.version, deletedAt: null },
@@ -190,7 +199,7 @@ export class WorkspacesService {
           target: { type: 'Workspace', id: context.workspaceId },
           metadata: {
             fields,
-            ...(input.settings ? { requireMfa: input.settings.requireMfa } : {}),
+            ...input.settings,
           },
         },
         tx,

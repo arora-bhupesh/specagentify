@@ -27,6 +27,7 @@ function detail(overrides: Partial<ToolDetail> = {}): ToolDetail {
     readOnly: true,
     reviewRequired: false,
     qualityScore: 82,
+    pendingSuggestions: 0,
     version: 3,
     updatedAt: '2026-12-09T10:00:00.000Z',
     effective: {

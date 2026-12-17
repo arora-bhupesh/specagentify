@@ -3,6 +3,8 @@ import { toast } from 'sonner';
 import { Can } from '@/components/can';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
+import { useEnrichmentStatus } from '@/features/enrichment/api';
+import { RunDialog } from '@/features/enrichment/run-dialog';
 import { showUndoToast } from '@/components/undo-toast';
 import { describeError } from '@/lib/error-actions';
 import { useBulkTools } from './api';
@@ -18,6 +20,8 @@ export function BulkActions({
   setSelected: (next: Set<string>) => void;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const ai = useEnrichmentStatus(slug);
   const bulk = useBulkTools(slug);
   const runBulk = async (action: 'enable' | 'disable' | 'delete') => {
     const toolIds = [...selected];
@@ -84,10 +88,24 @@ export function BulkActions({
             Delete
           </Button>
         </Can>
+        {ai.usable && (
+          <Can permission="tools:write">
+            <Button size="sm" variant="outline" onClick={() => setSuggesting(true)}>
+              Suggest improvements
+            </Button>
+          </Can>
+        )}
         <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
           Clear
         </Button>
       </div>
+      <RunDialog
+        slug={slug}
+        toolIds={[...selected]}
+        open={suggesting}
+        onOpenChange={setSuggesting}
+        onStarted={() => setSelected(new Set())}
+      />
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}

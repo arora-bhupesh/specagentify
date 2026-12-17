@@ -84,6 +84,11 @@ export class NotificationsService {
       return members.filter((m) => can(m.role, 'apikeys:manage')).map((m) => m.userId);
     }
     const permission = recipientPermission[event.type];
-    return members.filter((m) => can(m.role, permission)).map((m) => m.userId);
+    return members
+      .filter((m) => can(m.role, permission))
+      .filter(
+        (m) => event.type !== 'enrichment.ready' || m.userId === event.startedById,
+      )
+      .map((m) => m.userId);
   }
 }

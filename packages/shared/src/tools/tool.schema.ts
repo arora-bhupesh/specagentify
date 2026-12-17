@@ -63,6 +63,8 @@ export const toolSummarySchema = z.object({
   readOnly: z.boolean(),
   reviewRequired: z.boolean(),
   qualityScore: z.number().int().nullable(),
+  /** AI suggestions waiting for a decision (S15). */
+  pendingSuggestions: z.number().int().default(0),
   version: z.number().int().positive(),
   updatedAt: z.iso.datetime(),
 });

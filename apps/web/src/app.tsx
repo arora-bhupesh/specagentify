@@ -39,6 +39,7 @@ import { ToolsPage } from '@/features/tools/tools-page';
 import { ApiKeysPage } from '@/features/api-keys/api-keys-page';
 import { ConnectPage, ProjectConnectPage } from '@/features/connect/connect-page';
 import { DashboardPage } from '@/features/dashboard/dashboard-page';
+import { SuggestionsPage } from '@/features/enrichment/suggestions-page';
 import { HooksPage } from '@/features/hooks/hooks-page';
 import { ProjectHooksPage } from '@/features/hooks/project-hooks-page';
 import { PoliciesPage } from '@/features/policies/policies-page';
@@ -96,6 +97,7 @@ export const routes: RouteObject[] = [
                   { path: 'manual', element: <EditManualDefinition /> },
                 ],
               },
+              { path: 'suggestions', element: <SuggestionsPage /> },
               { path: 'toolsets', element: <ToolsetsPage /> },
               { path: 'toolsets/new', element: <ToolsetBuilderPage /> },
               { path: 'toolsets/:toolsetSlug', element: <ToolsetBuilderPage /> },

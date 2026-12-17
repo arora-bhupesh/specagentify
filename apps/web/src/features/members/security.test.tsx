@@ -35,7 +35,10 @@ describe('MfaGate', () => {
       <MfaGate>
         <p>Secret page</p>
       </MfaGate>,
-      { workspace: { ...team, settings: { requireMfa: true } }, switchWorkspace },
+      {
+        workspace: { ...team, settings: { requireMfa: true, aiEnrichment: false } },
+        switchWorkspace,
+      },
     );
     expect(
       screen.getByText('Acme requires two-factor authentication'),
@@ -56,7 +59,10 @@ describe('MfaGate', () => {
       <MfaGate>
         <p>Secret page</p>
       </MfaGate>,
-      { workspace: { settings: { requireMfa: true } }, session: { aal: 'aal2' } },
+      {
+        workspace: { settings: { requireMfa: true, aiEnrichment: false } },
+        session: { aal: 'aal2' },
+      },
     );
     expect(screen.getByText('Secret page')).toBeInTheDocument();
     vi.restoreAllMocks();
@@ -64,7 +70,7 @@ describe('MfaGate', () => {
       <MfaGate>
         <p>Dev page</p>
       </MfaGate>,
-      { workspace: { settings: { requireMfa: true } } },
+      { workspace: { settings: { requireMfa: true, aiEnrichment: false } } },
     );
     expect(screen.getByText('Dev page')).toBeInTheDocument();
   });
