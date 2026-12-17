@@ -15,9 +15,10 @@ export function ActivityStatusBadge({
   );
 }
 
-/** "MCP · <key name>" or "Console". */
+/** "MCP · <key name>", "Console" or "Evaluation". */
 export function callerLabel(item: Pick<ActivityItem, 'caller' | 'apiKey'>): string {
   if (item.caller === 'CONSOLE') return 'Console (Try it)';
+  if (item.caller === 'EVAL') return 'Evaluation';
   const key = item.apiKey?.name ?? (item.apiKey ? 'deleted key' : null);
   return key ? `MCP · ${key}` : 'MCP';
 }

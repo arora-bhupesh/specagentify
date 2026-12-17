@@ -14,6 +14,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { useWorkspace } from '@/features/workspaces/workspace-context';
 import { apiFetch } from '@/lib/api-client';
 
@@ -66,6 +67,33 @@ export function useOperations(
         ? ACTIVE_POLL_MS
         : idlePollMs,
   });
+}
+
+/**
+ * The latest operation that matches, live. Calls `onFinished` when one ends
+ * while the page is open (not for what had already ended when it loaded).
+ */
+export function useLatestOperation(
+  filters: OperationFilters,
+  idlePollMs: number | false,
+  onFinished: () => void,
+) {
+  const operations = useOperations(filters, idlePollMs);
+  const latest = operations.data?.pages[0]?.items[0];
+  const active = latest !== undefined && isOperationActive(latest.status);
+  const finished = !operations.data
+    ? undefined
+    : latest && !active
+      ? `${latest.id} ${latest.attempt}`
+      : null;
+  const seen = useRef(finished);
+  useEffect(() => {
+    if (finished && seen.current !== undefined && seen.current !== finished) {
+      onFinished();
+    }
+    seen.current = finished;
+  });
+  return { latest, active };
 }
 
 export function useOperation(id: string | null) {

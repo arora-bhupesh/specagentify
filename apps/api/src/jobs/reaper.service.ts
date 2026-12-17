@@ -79,7 +79,7 @@ export class ReaperService {
           WHERE m."operationId" = o."id"
             AND (m."sentAt" IS NULL
               OR m."sentAt" > timezone('UTC', now()) - ${this.timings.lostQueuedMs}::int * interval '1 millisecond'
-                * (CASE WHEN o."type" = 'SCHEMA_ENRICHMENT' THEN ${SLOW_QUEUE_FACTOR}::int ELSE 1 END))
+                * (CASE WHEN o."type" IN ('SCHEMA_ENRICHMENT', 'EVAL_RUN') THEN ${SLOW_QUEUE_FACTOR}::int ELSE 1 END))
         )
       ORDER BY o."queuedAt"
       LIMIT ${BATCH}`;

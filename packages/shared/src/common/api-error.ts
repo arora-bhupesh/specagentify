@@ -58,6 +58,10 @@ export const errorCodes = [
   'AI_BUDGET_EXHAUSTED',
   'ENRICHMENT_IN_PROGRESS',
   'NOTHING_TO_ENRICH',
+  'EVAL_IN_PROGRESS',
+  'EVAL_NOT_RUNNABLE',
+  'EVAL_SUITE_LIMIT',
+  'EVAL_LIVE_NOT_ALLOWED',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -135,7 +139,7 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
   },
   AI_NOT_ENABLED: {
     status: 409,
-    message: 'AI suggestions are off for this workspace',
+    message: 'AI features are off for this workspace',
     hint: 'An owner can turn them on in workspace settings.',
   },
   AI_BUDGET_EXHAUSTED: {
@@ -152,6 +156,26 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 409,
     message: 'There are no tools to improve',
     hint: 'Tools must be enabled and not waiting for review.',
+  },
+  EVAL_IN_PROGRESS: {
+    status: 409,
+    message: 'An evaluation is already in progress for this project',
+    hint: 'Wait for it to finish, or cancel it in Operations.',
+  },
+  EVAL_NOT_RUNNABLE: {
+    status: 409,
+    message: 'This evaluation can’t run',
+    hint: 'It needs at least one task and between 1 and 128 enabled tools. Pick a toolset if the project has more.',
+  },
+  EVAL_SUITE_LIMIT: {
+    status: 409,
+    message: 'This project has the most evaluation suites it can have',
+    hint: 'Delete a suite you no longer need.',
+  },
+  EVAL_LIVE_NOT_ALLOWED: {
+    status: 409,
+    message: 'Live evaluations are off for this workspace',
+    hint: 'An owner can turn them on in workspace settings.',
   },
   OPERATION_NOT_RETRYABLE: {
     status: 409,

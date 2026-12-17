@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { WorkspaceContext } from '../authz/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
-import { aiAllowed, requiresMfa } from './workspace-settings';
+import { effectiveSettings } from './workspace-settings';
 
 export const WORKSPACE_EXPORT_FORMAT = 'specagentify.workspace-export.v1';
 
@@ -69,10 +69,7 @@ export class WorkspaceExportService {
       workspace: {
         name: workspace.name,
         slug: workspace.slug,
-        settings: {
-          requireMfa: requiresMfa(workspace.settings),
-          aiEnrichment: aiAllowed(workspace.settings),
-        },
+        settings: effectiveSettings(workspace.settings),
       },
       policies,
       hooks,
@@ -94,85 +91,98 @@ export class WorkspaceExportService {
 
   private async project(workspaceId: string, projectId: string) {
     const where = { workspaceId, projectId };
-    const [project, environments, tools, toolsets, authProfiles, policies, hooks] =
-      await Promise.all([
-        this.prisma.project.findFirstOrThrow({
-          where: { id: projectId, workspaceId },
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            description: true,
-            toolNamePrefix: true,
-            settings: true,
-          },
-        }),
-        this.prisma.projectEnvironment.findMany({
-          where,
-          select: {
-            id: true,
-            name: true,
-            baseUrl: true,
-            extraAllowedHosts: true,
-            isDefault: true,
-          },
-          orderBy: { createdAt: 'asc' },
-        }),
-        this.prisma.tool.findMany({
-          where,
-          select: {
-            id: true,
-            source: true,
-            canonicalName: true,
-            wireName: true,
-            method: true,
-            canonicalPath: true,
-            base: true,
-            enrichment: true,
-            overrides: true,
-            manualDefinition: true,
-            enabled: true,
-          },
-          orderBy: { createdAt: 'asc' },
-        }),
-        this.prisma.toolset.findMany({
-          where,
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            description: true,
-            instructions: true,
-            rules: true,
-            tools: { select: { toolId: true } },
-          },
-          orderBy: { createdAt: 'asc' },
-        }),
-        this.prisma.upstreamAuthProfile.findMany({
-          where,
-          // Never secretSealed or secretHint.
-          select: {
-            id: true,
-            name: true,
-            type: true,
-            config: true,
-            toolId: true,
-            environmentId: true,
-            isActive: true,
-          },
-          orderBy: { createdAt: 'asc' },
-        }),
-        this.prisma.policy.findMany({
-          where: { ...where, scope: { not: 'ACCOUNT' } },
-          select: policySelect,
-          orderBy: { createdAt: 'asc' },
-        }),
-        this.prisma.hook.findMany({
-          where: { ...where, scope: { not: 'ACCOUNT' } },
-          select: hookSelect,
-          orderBy: { createdAt: 'asc' },
-        }),
-      ]);
+    const [
+      project,
+      environments,
+      tools,
+      toolsets,
+      authProfiles,
+      policies,
+      hooks,
+      evalSuites,
+    ] = await Promise.all([
+      this.prisma.project.findFirstOrThrow({
+        where: { id: projectId, workspaceId },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          description: true,
+          toolNamePrefix: true,
+          settings: true,
+        },
+      }),
+      this.prisma.projectEnvironment.findMany({
+        where,
+        select: {
+          id: true,
+          name: true,
+          baseUrl: true,
+          extraAllowedHosts: true,
+          isDefault: true,
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.tool.findMany({
+        where,
+        select: {
+          id: true,
+          source: true,
+          canonicalName: true,
+          wireName: true,
+          method: true,
+          canonicalPath: true,
+          base: true,
+          enrichment: true,
+          overrides: true,
+          manualDefinition: true,
+          enabled: true,
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.toolset.findMany({
+        where,
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          description: true,
+          instructions: true,
+          rules: true,
+          tools: { select: { toolId: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.upstreamAuthProfile.findMany({
+        where,
+        // Never secretSealed or secretHint.
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          config: true,
+          toolId: true,
+          environmentId: true,
+          isActive: true,
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.policy.findMany({
+        where: { ...where, scope: { not: 'ACCOUNT' } },
+        select: policySelect,
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.hook.findMany({
+        where: { ...where, scope: { not: 'ACCOUNT' } },
+        select: hookSelect,
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.evalSuite.findMany({
+        where,
+        select: { id: true, name: true, tasks: true },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
     return {
       ...project,
       environments,
@@ -184,6 +194,7 @@ export class WorkspaceExportService {
       authProfiles,
       policies,
       hooks,
+      evalSuites,
     };
   }
 }

@@ -6,6 +6,7 @@ import type { AppEnv } from '../config/env';
 import { SchemaValidator } from '../execution/schema-validator';
 import { NonRetryableJobError, RetryableJobError } from '../jobs/errors';
 import { JobHandler, type JobContext } from '../jobs/job-handler.decorator';
+import { runPool } from '../jobs/run-pool';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { lockProject } from '../projects/lock-project';
@@ -20,13 +21,8 @@ import {
   notDoneWhere,
 } from './enrichment-starter.service';
 import { findGaps, setValue } from './layer';
-import {
-  LLM_CLIENT,
-  type LlmClient,
-  LlmOutputError,
-  type LlmUsage,
-} from './llm/llm-client';
-import { costMicroUsd } from './llm/llm-config';
+import { AiUsage } from './llm/ai-usage.service';
+import { LLM_CLIENT, type LlmClient, LlmOutputError } from './llm/llm-client';
 import {
   buildUserPrompt,
   MODEL_OUTPUT_JSON_SCHEMA,
@@ -90,6 +86,7 @@ export class EnrichToolsHandler {
   constructor(
     private readonly prisma: PrismaService,
     private readonly starter: EnrichmentStarter,
+    private readonly ai: AiUsage,
     private readonly notifications: NotificationsService,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient | null,
     config: ConfigService<AppEnv, true>,
@@ -99,7 +96,7 @@ export class EnrichToolsHandler {
 
   async run(ctx: JobContext<Input>): Promise<Run['stats']> {
     const { workspaceId, projectId } = ctx.operation;
-    const settings = this.starter.settings;
+    const settings = this.ai.settings;
     if (!settings || !this.llm) {
       throw new NonRetryableJobError(
         'AI_NOT_CONFIGURED',
@@ -126,36 +123,25 @@ export class EnrichToolsHandler {
       },
     };
 
-    const queue = [...toolIds];
-    const stopAt = Date.now() + RUN_TIME_MS;
     let finished = 0;
-    let fatal: unknown;
-    const work = async (): Promise<void> => {
-      while (fatal === undefined && queue.length > 0 && Date.now() < stopAt) {
-        const toolId = queue.shift()!;
-        try {
-          await this.assertMayContinue(run);
-          await this.enrich(run, toolId);
-          finished += 1;
-          await ctx.setProgress(finished, toolIds.length);
-        } catch (error) {
-          fatal ??= error;
-        }
-      }
-    };
-    await Promise.all(
-      Array.from({ length: Math.min(this.concurrency, toolIds.length) }, work),
+    const left = await runPool(
+      toolIds,
+      { concurrency: this.concurrency, stopAt: Date.now() + RUN_TIME_MS },
+      async (toolId) => {
+        await this.assertMayContinue(run);
+        await this.enrich(run, toolId);
+        finished += 1;
+        await ctx.setProgress(finished, toolIds.length);
+      },
     );
-    if (fatal !== undefined) throw fatal as Error;
-
-    if (queue.length > 0) {
+    if (left.length > 0) {
       await ctx.once('continue', (tx) =>
         this.starter.enqueue(tx, {
           workspaceId,
           projectId,
           createdById: ctx.operation.createdById,
           parentId: ctx.operation.id,
-          toolIds: queue,
+          toolIds: left,
           quality,
         }),
       );
@@ -174,23 +160,12 @@ export class EnrichToolsHandler {
   /** Checked before every tool, so turning AI off or cancelling works mid-run. */
   private async assertMayContinue({ ctx, workspaceId, projectId }: Run): Promise<void> {
     await ctx.throwIfCancelled();
-    if (!(await this.starter.isAllowed(this.prisma, workspaceId))) {
-      throw new NonRetryableJobError(
-        'AI_NOT_ENABLED',
-        'AI suggestions were turned off for this workspace.',
-      );
-    }
+    await this.ai.assertUsable(workspaceId);
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, workspaceId, deletedAt: null },
       select: { id: true },
     });
     if (!project) throw projectGone();
-    if (!(await this.starter.hasBudget(this.prisma, workspaceId))) {
-      throw new NonRetryableJobError(
-        'AI_BUDGET_EXHAUSTED',
-        'This month’s AI budget is used up. It resets on the first day of next month (UTC).',
-      );
-    }
   }
 
   private async enrich(run: Run, toolId: string): Promise<void> {
@@ -225,7 +200,7 @@ export class EnrichToolsHandler {
       };
       try {
         const answer = await this.llm!.generate(request);
-        await this.recordUsage(run, answer);
+        await this.ai.record(run.ctx.operation, model, answer);
         run.timeouts = 0;
         const parsed = modelOutputSchema.safeParse(answer.output);
         if (parsed.success) {
@@ -233,7 +208,7 @@ export class EnrichToolsHandler {
         } else failed = true;
       } catch (error) {
         if (!(error instanceof LlmOutputError)) throw error;
-        await this.recordUsage(run, error.usage);
+        await this.ai.record(run.ctx.operation, model, error.usage);
         failed = true;
         if (error.problem === 'timeout') {
           // Maybe the provider's fault: don't mark the tool as done.
@@ -349,22 +324,6 @@ export class EnrichToolsHandler {
       await tx.tool.updateMany({ where: scope, data });
       return { suggestions: suggestions.length, accepted: accepted.length };
     }, SAVE_OPTIONS);
-  }
-
-  /**
-   * Adds to the operation right away, whatever happens to the tool. The
-   * columns start as NULL, and NULL + n is NULL in SQL: hence COALESCE.
-   */
-  private async recordUsage(run: Run, usage: LlmUsage): Promise<void> {
-    const cost = costMicroUsd(run.model, usage.promptTokens, usage.completionTokens);
-    await this.prisma.$executeRaw`
-      UPDATE "Operation" SET
-        "promptTokens" = COALESCE("promptTokens", 0) + ${usage.promptTokens}::int,
-        "completionTokens" = COALESCE("completionTokens", 0) + ${usage.completionTokens}::int,
-        "costMicroUsd" = CASE WHEN ${cost}::int IS NULL THEN "costMicroUsd"
-          ELSE COALESCE("costMicroUsd", 0) + ${cost}::int END
-      WHERE "id" = ${run.ctx.operation.id}::uuid
-        AND "workspaceId" = ${run.workspaceId}::uuid`;
   }
 
   private async toolNames(workspaceId: string, projectId: string): Promise<string[]> {

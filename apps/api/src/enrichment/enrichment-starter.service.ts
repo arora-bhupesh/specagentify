@@ -1,12 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import type { Operation, Prisma } from '@specagentify/database';
 import { MAX_ENRICHMENT_TOOLS } from '@specagentify/shared';
-import type { AppEnv } from '../config/env';
 import { type JobTx, OutboxService } from '../jobs/outbox.service';
-import { aiAllowed } from '../workspaces/workspace-settings';
 import { enrichToolsJob } from './enrichment-jobs';
-import { type LlmSettings, llmSettings } from './llm/llm-config';
+import { AiUsage } from './llm/ai-usage.service';
+import type { LlmSettings } from './llm/llm-config';
 import { PROMPT_VERSION } from './prompt';
 
 /** `Tool.enrichedWith` values that mean "this model has nothing left to do". */
@@ -30,59 +28,13 @@ export function notDoneWhere(marks: string[]): Prisma.ToolWhereInput {
   return { OR: [{ enrichedWith: null }, { enrichedWith: { notIn: marks } }] };
 }
 
-/**
- * Starting AI runs and what limits them: provider, workspace opt-in, budget.
- * Used by the API, the import (worker) and the job itself.
- */
+/** Starting AI runs: used by the API, the import (worker) and the job itself. */
 @Injectable()
 export class EnrichmentStarter {
-  readonly settings: LlmSettings | null;
-  readonly monthlyBudget: number;
-
   constructor(
     private readonly outbox: OutboxService,
-    config: ConfigService<AppEnv, true>,
-  ) {
-    this.settings = llmSettings(config);
-    this.monthlyBudget = config.get('LLM_MONTHLY_TOKEN_BUDGET', { infer: true });
-  }
-
-  async isAllowed(
-    client: Prisma.TransactionClient,
-    workspaceId: string,
-  ): Promise<boolean> {
-    const workspace = await client.workspace.findFirst({
-      where: { id: workspaceId, deletedAt: null },
-      select: { settings: true },
-    });
-    return workspace !== null && aiAllowed(workspace.settings);
-  }
-
-  /** Tokens this workspace used in the current UTC month. */
-  async usedTokens(
-    client: Prisma.TransactionClient,
-    workspaceId: string,
-    now = new Date(),
-  ): Promise<number> {
-    const { _sum } = await client.operation.aggregate({
-      where: {
-        workspaceId,
-        type: 'SCHEMA_ENRICHMENT',
-        queuedAt: {
-          gte: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)),
-        },
-      },
-      _sum: { promptTokens: true, completionTokens: true },
-    });
-    return (_sum.promptTokens ?? 0) + (_sum.completionTokens ?? 0);
-  }
-
-  async hasBudget(
-    client: Prisma.TransactionClient,
-    workspaceId: string,
-  ): Promise<boolean> {
-    return (await this.usedTokens(client, workspaceId)) < this.monthlyBudget;
-  }
+    private readonly ai: AiUsage,
+  ) {}
 
   enqueue(
     tx: JobTx,
@@ -118,9 +70,9 @@ export class EnrichmentStarter {
       toolIds: string[];
     },
   ): Promise<void> {
-    if (!this.settings || run.toolIds.length === 0) return;
-    if (!(await this.isAllowed(tx, run.workspaceId))) return;
-    if (!(await this.hasBudget(tx, run.workspaceId))) return;
+    if (!this.ai.settings || run.toolIds.length === 0) return;
+    if (!(await this.ai.isAllowed(tx, run.workspaceId))) return;
+    if (!(await this.ai.hasBudget(tx, run.workspaceId))) return;
     const tools = await tx.tool.findMany({
       where: {
         workspaceId: run.workspaceId,

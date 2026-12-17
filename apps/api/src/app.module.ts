@@ -37,6 +37,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { ProjectsModule } from './projects/projects.module';
 import { StorageModule } from './storage/storage.module';
 import { EnrichmentModule } from './enrichment/enrichment.module';
+import { EvalsModule } from './evals/evals.module';
 import { ToolsModule } from './tools/tools.module';
 import { UpstreamAuthModule } from './upstream-auth/upstream-auth.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
@@ -64,6 +65,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     ImportsModule,
     ToolsModule,
     EnrichmentModule,
+    EvalsModule,
     UpstreamAuthModule,
     ApiKeysModule,
     McpGrantsModule,

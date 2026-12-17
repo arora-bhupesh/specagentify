@@ -65,6 +65,10 @@ export const auditActions = [
   'audit.exported',
   'enrichment.started',
   'enrichment.proposals_decided',
+  'eval_suite.created',
+  'eval_suite.updated',
+  'eval_suite.deleted',
+  'eval_run.started',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

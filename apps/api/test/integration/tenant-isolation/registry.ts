@@ -39,6 +39,9 @@ export type IsolationFixtures = {
   /** A tool policy (S13) on A's victim tool. */
   policyId: string;
   hookId: string;
+  /** An evaluation suite (S17) with one finished run. */
+  evalSuiteId: string;
+  evalRunId: string;
   /** The attacker's own workspace (B), for routes that take the workspace by path. */
   attackerWorkspaceId: string;
   /** The victim (a member of A only). */
@@ -597,6 +600,71 @@ export const isolationCases: IsolationCase[] = [
     url: (f) => `/projects/${f.sharedSlug}/enrichment/proposals/decide`,
     body: () => ({ ids: [randomUUID()], decision: 'accept' }),
     fromOwnWorkspace: false,
+  },
+  // Evaluations (S17)
+  {
+    method: 'GET',
+    route: '/projects/:slug/evals',
+    url: (f) => `/projects/${f.sharedSlug}/evals`,
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/evals/starter',
+    url: (f) => `/projects/${f.sharedSlug}/evals/starter`,
+    body: () => ({}),
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/evals/suites',
+    url: (f) => `/projects/${f.sharedSlug}/evals/suites`,
+    body: () => ({ name: 'pwned', tasks: [] }),
+    fromOwnWorkspace: false,
+  },
+  {
+    method: 'GET',
+    route: '/projects/:slug/evals/suites/:suiteId',
+    url: (f) => `/projects/${f.sharedSlug}/evals/suites/${f.evalSuiteId}`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'PUT',
+    route: '/projects/:slug/evals/suites/:suiteId',
+    url: (f) => `/projects/${f.sharedSlug}/evals/suites/${f.evalSuiteId}`,
+    body: () => ({ version: 1, name: 'pwned', tasks: [] }),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'DELETE',
+    route: '/projects/:slug/evals/suites/:suiteId',
+    url: (f) => `/projects/${f.sharedSlug}/evals/suites/${f.evalSuiteId}`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'GET',
+    route: '/projects/:slug/evals/suites/:suiteId/estimate',
+    url: (f) => `/projects/${f.sharedSlug}/evals/suites/${f.evalSuiteId}/estimate`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'GET',
+    route: '/projects/:slug/evals/suites/:suiteId/runs',
+    url: (f) => `/projects/${f.sharedSlug}/evals/suites/${f.evalSuiteId}/runs`,
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'POST',
+    route: '/projects/:slug/evals/suites/:suiteId/runs',
+    url: (f) => `/projects/${f.sharedSlug}/evals/suites/${f.evalSuiteId}/runs`,
+    body: () => ({}),
+    fromOwnWorkspace: true,
+  },
+  {
+    method: 'GET',
+    route: '/projects/:slug/evals/runs/:runId',
+    url: (f) => `/projects/${f.sharedSlug}/evals/runs/${f.evalRunId}`,
+    fromOwnWorkspace: true,
   },
   // Policies (S13)
   {

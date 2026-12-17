@@ -88,6 +88,10 @@ class FakeLlm implements LlmClient {
     };
   }
 
+  converse(): never {
+    throw new Error('suggestions never hold a conversation');
+  }
+
   reset(reply: Reply = () => answer) {
     this.calls = [];
     this.reply = reply;
@@ -308,7 +312,11 @@ describe('AI suggestions (S15)', () => {
       .patch(`/workspaces/${ws}`)
       .send({ version, settings: { aiEnrichment: true } })
       .expect(200);
-    expect(res.body.settings).toEqual({ requireMfa: true, aiEnrichment: true });
+    expect(res.body.settings).toEqual({
+      requireMfa: true,
+      aiEnrichment: true,
+      aiLiveEvals: false,
+    });
     await prisma.workspace.update({
       where: { id: ws },
       data: { settings: { aiEnrichment: true } },
