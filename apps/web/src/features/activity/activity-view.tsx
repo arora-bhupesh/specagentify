@@ -244,6 +244,7 @@ export function ActivityView({ projectSlug }: { projectSlug?: string }) {
             ['', 'Anyone'],
             ['MCP', 'Agents (MCP)'],
             ['CONSOLE', 'Console (Try it)'],
+            ['EVAL', 'Evaluation'],
           ]}
         />
         <KeyFilter

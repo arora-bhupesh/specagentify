@@ -36,7 +36,10 @@ describe('MfaGate', () => {
         <p>Secret page</p>
       </MfaGate>,
       {
-        workspace: { ...team, settings: { requireMfa: true, aiEnrichment: false } },
+        workspace: {
+          ...team,
+          settings: { requireMfa: true, aiEnrichment: false, aiLiveEvals: false },
+        },
         switchWorkspace,
       },
     );
@@ -60,7 +63,9 @@ describe('MfaGate', () => {
         <p>Secret page</p>
       </MfaGate>,
       {
-        workspace: { settings: { requireMfa: true, aiEnrichment: false } },
+        workspace: {
+          settings: { requireMfa: true, aiEnrichment: false, aiLiveEvals: false },
+        },
         session: { aal: 'aal2' },
       },
     );
@@ -70,7 +75,11 @@ describe('MfaGate', () => {
       <MfaGate>
         <p>Dev page</p>
       </MfaGate>,
-      { workspace: { settings: { requireMfa: true, aiEnrichment: false } } },
+      {
+        workspace: {
+          settings: { requireMfa: true, aiEnrichment: false, aiLiveEvals: false },
+        },
+      },
     );
     expect(screen.getByText('Dev page')).toBeInTheDocument();
   });

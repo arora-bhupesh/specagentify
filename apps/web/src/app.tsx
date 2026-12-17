@@ -40,6 +40,11 @@ import { ApiKeysPage } from '@/features/api-keys/api-keys-page';
 import { ConnectPage, ProjectConnectPage } from '@/features/connect/connect-page';
 import { DashboardPage } from '@/features/dashboard/dashboard-page';
 import { SuggestionsPage } from '@/features/enrichment/suggestions-page';
+import { EvalComparePage } from '@/features/evals/compare-page';
+import { EvalsPage } from '@/features/evals/evals-page';
+import { EvalRunPage } from '@/features/evals/run-page';
+import { EvalSuiteEditorPage } from '@/features/evals/suite-editor-page';
+import { EvalSuitePage } from '@/features/evals/suite-page';
 import { HooksPage } from '@/features/hooks/hooks-page';
 import { ProjectHooksPage } from '@/features/hooks/project-hooks-page';
 import { PoliciesPage } from '@/features/policies/policies-page';
@@ -98,6 +103,12 @@ export const routes: RouteObject[] = [
                 ],
               },
               { path: 'suggestions', element: <SuggestionsPage /> },
+              { path: 'evals', element: <EvalsPage /> },
+              { path: 'evals/new', element: <EvalSuiteEditorPage /> },
+              { path: 'evals/compare', element: <EvalComparePage /> },
+              { path: 'evals/runs/:runId', element: <EvalRunPage /> },
+              { path: 'evals/:suiteId', element: <EvalSuitePage /> },
+              { path: 'evals/:suiteId/edit', element: <EvalSuiteEditorPage /> },
               { path: 'toolsets', element: <ToolsetsPage /> },
               { path: 'toolsets/new', element: <ToolsetBuilderPage /> },
               { path: 'toolsets/:toolsetSlug', element: <ToolsetBuilderPage /> },

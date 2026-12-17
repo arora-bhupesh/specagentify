@@ -117,6 +117,8 @@ export class NotificationScanService {
                count(*) FILTER (WHERE NOT "ok")::int AS "errors"
         FROM "ToolInvocation"
         WHERE "createdAt" >= timezone('UTC', now()) - make_interval(mins => ${SPIKE_WINDOW_MINUTES}::int)
+          -- Evaluations (S17) try made-up values on purpose.
+          AND "caller" <> 'EVAL'
         GROUP BY "projectId"
         HAVING count(*) >= ${SPIKE_MIN_CALLS}
            AND count(*) FILTER (WHERE NOT "ok") >= count(*) * ${SPIKE_MIN_ERROR_RATE}::float8

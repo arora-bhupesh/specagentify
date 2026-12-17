@@ -309,11 +309,13 @@ export function CredentialDialog({
             </div>
           </div>
           {errors.length > 0 && (
-            <ul role="alert" className="list-disc pl-5 text-sm text-destructive">
-              {errors.map((error) => (
-                <li key={error}>{error}</li>
-              ))}
-            </ul>
+            <div role="alert">
+              <ul className="list-disc pl-5 text-sm text-destructive">
+                {errors.map((error) => (
+                  <li key={error}>{error}</li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
         <DialogFooter>

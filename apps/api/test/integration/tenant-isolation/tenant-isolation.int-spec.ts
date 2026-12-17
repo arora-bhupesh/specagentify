@@ -138,6 +138,26 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       })
       .expect(201);
 
+    const victimSuite = await prisma.evalSuite.create({
+      data: {
+        workspaceId: victimWs,
+        projectId: sharedProject.id,
+        name: 'Victim suite',
+        tasks: [],
+      },
+    });
+    const victimRun = await prisma.evalRun.create({
+      data: {
+        workspaceId: victimWs,
+        projectId: sharedProject.id,
+        suiteId: victimSuite.id,
+        operationId: operation.id,
+        model: 'test',
+        tasks: [],
+        taskCount: 0,
+      },
+    });
+
     // An app the victim connected with OAuth (S19).
     const victimGrant = await victim
       .post('/mcp-grants')
@@ -195,6 +215,8 @@ describe('Tenant isolation (generated from the route inventory)', () => {
       toolsetSlug: 'victim-set',
       policyId: victimPolicy.body.id,
       hookId: victimHook.body.id,
+      evalSuiteId: victimSuite.id,
+      evalRunId: victimRun.id,
       notificationId: victimNotification.id,
       mcpGrantId: victimGrant.body.id,
     };

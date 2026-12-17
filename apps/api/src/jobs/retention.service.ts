@@ -25,6 +25,8 @@ const SENT_OUTBOX_RETENTION_DAYS = 7;
 const PROCESSED_MESSAGE_RETENTION_DAYS = 14;
 /** Alerts are worth little after a quarter (S21). */
 const NOTIFICATION_RETENTION_DAYS = 90;
+/** Evaluation runs (S17); suites are kept. */
+const EVAL_RUN_RETENTION_DAYS = 90;
 /** Uncommitted import previews are useless after expiry; keep a day for support. */
 const EXPIRED_PREVIEW_GRACE_DAYS = 1;
 
@@ -38,6 +40,8 @@ export interface RetentionResult {
   oauthRequests: number;
   /** Notifications older than 90 days (S21). */
   notifications: number;
+  /** Evaluation runs older than 90 days (S17). */
+  evalRuns: number;
   /** -1 when the activity step failed (the others still ran). */
   toolInvocations: number;
 }
@@ -108,6 +112,13 @@ export class RetentionService {
           WHERE "createdAt" < timezone('UTC', now()) - ${NOTIFICATION_RETENTION_DAYS}::int * interval '1 day'
           LIMIT ${limit})`,
     );
+    const evalRuns = await this.deleteInBatches(
+      (limit) => this.prisma.$executeRaw`
+        DELETE FROM "EvalRun" WHERE "id" IN (
+          SELECT "id" FROM "EvalRun"
+          WHERE "createdAt" < timezone('UTC', now()) - ${EVAL_RUN_RETENTION_DAYS}::int * interval '1 day'
+          LIMIT ${limit})`,
+    );
     const idempotencyRecords = await this.idempotency.purgeExpired();
     const toolInvocations = await this.sweepActivity();
     return {
@@ -119,6 +130,7 @@ export class RetentionService {
       idempotencyRecords,
       oauthRequests,
       notifications,
+      evalRuns,
     };
   }
 

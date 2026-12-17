@@ -141,6 +141,17 @@ specagentify/
 - **Web:** `apps/web/src/features/enrichment/` (Suggestions tab, tool page
   section, run dialog); the opt-in is on workspace settings.
 
+## Evaluations (S17)
+
+- **API:** `apps/api/src/evals/`:
+  - pure units `scorer.ts` (verdict), `sample.ts` (made-up answers),
+    `eval-tool.ts`, `starter-tasks.ts`;
+  - `EvalsService` (routes), `EvalToolsService` (what the agent sees);
+  - `EvalRunHandler` and `StarterTasksHandler` (worker).
+- **Shared:** `packages/shared/src/evals/` (schemas, metrics, comparison).
+- **Web:** `apps/web/src/features/evals/` (Evals tab: suites, editor, runs,
+  comparison); the live switch is on workspace settings.
+
 ## Notifications (S21)
 
 - **API:** `apps/api/src/notifications/`:

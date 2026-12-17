@@ -196,49 +196,67 @@ function useUpdateSettings() {
 function AiCard() {
   const { workspace, session } = useWorkspace();
   const canManage = usePermission('workspace:manage');
-  const switchId = useId();
+  const ids = { ai: useId(), live: useId() };
   const update = useUpdateSettings();
-  const enabled = workspace.settings.aiEnrichment;
+  const { aiEnrichment, aiLiveEvals } = workspace.settings;
   const blockedReason = !canManage
     ? permissionDeniedReason('workspace:manage')
-    : !session.aiProvider && !enabled
+    : !session.aiProvider && !aiEnrichment
       ? 'This server has no AI provider. Whoever runs the server can add one.'
       : null;
+  const provider = session.aiProvider
+    ? providerLabel(session.aiProvider)
+    : 'the server’s AI provider';
+  const save = (settings: Partial<WorkspaceSettings>, message: string) =>
+    update.mutate(settings, { onSuccess: () => toast.success(message) });
 
   return (
     <Card>
       <CardHeader>
         <CardTitle as="h2" className="text-base">
-          AI suggestions
+          AI
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3 text-sm">
+      <CardContent className="space-y-4 text-sm">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-2">
-            <Label htmlFor={switchId}>Suggest better tool descriptions with AI</Label>
-            <p id={`${switchId}-help`} className="text-muted-foreground">
-              Sends tool definitions (names, paths, arguments and descriptions) to{' '}
-              {session.aiProvider
-                ? providerLabel(session.aiProvider)
-                : 'the server’s AI provider'}
-              , after each import and when someone asks. Credentials, call data and
-              member details are never sent.
+            <Label htmlFor={ids.ai}>Suggestions and evaluations</Label>
+            <p id={`${ids.ai}-help`} className="text-muted-foreground">
+              Suggests better tool descriptions after each import and when someone asks,
+              and tests how well an agent uses your tools. Sends tool definitions
+              (names, paths, arguments and descriptions), agent instructions and the
+              test requests people write to {provider}. Credentials and member details
+              are never sent.
             </p>
           </div>
           <Switch
-            id={switchId}
-            aria-describedby={`${switchId}-help`}
-            checked={enabled}
+            id={ids.ai}
+            aria-describedby={`${ids.ai}-help`}
+            checked={aiEnrichment}
             disabled={blockedReason !== null || update.isPending}
             onCheckedChange={(checked) =>
-              update.mutate(
-                { aiEnrichment: checked },
-                {
-                  onSuccess: () =>
-                    toast.success(
-                      checked ? 'AI suggestions are on' : 'AI suggestions are off',
-                    ),
-                },
+              save({ aiEnrichment: checked }, checked ? 'AI is on' : 'AI is off')
+            }
+          />
+        </div>
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-2">
+            <Label htmlFor={ids.live}>Live evaluations</Label>
+            <p id={`${ids.live}-help`} className="text-muted-foreground">
+              Lets editors run evaluations that really call read-only tools. What your
+              API returns is then sent to {provider}. Tools that change data are never
+              called. While this is off, no data from your API is sent.
+            </p>
+          </div>
+          <Switch
+            id={ids.live}
+            aria-describedby={`${ids.live}-help`}
+            checked={aiLiveEvals}
+            disabled={blockedReason !== null || !aiEnrichment || update.isPending}
+            onCheckedChange={(checked) =>
+              save(
+                { aiLiveEvals: checked },
+                checked ? 'Live evaluations are on' : 'Live evaluations are off',
               )
             }
           />

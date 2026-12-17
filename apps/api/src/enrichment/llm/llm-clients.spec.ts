@@ -74,7 +74,7 @@ describe.each(providers)('$name client', (provider) => {
     provider.client(stub(status, body, headers).fake).generate(request);
 
   it('returns the parsed answer and its usage', async () => {
-    await expect(run(200, provider.ok)).resolves.toEqual({
+    await expect(run(200, provider.ok)).resolves.toMatchObject({
       output: { a: 1 },
       promptTokens: 100,
       completionTokens: 20,
@@ -136,5 +136,96 @@ describe('what is sent', () => {
     expect(calls[0]!.url).toBe('http://localhost:11434/v1/chat/completions');
     expect(calls[0]!.body).toHaveProperty('max_tokens');
     expect(calls[0]!.body).not.toHaveProperty('max_completion_tokens');
+  });
+});
+
+describe('agent turns', () => {
+  const conversation = {
+    model: 'test-model',
+    system: 'Help the user.',
+    tools: [
+      { name: 'get_order', description: 'Gets one.', inputSchema: { type: 'object' } },
+    ],
+    messages: [{ role: 'user' as const, text: 'Show order 7' }],
+  };
+  const followUp = (raw: unknown, id: string) => ({
+    ...conversation,
+    messages: [
+      ...conversation.messages,
+      { role: 'assistant' as const, raw },
+      {
+        role: 'tools' as const,
+        results: [{ id, text: 'ARGS_INVALID', isError: true }],
+      },
+    ],
+  });
+
+  it('Claude: returns calls, caches the prefix and sends the turn back as it came', async () => {
+    const answer = {
+      ...message('tool_use', 'Looking it up.'),
+      usage: {
+        input_tokens: 10,
+        output_tokens: 20,
+        cache_creation_input_tokens: 30,
+        cache_read_input_tokens: 60,
+      },
+    };
+    answer.content.push({
+      type: 'tool_use',
+      id: 'tu_1',
+      name: 'get_order',
+      input: { id: 7 },
+    } as never);
+    const { fake, calls } = stub(200, answer);
+    const client = new AnthropicLlmClient({ apiKey: 'k', fetch: fake });
+    const turn = await client.converse(conversation);
+    expect(turn).toMatchObject({
+      text: 'Looking it up.',
+      calls: [{ id: 'tu_1', name: 'get_order', args: { id: 7 } }],
+      promptTokens: 100,
+      cacheReadTokens: 60,
+      cacheWriteTokens: 30,
+    });
+    await client.converse(followUp(turn.raw, 'tu_1'));
+    expect(calls[0]!.body).not.toHaveProperty('tool_choice');
+    expect(calls[0]!.body.system).toMatchObject([
+      { cache_control: { type: 'ephemeral' } },
+    ]);
+    expect(calls[1]!.body.messages).toEqual([
+      { role: 'user', content: 'Show order 7' },
+      { role: 'assistant', content: answer.content },
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: 'tu_1',
+            content: 'ARGS_INVALID',
+            is_error: true,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('OpenAI: reads function calls, and broken arguments are not a crash', async () => {
+    const answer = completion('tool_calls', null);
+    const call = (id: string, args: string) => ({
+      id,
+      type: 'function',
+      function: { name: 'get_order', arguments: args },
+    });
+    Object.assign(answer.choices[0]!.message, {
+      tool_calls: [call('a', '{"id":7}'), call('b', '{"id":'), call('c', '')],
+    });
+    const { fake, calls } = stub(200, answer);
+    const client = new OpenAiLlmClient({ apiKey: 'k', compatible: false, fetch: fake });
+    const turn = await client.converse(conversation);
+    expect(turn.calls.map((c) => c.args)).toEqual([{ id: 7 }, null, {}]);
+    await client.converse(followUp(turn.raw, 'a'));
+    expect((calls[1]!.body.messages as unknown[]).slice(2)).toEqual([
+      answer.choices[0]!.message,
+      { role: 'tool', tool_call_id: 'a', content: 'ARGS_INVALID' },
+    ]);
   });
 });

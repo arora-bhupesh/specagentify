@@ -22,7 +22,7 @@ import { llmSettings } from '../enrichment/llm/llm-config';
 import { PrismaService } from '../prisma/prisma.service';
 import { wipedState } from '../upstream-auth/oauth/oauth-token.service';
 import { AccountService, toAuthUser } from './account.service';
-import { aiAllowed, requiresMfa } from './workspace-settings';
+import { effectiveSettings } from './workspace-settings';
 
 type Membership = WorkspaceMember & { workspace: Workspace };
 
@@ -36,10 +36,7 @@ export function toWorkspaceView(membership: Membership): WorkspaceView {
     personal: workspace.personalOwnerId === membership.userId,
     role,
     permissions: permissionsFor(role),
-    settings: {
-      requireMfa: requiresMfa(workspace.settings),
-      aiEnrichment: aiAllowed(workspace.settings),
-    },
+    settings: effectiveSettings(workspace.settings),
     version: workspace.version,
     createdAt: workspace.createdAt.toISOString(),
   };
@@ -176,11 +173,10 @@ export class WorkspacesService {
         });
         // Only the keys sent change. Settings that don't parse count as
         // requiring MFA, and stay that way.
-        changes.settings = {
-          requireMfa: requiresMfa(current?.settings),
-          aiEnrichment: aiAllowed(current?.settings),
+        changes.settings = effectiveSettings({
+          ...effectiveSettings(current?.settings),
           ...input.settings,
-        };
+        });
         fields.push(...Object.keys(input.settings).map((key) => `settings.${key}`));
       }
       const { count } = await tx.workspace.updateMany({

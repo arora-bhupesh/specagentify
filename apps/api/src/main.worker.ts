@@ -14,6 +14,7 @@ async function bootstrap(): Promise<void> {
   const { WorkerLifecycle } = await import('./jobs/worker-lifecycle.service');
   const { ImportJobsModule } = await import('./imports/import-jobs.module');
   const { EnrichmentJobsModule } = await import('./enrichment/enrichment-jobs.module');
+  const { EvalJobsModule } = await import('./evals/eval-jobs.module');
   const { MemberJobsModule } = await import('./members/member-jobs.module');
   const { NotificationJobsModule } =
     await import('./notifications/notification-jobs.module');
@@ -22,6 +23,7 @@ async function bootstrap(): Promise<void> {
       handlers: [
         ImportJobsModule,
         EnrichmentJobsModule,
+        EvalJobsModule,
         MemberJobsModule,
         NotificationJobsModule,
       ],
