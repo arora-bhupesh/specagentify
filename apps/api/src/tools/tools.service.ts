@@ -17,6 +17,7 @@ import {
 } from '@specagentify/shared';
 import {
   type EffectiveTool,
+  type GeneratedToolLike,
   type LintFinding,
   toWireName,
   uniqueCanonicalName,
@@ -27,12 +28,18 @@ import type { WorkspaceContext } from '../authz/workspace-context';
 import { AppException } from '../common/errors/app-exception';
 import { keysetArgs, toPage } from '../common/pagination/keyset';
 import { isUniqueViolation } from '../common/prisma-errors';
+import { pruneEnrichment } from '../enrichment/layer';
+import { layerColumn, markStale } from '../enrichment/proposal-records';
 import { loadGuidance } from '../policies/policy-records';
 import { hasResponseHooks } from '../hooks/engine/engine';
 import { loadHooks } from '../hooks/hook-records';
 import { toolPolicyBlock } from '../policies/policy-resolver';
 import { PrismaService } from '../prisma/prisma.service';
-import { ProjectAccessService } from '../projects/project-access.service';
+import { lockProject } from '../projects/lock-project';
+import {
+  projectNotFound,
+  ProjectAccessService,
+} from '../projects/project-access.service';
 import { AuthResolver } from '../upstream-auth/auth-resolver.service';
 import {
   applyOverridesPatch,
@@ -68,6 +75,7 @@ const toolSelect = {
   overrides: true,
   lastImportId: true,
   manualDefinition: true,
+  contentHash: true,
 } satisfies Prisma.ToolSelect;
 
 type FullRow = Prisma.ToolGetPayload<{ select: typeof toolSelect }>;
@@ -135,14 +143,23 @@ export class ToolsService {
     if (query.source) filters.push({ source: query.source });
     const rows = await this.prisma.tool.findMany({
       where: { workspaceId: context.workspaceId, projectId: project.id, AND: filters },
-      select: toolSelect,
+      select: {
+        ...toolSelect,
+        _count: { select: { proposals: { where: { status: 'PENDING' } } } },
+      },
       orderBy: page.orderBy as Prisma.ToolOrderByWithRelationInput[],
       take: page.take,
     });
     const result = toPage(rows, query.limit, (row) =>
       byQuality ? (row.qualityScore ?? 0) : row.canonicalName,
     );
-    return { items: result.items.map(toToolSummary), nextCursor: result.nextCursor };
+    return {
+      items: result.items.map(({ _count, ...row }) => ({
+        ...toToolSummary(row),
+        pendingSuggestions: _count.proposals,
+      })),
+      nextCursor: result.nextCursor,
+    };
   }
 
   async get(
@@ -164,6 +181,7 @@ export class ToolsService {
     const project = await this.access.requireProject(context, slug, 'tools:write');
     try {
       await this.prisma.$transaction(async (tx) => {
+        await this.lock(tx, context, project);
         const row = await this.find(tx, context, project, toolId);
         if (row.version !== body.version)
           throw await this.versionConflict(context, row);
@@ -283,6 +301,7 @@ export class ToolsService {
     const project = await this.access.requireProject(context, slug, 'tools:write');
     const ids = [...new Set(body.toolIds)];
     return this.prisma.$transaction(async (tx) => {
+      await this.lock(tx, context, project);
       const rows = await tx.tool.findMany({
         where: {
           id: { in: ids },
@@ -364,6 +383,7 @@ export class ToolsService {
     let id = '';
     try {
       await this.prisma.$transaction(async (tx) => {
+        await this.lock(tx, context, project);
         const names = definition.name
           ? await this.claimName(tx, context, project, definition.name, null)
           : await this.generatedNames(
@@ -429,6 +449,7 @@ export class ToolsService {
     const generated = this.generate(body.definition, project);
     try {
       await this.prisma.$transaction(async (tx) => {
+        await this.lock(tx, context, project);
         const row = await this.find(tx, context, project, toolId);
         if (row.source !== 'MANUAL') {
           throw new AppException('CONFLICT', {
@@ -443,11 +464,18 @@ export class ToolsService {
             : { canonicalName: row.canonicalName, wireName: row.wireName };
         const base = { ...generated, ...names };
         const before = lintEffective(effectiveTool(row));
+        // Pruned first: AI text must not hide the new definition from lint.
+        const { layer, dropped } = pruneEnrichment(
+          row.base,
+          base as unknown as GeneratedToolLike,
+          row.enrichment,
+        );
         const after = lintEffective(
           effectiveTool({
             ...row,
             ...names,
             base: base as unknown as Prisma.JsonValue,
+            enrichment: layer as Prisma.JsonValue,
           }),
         );
         const introduced = [...criticalKeys(after.findings)].filter(
@@ -462,7 +490,12 @@ export class ToolsService {
           canonicalPath: generated.canonicalPath,
           manualDefinition: body.definition as unknown as Prisma.InputJsonValue,
           qualityScore: qualityScoreOf(after),
+          enrichment: layerColumn(layer),
+          ...(generated.contentHash === row.contentHash ? {} : { enrichedWith: null }),
         });
+        if (generated.contentHash !== row.contentHash) {
+          await markStale(tx, context.workspaceId, row.id, dropped);
+        }
         await this.audit.record(
           {
             action: 'tool.definition_changed',
@@ -482,6 +515,7 @@ export class ToolsService {
   async remove(context: WorkspaceContext, slug: string, toolId: string): Promise<void> {
     const project = await this.access.requireProject(context, slug, 'tools:write');
     await this.prisma.$transaction(async (tx) => {
+      await this.lock(tx, context, project);
       const row = await this.find(tx, context, project, toolId);
       if (row.source !== 'MANUAL' && !row.removedFromSpecAt) {
         throw new AppException('TOOL_NOT_DELETABLE');
@@ -541,6 +575,9 @@ export class ToolsService {
       : null;
     return {
       ...toToolSummary(row as ToolRow),
+      pendingSuggestions: await this.prisma.enrichmentProposal.count({
+        where: { workspaceId: context.workspaceId, toolId: row.id, status: 'PENDING' },
+      }),
       effective: {
         description: tool.description,
         intent: tool.intent,
@@ -699,6 +736,17 @@ export class ToolsService {
         });
       }
       throw error;
+    }
+  }
+
+  /** Before reading a tool to change it (see `lockProject`). */
+  private async lock(
+    tx: Tx,
+    context: WorkspaceContext,
+    project: Project,
+  ): Promise<void> {
+    if (!(await lockProject(tx, context.workspaceId, project.id))) {
+      throw projectNotFound();
     }
   }
 

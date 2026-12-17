@@ -3,12 +3,15 @@ import { type Prisma, Tool } from '@specagentify/database';
 import { type ImportStats, SPEC_MAX_BYTES } from '@specagentify/shared';
 import { TOOL_DEFINITION_SPEC_VERSION } from '@specagentify/tool-engine';
 import { randomUUID } from 'node:crypto';
+import { EnrichmentStarter } from '../enrichment/enrichment-starter.service';
+import { layerColumn, markStale } from '../enrichment/proposal-records';
 import { NonRetryableJobError } from '../jobs/errors';
 import type { JobContext } from '../jobs/job-handler.decorator';
 import type { JobTx } from '../jobs/outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import {
+  afterUpdate,
   analyzeSpec,
   type CommitChoices,
   computeImportPlan,
@@ -18,7 +21,7 @@ import {
   type ExistingTool,
   type GenerateOptions,
   type PlannedTool,
-  reviewRequiredAfterUpdate,
+  type PlannedUpdate,
 } from './import-plan';
 
 /** Applying ~2,000 tools in one transaction needs more than Prisma's 5 s. */
@@ -56,6 +59,7 @@ export class ImportCommitService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly enrichment: EnrichmentStarter,
   ) {}
 
   async apply(ctx: JobContext<{ previewId: string }>): Promise<ImportStats> {
@@ -113,6 +117,8 @@ export class ImportCommitService {
         const isIncluded = (ref: string | null): boolean => !ref || !excluded.has(ref);
         const now = new Date();
         let writes = 0;
+        /** Tools with a new definition: candidates for AI suggestions. */
+        const touched: string[] = [];
         let done = 0;
         const total =
           plan.added.length +
@@ -128,35 +134,33 @@ export class ImportCommitService {
           isIncluded(t.candidate.tool.sourceOperationRef),
         );
         if (added.length > 0) {
-          await tx.tool.createMany({
-            data: added.map((planned) =>
-              this.newTool(planned, {
-                workspaceId,
-                projectId: preview.projectId,
-                createdById,
-                importId,
-                enabled: enabledOnAdd(planned.candidate, choices),
-              }),
-            ),
-          });
+          const rows = added.map((planned) =>
+            this.newTool(planned, {
+              workspaceId,
+              projectId: preview.projectId,
+              createdById,
+              importId,
+              enabled: enabledOnAdd(planned.candidate, choices),
+            }),
+          );
+          await tx.tool.createMany({ data: rows });
+          touched.push(...rows.map((row) => row.id));
           writes += added.length;
         }
         for (const update of plan.changed) {
           await tick();
           if (!isIncluded(update.candidate.tool.sourceOperationRef)) continue;
-          writes += await this.updateTool(tx, workspaceId, update.existing.id, {
-            ...this.definition(update, importId),
+          writes += await this.redefine(tx, workspaceId, update, importId, {
             enabled: enabledOnChange(update),
-            reviewRequired: reviewRequiredAfterUpdate(update),
           });
+          touched.push(update.existing.id);
         }
         for (const update of plan.reappeared) {
           await tick();
           if (!isIncluded(update.candidate.tool.sourceOperationRef)) continue;
-          writes += await this.updateTool(tx, workspaceId, update.existing.id, {
-            ...this.definition(update, importId),
+          touched.push(update.existing.id);
+          writes += await this.redefine(tx, workspaceId, update, importId, {
             enabled: enabledOnReappear(update),
-            reviewRequired: reviewRequiredAfterUpdate(update),
             removedFromSpecAt: null,
             enabledBeforeRemoval: null,
           });
@@ -178,6 +182,12 @@ export class ImportCommitService {
             data: { toolsVersion: { increment: 1 } },
           });
         }
+        await this.enrichment.afterImport(tx, {
+          workspaceId,
+          projectId: preview.projectId,
+          createdById,
+          toolIds: touched,
+        });
         const result: ImportStats = {
           added: added.length,
           changed: plan.changed.filter((t) =>
@@ -230,9 +240,10 @@ export class ImportCommitService {
       importId: string;
       enabled: boolean;
     },
-  ): Prisma.ToolCreateManyInput {
+  ): Prisma.ToolCreateManyInput & { id: string } {
     const tool = planned.candidate.tool;
     return {
+      id: randomUUID(),
       workspaceId: context.workspaceId,
       projectId: context.projectId,
       createdById: context.createdById,
@@ -256,23 +267,33 @@ export class ImportCommitService {
   }
 
   /** New generated definition for an existing tool; names never change. */
-  private definition(
-    planned: PlannedTool,
+  private async redefine(
+    tx: JobTx,
+    workspaceId: string,
+    update: PlannedUpdate,
     importId: string,
-  ): Prisma.ToolUpdateManyMutationInput {
-    const tool = planned.candidate.tool;
-    return {
+    data: Prisma.ToolUpdateManyMutationInput,
+  ): Promise<number> {
+    const tool = update.candidate.tool;
+    const { layer, dropped, reviewRequired, qualityScore } = afterUpdate(update);
+    const changed = tool.contentHash !== update.existing.contentHash;
+    if (changed) await markStale(tx, workspaceId, update.existing.id, dropped);
+    return this.updateTool(tx, workspaceId, update.existing.id, {
       base: {
         ...tool,
-        canonicalName: planned.canonicalName,
-        wireName: planned.wireName,
+        canonicalName: update.canonicalName,
+        wireName: update.wireName,
       } as unknown as Prisma.InputJsonValue,
       contentHash: tool.contentHash,
       method: tool.method,
       canonicalPath: tool.canonicalPath,
-      qualityScore: planned.candidate.qualityScore,
       lastImportId: importId,
-    };
+      enrichment: layerColumn(layer),
+      ...(changed ? { enrichedWith: null } : {}),
+      reviewRequired,
+      qualityScore,
+      ...data,
+    });
   }
 
   private async updateTool(

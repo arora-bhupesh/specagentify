@@ -63,6 +63,8 @@ export const auditActions = [
   'member.removed',
   'member.left',
   'audit.exported',
+  'enrichment.started',
+  'enrichment.proposals_decided',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

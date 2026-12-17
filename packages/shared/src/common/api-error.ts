@@ -53,6 +53,11 @@ export const errorCodes = [
   'ALREADY_MEMBER',
   'LAST_OWNER',
   'PERSONAL_WORKSPACE',
+  'AI_NOT_CONFIGURED',
+  'AI_NOT_ENABLED',
+  'AI_BUDGET_EXHAUSTED',
+  'ENRICHMENT_IN_PROGRESS',
+  'NOTHING_TO_ENRICH',
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -122,6 +127,31 @@ export const errorCatalogue: Record<ErrorCode, ErrorCatalogueEntry> = {
     status: 503,
     message: 'Service temporarily unavailable',
     hint: 'Retry in a few seconds.',
+  },
+  AI_NOT_CONFIGURED: {
+    status: 409,
+    message: 'This server has no AI provider',
+    hint: 'Whoever runs the server can add one with LLM_API_KEY.',
+  },
+  AI_NOT_ENABLED: {
+    status: 409,
+    message: 'AI suggestions are off for this workspace',
+    hint: 'An owner can turn them on in workspace settings.',
+  },
+  AI_BUDGET_EXHAUSTED: {
+    status: 409,
+    message: 'This month’s AI budget is used up',
+    hint: 'It resets on the first day of next month (UTC).',
+  },
+  ENRICHMENT_IN_PROGRESS: {
+    status: 409,
+    message: 'An AI run is already in progress for this project',
+    hint: 'Wait for it to finish, or cancel it in Operations.',
+  },
+  NOTHING_TO_ENRICH: {
+    status: 409,
+    message: 'There are no tools to improve',
+    hint: 'Tools must be enabled and not waiting for review.',
   },
   OPERATION_NOT_RETRYABLE: {
     status: 409,

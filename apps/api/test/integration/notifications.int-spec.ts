@@ -399,6 +399,7 @@ describe('Notifications (S21)', () => {
         'oauth.connection_error': true,
         'apikey.expiring': true,
         'activity.error_rate_spike': false,
+        'enrichment.ready': false,
       });
       const updated = await viewer
         .put('/notification-preferences/activity.error_rate_spike')

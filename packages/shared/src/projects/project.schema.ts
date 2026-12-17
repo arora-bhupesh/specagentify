@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { autoAcceptModes } from '../enrichment/enrichment.schema';
 import { paginationQuerySchema } from '../common/pagination';
 
 export const PROJECT_SLUG_MIN = 2;
@@ -87,6 +88,8 @@ const settingRules = {
   redactPaths: z.array(redactPathSchema).max(MAX_REDACT_PATHS),
   /** Encrypt stored payloads at rest (needs encryption keys). */
   encryptPayloads: z.boolean(),
+  /** AI suggestions applied without review: missing argument descriptions, or all. */
+  autoAcceptEnrichment: z.enum(autoAcceptModes),
 };
 
 /** Typed `Project.settings`. Later stories add keys with defaults. */
@@ -98,6 +101,7 @@ export const projectSettingsSchema = z.object({
   payloadCapKb: settingRules.payloadCapKb.default(64),
   redactPaths: settingRules.redactPaths.default([]),
   encryptPayloads: settingRules.encryptPayloads.default(false),
+  autoAcceptEnrichment: settingRules.autoAcceptEnrichment.default('descriptions'),
 });
 
 /**

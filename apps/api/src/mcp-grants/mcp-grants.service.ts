@@ -14,7 +14,7 @@ import { AuditService } from '../audit/audit.service';
 import { AppException } from '../common/errors/app-exception';
 import { contextCan, type WorkspaceContext } from '../authz/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
-import { requiresMfa } from '../workspaces/workspace-resolver.service';
+import { requiresMfa } from '../workspaces/workspace-settings';
 
 type Tx = Prisma.TransactionClient;
 

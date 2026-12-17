@@ -97,6 +97,7 @@ describe('write schemas', () => {
       payloadCapKb: 64,
       redactPaths: [],
       encryptPayloads: false,
+      autoAcceptEnrichment: 'descriptions',
     });
     expect(projectSettingsSchema.parse({ logPayloads: true }).logPayloads).toBe(true);
   });

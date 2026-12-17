@@ -7,7 +7,8 @@ export { lintProject, MAX_ENABLED_TOOLS } from './project';
 export { textSecurityFindings } from './security';
 export type { LintContext, LintFinding, LintResult, LintSeverity } from './types';
 
-const PENALTY: Record<LintSeverity, number> = {
+/** Points each finding costs. */
+export const LINT_PENALTY: Record<LintSeverity, number> = {
   critical: 50,
   error: 20,
   warning: 8,
@@ -20,7 +21,7 @@ export function lintTool(tool: GeneratedToolLike, ctx: LintContext = {}): LintRe
     ...securityFindings(tool, ctx),
     ...qualityFindings(tool),
   ];
-  const penalty = findings.reduce((sum, f) => sum + PENALTY[f.severity], 0);
+  const penalty = findings.reduce((sum, f) => sum + LINT_PENALTY[f.severity], 0);
   return {
     score: Math.max(0, 100 - penalty),
     findings,

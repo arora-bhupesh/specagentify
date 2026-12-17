@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { describeError } from '@/lib/error-actions';
-import { formatDateTime, formatDuration } from '@/lib/format';
+import { formatDateTime, formatDuration, formatMicroUsd } from '@/lib/format';
 import { type OperationAction, useOperation, useOperationAction } from './api';
 import { OperationProgressBar, OperationStatusBadge } from './operation-status';
 
@@ -113,6 +113,18 @@ function OperationBody({ operation }: { operation: OperationDetail }) {
           <>
             <dt className="text-muted-foreground">Duration</dt>
             <dd className="tabular-nums">{formatDuration(operation.durationMs)}</dd>
+          </>
+        )}
+        {operation.promptTokens !== null && (
+          <>
+            <dt className="text-muted-foreground">AI tokens</dt>
+            <dd className="tabular-nums">
+              {(
+                operation.promptTokens + (operation.completionTokens ?? 0)
+              ).toLocaleString()}
+              {operation.costMicroUsd !== null &&
+                ` (about ${formatMicroUsd(operation.costMicroUsd)})`}
+            </dd>
           </>
         )}
         {operation.projectSlug && (

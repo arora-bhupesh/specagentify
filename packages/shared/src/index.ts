@@ -506,6 +506,35 @@ export {
 } from './members/member.schema';
 
 export {
+  ARG_DESCRIPTION_FIELD,
+  autoAcceptModes,
+  decideProposalsSchema,
+  enrichmentExampleSchema,
+  enrichmentProposalSchema,
+  enrichmentRunSchema,
+  enrichmentStatusSchema,
+  MAX_ENRICHMENT_TOOLS,
+  MAX_PROPOSAL_DECISIONS,
+  proposalArgument,
+  proposalDecisionSchema,
+  proposalListQuerySchema,
+  proposalStatuses,
+  proposalValueSchema,
+  runEnrichmentSchema,
+  type AutoAcceptMode,
+  type DecideProposalsInput,
+  type EnrichmentExample,
+  type EnrichmentProposalView,
+  type EnrichmentRun,
+  type EnrichmentStatus,
+  type ProposalDecision,
+  type ProposalListQuery,
+  type ProposalStatus,
+  type ProposalValue,
+  type RunEnrichmentInput,
+} from './enrichment/enrichment.schema';
+
+export {
   isAppPath,
   type NotificationPreferences,
   type NotificationPreferenceView,

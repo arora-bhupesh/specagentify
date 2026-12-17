@@ -13,12 +13,18 @@ async function bootstrap(): Promise<void> {
   const { WorkerModule } = await import('./worker.module');
   const { WorkerLifecycle } = await import('./jobs/worker-lifecycle.service');
   const { ImportJobsModule } = await import('./imports/import-jobs.module');
+  const { EnrichmentJobsModule } = await import('./enrichment/enrichment-jobs.module');
   const { MemberJobsModule } = await import('./members/member-jobs.module');
   const { NotificationJobsModule } =
     await import('./notifications/notification-jobs.module');
   const app = await NestFactory.create<NestExpressApplication>(
     WorkerModule.forRoot({
-      handlers: [ImportJobsModule, MemberJobsModule, NotificationJobsModule],
+      handlers: [
+        ImportJobsModule,
+        EnrichmentJobsModule,
+        MemberJobsModule,
+        NotificationJobsModule,
+      ],
     }),
     { bufferLogs: true },
   );

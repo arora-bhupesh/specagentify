@@ -208,6 +208,7 @@ describe('ToolHooks', () => {
     readOnly: true,
     reviewRequired: false,
     qualityScore: 80,
+    pendingSuggestions: 0,
     version: 3,
     updatedAt: '2026-12-11T10:00:00.000Z',
     effective: {

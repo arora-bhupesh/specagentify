@@ -9,6 +9,7 @@ export const notificationTypes = [
   'oauth.connection_error',
   'apikey.expiring',
   'activity.error_rate_spike',
+  'enrichment.ready',
 ] as const;
 
 export type NotificationType = (typeof notificationTypes)[number];
@@ -34,6 +35,11 @@ export const notificationTypeInfo: Readonly<
   'activity.error_rate_spike': {
     label: 'A project’s error rate spiked',
     description: 'At least a quarter of the last 15 minutes’ calls failed.',
+    defaultEmail: false,
+  },
+  'enrichment.ready': {
+    label: 'AI suggestions are ready',
+    description: 'A run you started left suggestions to review.',
     defaultEmail: false,
   },
 };

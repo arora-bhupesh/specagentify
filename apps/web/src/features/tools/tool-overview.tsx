@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ToolSuggestions } from '@/features/enrichment/tool-suggestions';
 import { ToolHooks } from '@/features/hooks/tool-hooks';
 import { PolicyList } from '@/features/policies/policy-list';
 import { useProject } from '@/features/projects/api';
@@ -27,20 +28,24 @@ export function ToolOverview() {
   const wire = JSON.stringify(tool.wirePreview, null, 2);
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-      <section aria-labelledby="wire-heading" className="min-w-0 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3 id="wire-heading" className="font-medium">
-            What agents receive
-          </h3>
-          <CopyButton value={wire} label="Copy tool definition" />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Exactly what the MCP server returns for this tool in <code>tools/list</code>.
-        </p>
-        <pre className="max-h-[32rem] overflow-auto rounded-md border bg-muted/40 p-3 text-xs">
-          <code>{wire}</code>
-        </pre>
-      </section>
+      <div className="min-w-0 space-y-6">
+        <ToolSuggestions slug={slug} tool={tool} />
+        <section aria-labelledby="wire-heading" className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 id="wire-heading" className="font-medium">
+              What agents receive
+            </h3>
+            <CopyButton value={wire} label="Copy tool definition" />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Exactly what the MCP server returns for this tool in <code>tools/list</code>
+            .
+          </p>
+          <pre className="max-h-[32rem] overflow-auto rounded-md border bg-muted/40 p-3 text-xs">
+            <code>{wire}</code>
+          </pre>
+        </section>
+      </div>
 
       <aside className="space-y-4">
         <section

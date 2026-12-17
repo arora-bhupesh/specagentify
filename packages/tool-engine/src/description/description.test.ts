@@ -5,7 +5,12 @@ import { formatSafetyPrefix, toMcpAnnotations } from '../safety/annotations';
 import { deriveToolSafety } from '../safety/safety';
 import type { ArgBinding, StructuredDescription } from '../types';
 import { renderToolDescription } from './render';
-import { buildStructuredDescription } from './structured';
+import {
+  buildStructuredDescription,
+  descriptionSentence,
+  hasWeakDescription,
+  withDescriptionSentence,
+} from './structured';
 import { compactDescription } from './wire-compact';
 
 const baseInput = {
@@ -16,6 +21,27 @@ const baseInput = {
   queryParamNames: [] as string[],
   hasBody: false,
 };
+
+describe('weak descriptions', () => {
+  const build = (operation: object) =>
+    buildStructuredDescription({ ...baseInput, operation });
+
+  it('recognises our own template and very short text', () => {
+    expect(hasWeakDescription(build({}))).toBe(true);
+    expect(hasWeakDescription(build({ summary: 'Pets' }))).toBe(true);
+    expect(
+      hasWeakDescription(build({ description: 'Returns every pet in the store.' })),
+    ).toBe(false);
+  });
+
+  it('swaps the sentence and keeps the rest', () => {
+    const before = build({});
+    const after = withDescriptionSentence(before, 'Lists pets, newest first.');
+    expect(descriptionSentence(after)).toBe('Lists pets, newest first.');
+    expect(renderToolDescription(after)).toContain('GET /pets');
+    expect({ ...after, context: before.context }).toEqual(before);
+  });
+});
 
 describe('buildStructuredDescription', () => {
   it('prefers a long description, then the summary, then a template', () => {

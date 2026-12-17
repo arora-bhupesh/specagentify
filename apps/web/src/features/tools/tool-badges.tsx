@@ -14,6 +14,11 @@ export function ToolBadges({ tool }: { tool: ToolSummary }) {
       {tool.removedFromSpecAt && <Badge variant="warning">Removed from spec</Badge>}
       {tool.deprecated && <Badge variant="outline">Deprecated</Badge>}
       {tool.reviewRequired && <Badge variant="destructive">Review required</Badge>}
+      {tool.pendingSuggestions > 0 && (
+        <Badge variant="secondary">
+          {tool.pendingSuggestions} suggestion{tool.pendingSuggestions === 1 ? '' : 's'}
+        </Badge>
+      )}
     </div>
   );
 }
