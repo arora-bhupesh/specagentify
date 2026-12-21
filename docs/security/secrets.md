@@ -31,6 +31,12 @@ in `apps/api/env.example`, `apps/web/env.example` and
 | Encrypted activity payloads (`ToolInvocation.input/output` `$sealed`) | Call arguments and results of projects with `encryptPayloads` on | Postgres, sealed (AAD `ToolInvocation:<id>:input` or `…:output`)      | API (seal on record, open for payload readers) | Not re-sealed: keep a retired encryption key for at least the longest activity retention (365 days)                                       | That project's logged (already redacted) payloads                                                           |
 | `VITE_SUPABASE_ANON_KEY`                                              | Supabase public anon key                                         | Web build env                                                         | Browser                                        | Rotate in Supabase if abused                                                                                                              | **Public by design**; safety relies on Supabase RLS and our API authz                                       |
 
+Production compose (`docker-compose.prod.yml`) reads every secret above from
+`.env.deploy` on the host: gitignored, created from `infra/deploy/env.example`
+(blanks and `openssl rand -base64 32` hints only), readable only by the deploy
+user, with a copy kept in the secret manager. The web build gets only public
+values (`PUBLIC_API_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`).
+
 Not secrets (listed so nobody treats them as such): `SUPABASE_URL`,
 `VITE_SUPABASE_URL`, `SUPABASE_JWT_AUDIENCE`, `OTEL_EXPORTER_OTLP_ENDPOINT`,
 `AWS_REGION`, `S3_BUCKET`. `INTEGRATION_DATABASE_URL` and `INTEGRATION_RABBITMQ_URL` in CI point at

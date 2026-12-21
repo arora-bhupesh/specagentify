@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240" role="img" aria-labelledby="title desc">
+  <title id="title">SpecAgentify</title>
+  <desc id="desc">Turn any OpenAPI spec into a production MCP server</desc>
+  <style>
+    .bg { fill: #f8fafc; stroke: #e2e8f0; }
+    .mark-a { fill: #0f172a; }
+    .mark-b { fill: #6366f1; }
+    .mark-line { stroke: #6366f1; }
+    .word { fill: #0f172a; }
+    .tag { fill: #475569; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f172a; stroke: #1e293b; }
+      .mark-a { fill: #f8fafc; }
+      .mark-b { fill: #a5b4fc; }
+      .mark-line { stroke: #a5b4fc; }
+      .word { fill: #f8fafc; }
+      .tag { fill: #cbd5e1; }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  </style>
+  <rect class="bg" x="1" y="1" width="1198" height="238" rx="20" stroke-width="2" />
+  <!-- Mark: a spec (stacked lines) feeding a node (the MCP server). -->
+  <g transform="translate(96 72)">
+    <rect class="mark-a" x="0" y="0" width="60" height="12" rx="6" />
+    <rect class="mark-a" x="0" y="24" width="44" height="12" rx="6" />
+    <rect class="mark-a" x="0" y="48" width="60" height="12" rx="6" />
+    <rect class="mark-a" x="0" y="72" width="36" height="12" rx="6" />
+    <path class="mark-line" d="M68 42 H96" stroke-width="6" stroke-linecap="round" fill="none" />
+    <circle class="mark-b" cx="120" cy="42" r="24" />
+  </g>
+  <text class="word" x="268" y="122" font-size="64" font-weight="700" letter-spacing="-1">SpecAgentify</text>
+  <text class="tag" x="270" y="170" font-size="28">Turn any OpenAPI spec into a production MCP server</text>
+</svg>

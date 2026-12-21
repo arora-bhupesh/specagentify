@@ -15,3 +15,6 @@ packages/database/prisma/generated
 *.tsbuildinfo
 # Local-only agent plans (never committed)
 .claude/plans/
+
+# Production compose secrets (docker-compose.prod.yml)
+.env.deploy

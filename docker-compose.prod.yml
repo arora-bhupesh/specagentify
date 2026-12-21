@@ -1,0 +1,95 @@
+# Production app tier: migrations, API, worker, web and a TLS proxy.
+#
+# Postgres, RabbitMQ, S3 and Supabase are managed services configured in
+# .env.deploy (copy infra/deploy/env.example). Only the proxy publishes ports.
+#
+#   cp infra/deploy/env.example .env.deploy   # then fill it in
+#   docker compose --env-file .env.deploy -f docker-compose.prod.yml up -d --build
+name: specagentify-prod
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+
+x-app: &app
+  <<: *hardening
+  env_file: .env.deploy
+  restart: unless-stopped
+
+services:
+  # Applies pending Prisma migrations, then exits. api and worker wait for it.
+  migrate:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrate
+    env_file: .env.deploy
+    restart: 'no'
+
+  api:
+    <<: *app
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: api
+    environment:
+      # Exactly one proxy hop (Caddy) sits in front; it replaces any
+      # client-sent X-Forwarded-For, so client IPs are real.
+      TRUST_PROXY: '1'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: worker
+    # Above the worker's 8 s job drain, so running jobs finish on stop.
+    stop_grace_period: 15s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    <<: *hardening
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Baked into the bundle at build time (public values only).
+        VITE_PUBLIC_API_URL: ${PUBLIC_API_URL:?set PUBLIC_API_URL in .env.deploy}
+        VITE_SUPABASE_URL: ${SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+
+  proxy:
+    <<: *hardening
+    # Pinned by digest (caddy 2.11.9).
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env.deploy}
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+      - '${HTTPS_PORT:-443}:443/udp'
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+volumes:
+  # Certificates and ACME account: keep across upgrades.
+  caddy_data:
+  caddy_config:

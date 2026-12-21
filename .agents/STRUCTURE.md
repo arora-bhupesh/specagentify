@@ -24,8 +24,14 @@ specagentify/
 │   ├── shared/src/       # wire contracts
 │   └── tool-engine/src/  # OpenAPI → MCP tool definitions (pure)
 ├── docs/agents/          # specs + plans (workflows)
+├── docs/images/          # README banner + screenshots
 ├── docs/security/        # living security docs (checklist, threat model, secrets)
+├── infra/
+│   ├── caddy/            # production reverse proxy (Caddyfile)
+│   ├── deploy/           # production env example (→ .env.deploy, gitignored)
+│   └── localstack/       # local S3 bucket init
 ├── docker-compose.yml    # local Postgres + LocalStack + RabbitMQ
+├── docker-compose.prod.yml # production app tier: migrate, api, worker, web, proxy
 └── .agents/              # agent skills + LESSONS
 ```
 
@@ -294,6 +300,19 @@ specagentify/
   `/invite` accept page outside the shell, audit log, account security with
   Supabase TOTP, the MFA gate in the shell, create-workspace dialog); the
   workspace settings page has the MFA switch and the export/delete card.
+
+## Deployment (S22)
+
+- `docker-compose.prod.yml` runs the app tier only; Postgres, RabbitMQ (amqps),
+  S3 and Supabase are managed and configured in `.env.deploy`.
+- Image targets: `apps/api/Dockerfile` → `migrate` (one-shot
+  `prisma migrate deploy`, from the builder stage), `worker`, `api` (last stage,
+  default); `apps/web/Dockerfile` → nginx on `:8080`.
+- `infra/caddy/Caddyfile` is the only published entry point. Its `@api`
+  matcher must list every path the API serves outside the SPA: keep it in step
+  with the global prefix exclusions in `apps/api/src/configure-app.ts`, and use
+  `/x/*` matchers (a bare `/api` prefix would catch the SPA's `/api-keys`).
+- Every service runs `read_only` with a `/tmp` tmpfs and `no-new-privileges`.
 
 ## Cross-package dependencies
 
