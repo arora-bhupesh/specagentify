@@ -31,6 +31,11 @@ pnpm db:up    # docker compose up -d
 pnpm db:down  # docker compose down
 ```
 
+Run `pnpm db:up` from the main checkout only. In a git worktree it starts a
+second project on the same ports, or, when the folder name matches, recreates
+LocalStack with that worktree's `init-s3.sh` bind mount (S3 objects are in
+memory and are lost; the mount breaks once the worktree is deleted).
+
 Default host ports (override in `docker-compose.yml` if busy):
 
 | Service       | Host port |
@@ -108,8 +113,27 @@ configured. Intentional fake
 secrets in tests carry an inline `gitleaks:allow` comment for local gitleaks runs.
 
 Container image scanning (Trivy) and SBOMs are not part of PR CI: no workflow
-ships the images yet. Add them to the release/deploy workflow so they scan the
-image that is actually deployed.
+ships the images yet. Until a release workflow does, scan the images you are
+about to deploy by hand (`trivy image specagentify-prod-api`, and the `worker`,
+`migrate` and `web` images).
+
+## Deploy
+
+Production runs with `docker-compose.prod.yml` behind Caddy; see README →
+Deployment and [`STRUCTURE.md`](../../STRUCTURE.md#deployment-s22).
+
+```bash
+cp infra/deploy/env.example .env.deploy   # gitignored; fill in
+docker compose --env-file .env.deploy -f docker-compose.prod.yml up -d --build
+```
+
+Smoke-test locally with `DOMAIN=localhost`, `HTTPS_PORT=8443` and
+`https://localhost:8443` as the public URLs (Caddy's local certificate; use
+`curl -k`). Production builds of the web app refuse non-https
+`VITE_PUBLIC_API_URL`, and production env validation needs `amqps://`, so a
+local run points `RABBITMQ_URL` at `amqps://` and the worker logs broker
+errors while the API stays healthy. Use a scratch database: `migrate deploy`
+refuses a database created without migration history.
 
 Dependency overrides in the root `package.json` (`pnpm.overrides`) pin patched
 transitive versions flagged by `pnpm audit`; remove an entry once the parent

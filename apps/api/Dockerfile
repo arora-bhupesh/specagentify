@@ -57,6 +57,15 @@ COPY --from=builder /app/apps/api/dist ./apps/api/dist
 WORKDIR /app/apps/api
 USER node
 
+# One-shot database migrations (`prisma migrate deploy`). Built from the
+# builder stage because the Prisma CLI is a dev dependency.
+#   docker build --target migrate -f apps/api/Dockerfile .
+FROM builder AS migrate
+ENV NODE_ENV=production
+WORKDIR /app/packages/database
+USER node
+CMD ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+
 # Background worker: job consumers, outbox relay, scheduler. Same build.
 #   docker build --target worker -f apps/api/Dockerfile .
 # Give it a stop grace period above the 8 s job drain (e.g. 15 s).

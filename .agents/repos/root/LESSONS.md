@@ -6,6 +6,21 @@ Append on each new fix. Newest first.
 **Lifecycle:** triage storage per [`.agents/MAINTENANCE.md`](../../MAINTENANCE.md);
 promote rule-shaped content into skills under `.agents/skills/`.
 
+## 2026-12-21 — `turbo dev` must build workspace packages first
+
+`packages/*` export `dist/`, and `packages/database` has no watcher, so on a
+fresh clone `pnpm dev` started the API before any `dist/` existed and it never
+compiled (`$transaction` missing on `PrismaService`). Existing checkouts hid it
+with old `dist/` folders. `dev` and `dev:worker` now depend on `^build`. Test
+setup docs in a fresh `git worktree`, not in your own checkout.
+
+## 2026-12-21 — Don't run `pnpm db:up` from a worktree
+
+LocalStack's init script is a relative bind mount. A worktree whose compose
+project resolves to the same name recreates LocalStack with the worktree's
+path: in-memory S3 objects are lost and the mount dangles once the worktree is
+deleted. Run `db:up` from the main checkout only (README, `repos/root/SETUP.md`).
+
 ## 2026-12-08 — `.tsbuildinfo` must never outlive `dist`
 
 `tsconfig.tsbuildinfo` files were committed and lived next to (not inside)

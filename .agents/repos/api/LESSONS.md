@@ -6,6 +6,15 @@ Newest first.
 **Lifecycle:** triage storage per [`.agents/MAINTENANCE.md`](../../MAINTENANCE.md);
 promote rule-shaped content into `.agents/skills/api/`.
 
+## 2026-12-21 — `ConfigService.get` read raw `process.env` for blank values
+
+`@nestjs/config` falls back to `process.env` when a validated value is
+`undefined`. `blankToUndefined` turned `PUBLIC_API_URL=` (as copied from
+`env.example`) into `undefined`, so `get` returned the raw `''` and skipped the
+`?? default`: "Try the demo API" failed with a 500 on every fresh setup.
+`AppConfigModule` now sets `skipProcessEnv: true`; every key read through
+`ConfigService` must be in `envSchema` (`config.module.spec.ts`).
+
 ## 2026-12-09 — CodeQL: never write user-chosen keys into plain objects
 
 `js/remote-property-injection` (high) flags `obj[key] = …`,

@@ -88,7 +88,13 @@ export function ToolsPage() {
           >
             {tool.wireName}
           </Link>
-          <div className="truncate text-xs text-muted-foreground">{tool.summary}</div>
+          {/* A width cap is what lets `truncate` work inside a table cell. */}
+          <div
+            className="max-w-xl truncate text-xs text-muted-foreground"
+            title={tool.summary ?? undefined}
+          >
+            {tool.summary}
+          </div>
           <ToolBadges tool={tool} />
         </div>
       ),

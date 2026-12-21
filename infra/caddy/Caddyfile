@@ -1,0 +1,39 @@
+# Reverse proxy for docker-compose.prod.yml: the only published entry point.
+#
+# DOMAIN is the site address. A bare domain (app.example.com) gets automatic
+# HTTPS from Let's Encrypt; http://localhost serves plain HTTP for smoke tests.
+{
+	servers {
+		# HTTP/1.1, HTTP/2 and HTTP/3.
+		protocols h1 h2 h3
+	}
+}
+
+{$DOMAIN} {
+	header {
+		-Server
+		# Browsers ignore it over plain HTTP, so http:// smoke tests are unaffected.
+		Strict-Transport-Security "max-age=31536000"
+	}
+
+	# Everything the API serves outside the SPA. Keep in step with the global
+	# prefix and its exclusions in apps/api/src/configure-app.ts. Matchers end
+	# in "/*" so the SPA's own /api-keys page stays with the web container.
+	@api path /api/* /mcp/* /.well-known/oauth-protected-resource/*
+
+	handle @api {
+		# No compression here: MCP answers can be an event stream, and
+		# compressing it would hold events back.
+		reverse_proxy api:3000
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy web:8080
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
