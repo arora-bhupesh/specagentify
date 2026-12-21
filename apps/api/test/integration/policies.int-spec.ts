@@ -442,6 +442,8 @@ describe('Policies (S13)', () => {
         name: 'No listing',
         guardrail: { type: 'deny_tools', apiKeyIds: [agent.apiKey.id] },
       }).expect(201);
+      // Loads the guardrails into the API's cache before the rotation.
+      expect(await callText(agent.key, LIST)).toMatch(/^POLICY_BLOCKED/);
       const rotated = createdApiKeySchema.parse(
         (await owner.post(`/api-keys/${agent.apiKey.id}/rotate`).expect(201)).body,
       );
