@@ -56,7 +56,9 @@ async function guardrailRows(tx: Tx, workspaceId: string) {
 /**
  * Key rotation (S13): guardrails aimed at the old key also target its
  * successor, so rotating never escapes them. Bumps each policy's version so
- * an editor holding the old one gets a conflict instead of dropping the id.
+ * an editor holding the old one gets a conflict instead of dropping the id,
+ * and, like every policy write, the workspace's `Project.policyVersion`, so
+ * cached guardrails (`CallRulesCache`) pick up the new target at once.
  */
 export async function carryGuardrailTargets(
   tx: Tx,
@@ -64,9 +66,11 @@ export async function carryGuardrailTargets(
   fromKeyId: string,
   toKeyId: string,
 ): Promise<void> {
+  let changed = false;
   for (const { id, rule } of await guardrailRows(tx, workspaceId)) {
     if (!rule.apiKeyIds?.includes(fromKeyId) || rule.apiKeyIds.includes(toKeyId))
       continue;
+    changed = true;
     await tx.policy.updateMany({
       where: { id, workspaceId },
       data: {
@@ -76,6 +80,12 @@ export async function carryGuardrailTargets(
         } as Prisma.InputJsonValue,
         version: { increment: 1 },
       },
+    });
+  }
+  if (changed) {
+    await tx.project.updateMany({
+      where: { workspaceId },
+      data: { policyVersion: { increment: 1 } },
     });
   }
 }

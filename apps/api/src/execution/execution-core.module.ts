@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { OAuthCoreModule } from '../upstream-auth/oauth/oauth-core.module';
+import { CallRulesCache } from './call-rules.cache';
 import { ExecutionService } from './execution.service';
 import { InvocationRecorder } from './invocation-recorder.service';
 
@@ -9,7 +10,7 @@ import { InvocationRecorder } from './invocation-recorder.service';
  */
 @Module({
   imports: [OAuthCoreModule],
-  providers: [ExecutionService, InvocationRecorder],
+  providers: [ExecutionService, InvocationRecorder, CallRulesCache],
   exports: [ExecutionService],
 })
 export class ExecutionCoreModule {}

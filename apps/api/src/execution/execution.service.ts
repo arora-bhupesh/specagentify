@@ -34,15 +34,18 @@ import {
   selectHooks,
   wrapHookedOutput,
 } from '../hooks/engine/engine';
-import { loadHooks } from '../hooks/hook-records';
-import { policyRecordSelect } from '../policies/policy-records';
-import { blockedMessage, evaluateGuardrails } from '../policies/policy-resolver';
+import {
+  blockedMessage,
+  evaluateGuardrails,
+  type PolicyRecord,
+} from '../policies/policy-resolver';
 import { PrismaService } from '../prisma/prisma.service';
 import { effectiveTool } from '../tools/effective';
 import {
   AuthResolver,
   type ResolvedCredential,
 } from '../upstream-auth/auth-resolver.service';
+import { CallRulesCache } from './call-rules.cache';
 import { applyCredential, redactedRequest } from './credential-merge';
 import { chooseEnvironment, type EnvironmentChoice } from './environment';
 import { InvocationRecorder } from './invocation-recorder.service';
@@ -147,6 +150,7 @@ export class ExecutionService {
     private readonly http: SafeHttpClient,
     private readonly auth: AuthResolver,
     private readonly recorder: InvocationRecorder,
+    private readonly rules: CallRulesCache,
   ) {}
 
   async execute(call: ExecutionCall): Promise<ExecutionResult> {
@@ -159,6 +163,7 @@ export class ExecutionService {
       select: {
         id: true,
         settings: true,
+        policyVersion: true,
         environments: {
           select: { id: true, name: true, baseUrl: true, isDefault: true },
           orderBy: { createdAt: 'asc' },
@@ -195,6 +200,7 @@ export class ExecutionService {
           call,
           tool,
           project.environments,
+          project.policyVersion,
           projectSettings,
           (c) => {
             credential = c;
@@ -315,26 +321,16 @@ export class ExecutionService {
   }
 
   /**
-   * Loads the guardrails that can apply (no cache: a change applies at once)
-   * and evaluates them. A query error throws, so nothing is sent (fail closed).
+   * Evaluates the guardrails that can apply. The rows come from
+   * `CallRulesCache` at the project's current `policyVersion`, so a change
+   * applies from the next call; a load error throws before this, so nothing
+   * is sent (fail closed).
    */
-  private async checkGuardrails(
+  private checkGuardrails(
     call: ExecutionCall,
     tool: { id: string; canonicalName: string; tags: string[]; readOnly: boolean },
-  ): Promise<Outcome | undefined> {
-    const policies = await this.prisma.policy.findMany({
-      where: {
-        workspaceId: call.workspaceId,
-        kind: 'GUARDRAIL',
-        enabled: true,
-        OR: [
-          { scope: 'ACCOUNT' },
-          { scope: 'PROJECT', projectId: call.projectId },
-          { scope: 'TOOL', projectId: call.projectId, toolId: tool.id },
-        ],
-      },
-      select: policyRecordSelect,
-    });
+    policies: readonly PolicyRecord[],
+  ): Outcome | undefined {
     if (policies.length === 0) return undefined;
     const evaluation = evaluateGuardrails(policies, {
       projectId: call.projectId,
@@ -389,6 +385,7 @@ export class ExecutionService {
     call: ExecutionCall,
     row: Prisma.ToolGetPayload<{ select: typeof toolSelect }>,
     environments: EnvironmentChoice[],
+    policyVersion: number,
     settings: ProjectSettings,
     onCredential: (credential: ResolvedCredential | null) => void,
     applied: string[],
@@ -410,14 +407,27 @@ export class ExecutionService {
       return fail('CONFIRMATION_REQUIRED', { details: { method } });
     }
 
-    // Guardrails (S13): every call except a person's console call.
+    // Guardrails (S13) and hooks (S14) that can apply to this tool. A load
+    // error propagates: nothing is sent (fail closed).
+    const rules = await this.rules.forTool(
+      call.workspaceId,
+      call.projectId,
+      policyVersion,
+      row.id,
+    );
+
+    // Guardrails: every call except a person's console call.
     if (!(call.caller === 'console' && principal.kind === 'user')) {
-      const blocked = await this.checkGuardrails(call, {
-        id: row.id,
-        canonicalName: row.canonicalName,
-        tags: [...(tool.tags ?? [])],
-        readOnly: !mutating,
-      });
+      const blocked = this.checkGuardrails(
+        call,
+        {
+          id: row.id,
+          canonicalName: row.canonicalName,
+          tags: [...(tool.tags ?? [])],
+          readOnly: !mutating,
+        },
+        rules.guardrails,
+      );
       if (blocked) return blocked;
     }
 
@@ -432,9 +442,7 @@ export class ExecutionService {
     const clock = new HookClock();
     let hooks: { pre: ReadyHook[]; post: ReadyHook[]; error: ReadyHook[] };
     try {
-      const records = await loadHooks(this.prisma, call.workspaceId, call.projectId, {
-        toolId: row.id,
-      });
+      const records = rules.hooks;
       hooks = {
         pre: selectHooks(records, 'PRE', call.projectId, facts),
         post: selectHooks(records, 'POST', call.projectId, facts),
