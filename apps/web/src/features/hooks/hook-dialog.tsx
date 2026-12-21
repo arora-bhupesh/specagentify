@@ -490,11 +490,13 @@ export function HookDialog({
             </label>
           </div>
           {errors.length > 0 && (
-            <ul role="alert" className="space-y-1 text-sm text-destructive">
-              {errors.map((message, index) => (
-                <li key={index}>{message}</li>
-              ))}
-            </ul>
+            <div role="alert">
+              <ul className="space-y-1 text-sm text-destructive">
+                {errors.map((message, index) => (
+                  <li key={index}>{message}</li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
         <DialogFooter>

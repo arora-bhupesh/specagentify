@@ -9,6 +9,7 @@ const tabs = [
   { to: '', label: 'Overview', end: true },
   { to: 'tools', label: 'Tools', end: false },
   { to: 'suggestions', label: 'Suggestions', end: false },
+  { to: 'evals', label: 'Evals', end: false },
   { to: 'toolsets', label: 'Toolsets', end: false },
   { to: 'policies', label: 'Policies', end: false },
   { to: 'hooks', label: 'Hooks', end: false },

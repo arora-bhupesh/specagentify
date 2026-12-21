@@ -319,7 +319,8 @@ describe('ToolSuggestions', () => {
 });
 
 describe('workspace opt-in', () => {
-  const NAME = 'Suggest better tool descriptions with AI';
+  const NAME = 'Suggestions and evaluations';
+  const LIVE = 'Live evaluations';
 
   it('names the provider and changes only its own setting', async () => {
     const api = mockApi({
@@ -332,7 +333,9 @@ describe('workspace opt-in', () => {
       session: { aiProvider: 'anthropic' },
     });
     const toggle = screen.getByRole('switch', { name: NAME });
-    expect(toggle).toHaveAccessibleDescription(/to Anthropic, after each import/);
+    expect(toggle).toHaveAccessibleDescription(
+      /test requests people write to Anthropic/,
+    );
     expect(await axe(container)).toHaveNoViolations();
     await userEvent.click(toggle);
     await waitFor(() =>
@@ -342,12 +345,42 @@ describe('workspace opt-in', () => {
     );
   });
 
+  it('allows live evaluations only while AI is on', async () => {
+    const api = mockApi({
+      'PATCH /workspaces/11111111-1111-4111-8111-111111111111': () => ({
+        body: workspaceView('OWNER'),
+      }),
+    });
+    vi.stubGlobal('fetch', api.fetchMock);
+    const off = renderWithProviders(<WorkspaceSettingsPage />, {
+      session: { aiProvider: 'anthropic' },
+    });
+    expect(screen.getByRole('switch', { name: LIVE })).toBeDisabled();
+    off.unmount();
+    renderWithProviders(<WorkspaceSettingsPage />, {
+      session: { aiProvider: 'anthropic' },
+      workspace: {
+        settings: { requireMfa: false, aiEnrichment: true, aiLiveEvals: false },
+      },
+    });
+    const toggle = screen.getByRole('switch', { name: LIVE });
+    expect(toggle).toHaveAccessibleDescription(/your API returns is then sent/);
+    await userEvent.click(toggle);
+    await waitFor(() =>
+      expect(api.calls.map((call) => call.init.body)).toContain(
+        JSON.stringify({ version: 1, settings: { aiLiveEvals: true } }),
+      ),
+    );
+  });
+
   it('can’t be turned on without a provider, but can be turned off', () => {
     const first = renderWithProviders(<WorkspaceSettingsPage />);
     expect(screen.getByRole('switch', { name: NAME })).toBeDisabled();
     first.unmount();
     renderWithProviders(<WorkspaceSettingsPage />, {
-      workspace: { settings: { requireMfa: false, aiEnrichment: true } },
+      workspace: {
+        settings: { requireMfa: false, aiEnrichment: true, aiLiveEvals: false },
+      },
     });
     expect(screen.getByRole('switch', { name: NAME })).toBeEnabled();
   });

@@ -3,7 +3,6 @@ import {
   enrichmentProposalSchema,
   enrichmentRunSchema,
   enrichmentStatusSchema,
-  isOperationActive,
   pageSchema,
   proposalDecisionSchema,
   type ProposalStatus,
@@ -15,8 +14,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
-import { operationKeys, useOperations } from '@/features/operations/api';
+import { operationKeys, useLatestOperation } from '@/features/operations/api';
 import { toolKeys } from '@/features/tools/api';
 import { useWorkspace } from '@/features/workspaces/workspace-context';
 import { apiFetch } from '@/lib/api-client';
@@ -123,23 +121,9 @@ const IDLE_POLL_MS = 10_000;
 
 /** The project's latest AI run, live; its results load when it finishes. */
 export function useLatestRun(slug: string) {
-  const runs = useOperations(
+  return useLatestOperation(
     { type: 'SCHEMA_ENRICHMENT', projectSlug: slug },
     IDLE_POLL_MS,
+    useRefreshSuggestions(slug),
   );
-  const latest = runs.data?.pages[0]?.items[0];
-  const active = latest !== undefined && isOperationActive(latest.status);
-  const refresh = useRefreshSuggestions(slug);
-  // Unknown until the first answer, which the suggestions were loaded with.
-  const finished = !runs.data
-    ? undefined
-    : latest && !active
-      ? `${latest.id} ${latest.attempt}`
-      : null;
-  const seen = useRef(finished);
-  useEffect(() => {
-    if (finished && seen.current !== undefined && seen.current !== finished) refresh();
-    seen.current = finished;
-  });
-  return { latest, active };
 }

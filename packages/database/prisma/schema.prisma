@@ -64,6 +64,9 @@ model Workspace {
   policies              Policy[]
   hooks                 Hook[]
   proposals             EnrichmentProposal[]
+  evalSuites            EvalSuite[]
+  evalRuns              EvalRun[]
+  evalTaskResults       EvalTaskResult[]
   invites               WorkspaceInvite[]
 }
 
@@ -142,6 +145,7 @@ model Project {
   mcpGrants       McpGrant[]
   policies        Policy[]
   hooks           Hook[]
+  evalSuites      EvalSuite[]
 
   @@unique([workspaceId, slug])
   /// Target of the environment's composite foreign key (same-tenant guarantee).
@@ -277,6 +281,79 @@ model EnrichmentProposal {
   @@index([workspaceId])
   @@index([projectId, status, createdAt, id])
   @@index([toolId, status])
+}
+
+/// Realistic requests that measure how well an agent uses the project's tools
+/// (S17). Tenant-owned.
+model EvalSuite {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId   String    @db.Uuid
+  project     Project   @relation(fields: [projectId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  createdById String?   @db.Uuid
+  name        String    @db.VarChar(80)
+  /// `EvalTask[]` (packages/shared), at most 50.
+  tasks       Json
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  runs        EvalRun[]
+
+  @@unique([id, projectId])
+  @@index([workspaceId])
+  @@index([projectId])
+}
+
+/// One pass of a model over a suite. Its status comes from `finishedAt` and
+/// the operation. Deleted after 90 days. Tenant-owned.
+model EvalRun {
+  id          String           @id @default(uuid()) @db.Uuid
+  workspaceId String           @db.Uuid
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId   String           @db.Uuid
+  suiteId     String           @db.Uuid
+  suite       EvalSuite        @relation(fields: [suiteId, projectId], references: [id, projectId], onDelete: Cascade)
+  operationId String           @db.Uuid
+  createdById String?          @db.Uuid
+  model       String           @db.VarChar(100)
+  /// Read-only tools are really called.
+  live        Boolean          @default(false)
+  /// No foreign key: the name is kept when the toolset is deleted.
+  toolsetId   String?          @db.Uuid
+  toolsetName String?          @db.VarChar(80)
+  /// The suite's tasks when the run started.
+  tasks       Json
+  taskCount   Int
+  toolCount   Int?
+  /// Hash of the instructions and tools the model saw.
+  fingerprint String?          @db.VarChar(64)
+  metrics     Json?
+  createdAt   DateTime         @default(now())
+  finishedAt  DateTime?
+  results     EvalTaskResult[]
+
+  @@index([workspaceId])
+  @@index([suiteId, createdAt])
+  @@index([createdAt])
+}
+
+/// What the model did with one task. Tenant-owned.
+model EvalTaskResult {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  runId       String    @db.Uuid
+  run         EvalRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
+  taskId      String    @db.Uuid
+  passed      Boolean
+  failures    String[]
+  /// `EvalCall[]` (packages/shared): redacted arguments, never API results.
+  calls       Json
+  answer      String?
+
+  @@unique([runId, taskId])
+  @@index([workspaceId])
 }
 
 model Operation {
@@ -732,6 +809,8 @@ model ApiKeyToolset {
 enum InvocationCaller {
   MCP
   CONSOLE
+  /// A live evaluation run (S17).
+  EVAL
 }
 
 /// One tool call (S09, minimal; S12 adds activity views and retention).

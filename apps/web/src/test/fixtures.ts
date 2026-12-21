@@ -21,7 +21,7 @@ export function workspaceView(
     personal: true,
     role,
     permissions: permissionsFor(role) as Permission[],
-    settings: { requireMfa: false, aiEnrichment: false },
+    settings: { requireMfa: false, aiEnrichment: false, aiLiveEvals: false },
     version: 1,
     createdAt: '2026-12-01T10:00:00.000Z',
     ...overrides,

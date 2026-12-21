@@ -38,3 +38,9 @@ them Radix menus/dialogs and cmdk throw or axe logs noise.
 Vite proxy keys are prefix matches: `'/api'` also forwarded the SPA route
 `/api-keys` to the backend on a full page load (404 JSON). The key is the
 regex `'^/api/'`. Name new SPA routes freely, but keep the proxy anchored.
+
+## 2026-12-17 — Never put `role="alert"` on a list
+
+The role replaces the list's own, so screen readers (and axe) no longer see a
+list. Wrap it: `<div role="alert"><ul>…</ul></div>`. Run axe while the error is
+showing; a check of the clean form doesn't find this.

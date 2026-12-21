@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { paginationQuerySchema } from '../common/pagination';
 import { executionErrorCodes } from '../execution/execution.schema';
 
-export const invocationCallers = ['MCP', 'CONSOLE'] as const;
+export const invocationCallers = ['MCP', 'CONSOLE', 'EVAL'] as const;
 export type InvocationCallerValue = (typeof invocationCallers)[number];
 
 /** Filters shared by the list and the export. */

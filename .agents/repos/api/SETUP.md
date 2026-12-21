@@ -427,10 +427,36 @@ Adding a type:
   Otherwise AI text could hide poisoned spec text from the check.
 - **Model text is untrusted.** `buildSuggestions` runs it through the same lint
   as spec text. Spec text goes to the model escaped, inside `<tool_definition>`.
-- **Budget.** The sum of tokens of this UTC month's `SCHEMA_ENRICHMENT`
-  operations. Counters start NULL, so add to them with `COALESCE`.
+- **Budget.** The sum of tokens of this UTC month's `SCHEMA_ENRICHMENT` and
+  `EVAL_RUN` operations (`llm/ai-usage.service.ts`). Counters start NULL, so add to them with `COALESCE`.
 - **Tests never call a provider.** Override `LLM_CLIENT`, or pass `fetch` to a
   client.
+
+## Evaluations (S17) — `src/evals/`
+
+- **Test what agents see.** `EvalToolsService` builds the tool list from the
+  same registry, toolset filter and instructions as MCP. Change those and evals
+  follow.
+- **The verdict** (`scorer.ts`, pure) depends only on the tools the model chose
+  and their arguments. API errors count in the metrics, never against a task.
+- **Dry by default.** A valid call gets a sample built from the output schema.
+  A live call needs all of: the owner's `aiLiveEvals` switch (with
+  `aiEnrichment`), the starter still being allowed to call tools, and a GET,
+  HEAD or OPTIONS tool that needs no confirmation and isn't forbidden. The
+  switch and the role are read again before each live call.
+- **Live data is not stored.** Live runs keep argument names only and no
+  answer. Keep it that way: projects choose what their activity log stores.
+- **Caller `eval`.** Guardrails and hooks apply; the activity log says
+  "Evaluation"; error-spike alerts ignore it.
+- **Retries continue.** Finished tasks are saved one by one. If the tools
+  changed since the last attempt (`fingerprint`), all are done again.
+- **A run's status is derived** from `finishedAt` and its operation. Don't add
+  a status column.
+- **Budget** is shared with AI suggestions (`AiUsage`). Cached input counts as
+  a tenth.
+- **Retention:** runs are deleted after 90 days, suites stay.
+- **Worker modules:** import `ExecutionCoreModule`, never `ExecutionModule`.
+  The latter has controllers, which the worker would serve without guards.
 
 ## Container
 

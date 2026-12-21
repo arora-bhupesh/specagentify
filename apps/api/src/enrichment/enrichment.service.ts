@@ -32,12 +32,12 @@ import {
   notDoneWhere,
 } from './enrichment-starter.service';
 import { findGaps, getValue, sameValue, setValue } from './layer';
+import { AiUsage } from './llm/ai-usage.service';
 import { costMicroUsd } from './llm/llm-config';
 import { bumpAgentConfig, layerColumn } from './proposal-records';
 
 /** Typical tokens per tool, for the estimate shown before a run. */
-const PROMPT_TOKENS_PER_TOOL = 1_500;
-const COMPLETION_TOKENS_PER_TOOL = 700;
+const TOKENS_PER_TOOL = { promptTokens: 1_500, completionTokens: 700 };
 const DECIDE_TIMEOUT_MS = 20_000;
 
 const ACTIVE = ['QUEUED', 'RUNNING'] as const;
@@ -49,13 +49,14 @@ export class EnrichmentService {
     private readonly prisma: PrismaService,
     private readonly access: ProjectAccessService,
     private readonly starter: EnrichmentStarter,
+    private readonly ai: AiUsage,
     private readonly audit: AuditService,
   ) {}
 
   async status(context: WorkspaceContext, slug: string): Promise<EnrichmentStatus> {
     const project = await this.access.requireProject(context, slug);
     const { workspaceId } = context;
-    const settings = this.starter.settings;
+    const settings = this.ai.settings;
     const scope = { workspaceId, projectId: project.id };
     const estimate = async (model: string, quality: boolean) => {
       const tools = await this.prisma.tool.count({
@@ -68,16 +69,12 @@ export class EnrichmentService {
       return {
         model,
         tools,
-        costPerToolMicroUsd: costMicroUsd(
-          model,
-          PROMPT_TOKENS_PER_TOOL,
-          COMPLETION_TOKENS_PER_TOOL,
-        ),
+        costPerToolMicroUsd: costMicroUsd(model, TOKENS_PER_TOOL),
       };
     };
     const [enabled, used, pending, fast, quality] = await Promise.all([
-      this.starter.isAllowed(this.prisma, workspaceId),
-      this.starter.usedTokens(this.prisma, workspaceId),
+      this.ai.isAllowed(this.prisma, workspaceId),
+      this.ai.usedTokens(this.prisma, workspaceId),
       this.prisma.enrichmentProposal.count({ where: { ...scope, status: 'PENDING' } }),
       settings ? estimate(settings.fastModel, false) : null,
       settings ? estimate(settings.qualityModel, true) : null,
@@ -88,7 +85,7 @@ export class EnrichmentService {
       provider: settings?.provider ?? null,
       fast,
       quality,
-      budget: { used, limit: this.starter.monthlyBudget },
+      budget: { used, limit: this.ai.monthlyBudget },
       pending,
     };
   }
@@ -100,15 +97,15 @@ export class EnrichmentService {
   ): Promise<EnrichmentRun> {
     const project = await this.access.requireProject(context, slug, 'tools:write');
     const { workspaceId } = context;
-    const settings = this.starter.settings;
+    const settings = this.ai.settings;
     if (!settings) throw new AppException('AI_NOT_CONFIGURED');
     return this.prisma.$transaction(async (tx) => {
       // Under the lock, two clicks can't both see "nothing running".
       if (!(await lockProject(tx, workspaceId, project.id))) throw projectNotFound();
-      if (!(await this.starter.isAllowed(tx, workspaceId))) {
+      if (!(await this.ai.isAllowed(tx, workspaceId))) {
         throw new AppException('AI_NOT_ENABLED');
       }
-      if (!(await this.starter.hasBudget(tx, workspaceId))) {
+      if (!(await this.ai.hasBudget(tx, workspaceId))) {
         throw new AppException('AI_BUDGET_EXHAUSTED');
       }
       const active = await tx.operation.findFirst({

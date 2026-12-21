@@ -232,11 +232,13 @@ export function ManualToolForm({
       )}
 
       {errors.length > 0 && (
-        <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-destructive">
-          {errors.map((error) => (
-            <li key={error}>{error}</li>
-          ))}
-        </ul>
+        <div role="alert">
+          <ul className="list-disc space-y-1 pl-5 text-sm text-destructive">
+            {errors.map((error) => (
+              <li key={error}>{error}</li>
+            ))}
+          </ul>
+        </div>
       )}
       <Can permission="tools:write">
         <Button disabled={pending} onClick={submit}>

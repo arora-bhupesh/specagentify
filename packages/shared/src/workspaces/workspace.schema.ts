@@ -13,11 +13,17 @@ export const workspaceSettingsSchema = z.object({
   requireMfa: z.boolean().default(false),
   /** Tool definitions may be sent to the configured AI provider (S15). */
   aiEnrichment: z.boolean().default(false),
+  /** Evaluations may call read-only tools and show the results to the AI (S17). */
+  aiLiveEvals: z.boolean().default(false),
 });
 
 /** A patch: only the keys sent change. */
 const workspaceSettingsPatchSchema = z
-  .object({ requireMfa: z.boolean(), aiEnrichment: z.boolean() })
+  .object({
+    requireMfa: z.boolean(),
+    aiEnrichment: z.boolean(),
+    aiLiveEvals: z.boolean(),
+  })
   .partial()
   .strict();
 

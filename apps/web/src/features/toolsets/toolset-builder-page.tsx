@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { ToolChecklist } from '@/features/tools/tool-checklist';
 import { usePermission } from '@/features/workspaces/workspace-context';
 import { isApiError } from '@/lib/api-client';
 import { describeError } from '@/lib/error-actions';
@@ -121,7 +122,6 @@ function ToolsetForm({
     instructions: useId(),
     pattern: useId(),
     readOnly: useId(),
-    search: useId(),
   };
   const create = useCreateToolset(project.slug);
   const update = useUpdateToolset(project.slug, toolset?.slug ?? '');
@@ -370,7 +370,6 @@ function ToolsetForm({
             loading={catalog.isPending}
             picks={draft.picks}
             disabled={!canEdit}
-            searchId={ids.search}
             onChange={(picks) => set('picks', picks)}
           />
         </div>
@@ -430,11 +429,13 @@ function ToolsetForm({
       </div>
 
       {errors.length > 0 && (
-        <ul role="alert" className="list-disc pl-5 text-sm text-destructive">
-          {errors.map((error) => (
-            <li key={error}>{error}</li>
-          ))}
-        </ul>
+        <div role="alert">
+          <ul className="list-disc pl-5 text-sm text-destructive">
+            {errors.map((error) => (
+              <li key={error}>{error}</li>
+            ))}
+          </ul>
+        </div>
       )}
       <Can permission="tools:write">
         <Button type="submit" disabled={pending || !draft.name.trim() || !draft.slug}>
@@ -463,26 +464,14 @@ function ToolPicker({
   loading,
   picks,
   disabled,
-  searchId,
   onChange,
 }: {
   tools: Array<{ id: string; wireName: string; description: string }>;
   loading: boolean;
   picks: string[];
   disabled: boolean;
-  searchId: string;
   onChange: (picks: string[]) => void;
 }) {
-  const [query, setQuery] = useState('');
-  const picked = new Set(picks);
-  const q = query.trim().toLowerCase();
-  const shown = q
-    ? tools.filter(
-        (t) =>
-          t.wireName.toLowerCase().includes(q) ||
-          t.description.toLowerCase().includes(q),
-      )
-    : tools;
   return (
     <Card>
       <CardHeader>
@@ -495,43 +484,13 @@ function ToolPicker({
           Picked tools are always included, whatever the rules say. {picks.length}{' '}
           picked.
         </p>
-        <div className="space-y-1">
-          <Label htmlFor={searchId}>Search tools</Label>
-          <Input
-            id={searchId}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-        {loading ? (
-          <Skeleton className="h-24 w-full" aria-label="Loading tools" />
-        ) : (
-          <ul className="max-h-72 divide-y overflow-y-auto rounded-md border">
-            {shown.map((tool) => (
-              <li key={tool.id} className="px-3 py-1.5">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="size-4"
-                    checked={picked.has(tool.id)}
-                    disabled={disabled}
-                    onChange={(e) =>
-                      onChange(
-                        e.target.checked
-                          ? [...picks, tool.id]
-                          : picks.filter((id) => id !== tool.id),
-                      )
-                    }
-                  />
-                  <code className="truncate text-xs">{tool.wireName}</code>
-                </label>
-              </li>
-            ))}
-            {shown.length === 0 && (
-              <li className="px-3 py-2 text-muted-foreground">No tools match.</li>
-            )}
-          </ul>
-        )}
+        <ToolChecklist
+          tools={tools}
+          loading={loading}
+          picks={picks}
+          disabled={disabled}
+          onChange={onChange}
+        />
       </CardContent>
     </Card>
   );

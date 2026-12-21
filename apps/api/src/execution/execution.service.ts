@@ -71,8 +71,11 @@ const MAX_CONCURRENT_CALLS_PER_KEY = 10;
 /** Methods treated as read-only (the rule the UI shows, not an overridable hint). */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+const INVOCATION_CALLERS = { console: 'CONSOLE', mcp: 'MCP', eval: 'EVAL' } as const;
+
 export type ExecutionCall = {
-  caller: 'console' | 'mcp';
+  /** `eval`: a live evaluation (S17); guardrails apply as they do to agents. */
+  caller: 'console' | 'mcp' | 'eval';
   principal: Principal;
   workspaceId: string;
   projectId: string;
@@ -252,7 +255,7 @@ export class ExecutionService {
         projectId: project.id,
         toolId: tool.id,
         toolNameSnapshot: tool.wireName,
-        caller: call.caller === 'mcp' ? 'MCP' : 'CONSOLE',
+        caller: INVOCATION_CALLERS[call.caller],
         apiKeyId: call.principal.kind === 'apiKey' ? call.principal.keyId : null,
         mcpGrantId: call.principal.kind === 'oauth' ? call.principal.grantId : null,
         // A person's console call, or the person an OAuth client acts for (S19).

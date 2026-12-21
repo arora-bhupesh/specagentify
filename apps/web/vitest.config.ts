@@ -15,6 +15,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Form tests type a lot, which takes over 5 s on a busy CI machine.
+    testTimeout: 15_000,
     setupFiles: ['./src/test/setup.ts'],
     env: {
       VITE_API_BASE_URL: '/api',

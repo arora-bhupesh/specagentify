@@ -355,7 +355,21 @@ describe('provider settings', () => {
   });
 
   it('prices known models only', () => {
-    expect(costMicroUsd('claude-haiku-5-5', 1_000_000, 1_000_000)).toBe(600_000);
-    expect(costMicroUsd('someone-elses-model', 1, 1)).toBeNull();
+    const usage = { promptTokens: 100_000, completionTokens: 10_000 };
+    expect(costMicroUsd('claude-haiku-5-5', usage)).toBe(15_000);
+    expect(costMicroUsd('someone-elses-model', usage)).toBeNull();
+    // Long prompts cost five times as much on this model.
+    expect(
+      costMicroUsd('claude-haiku-5-5', { promptTokens: 200_000, completionTokens: 0 }),
+    ).toBe(100_000);
+    // 1,000 new + 1,000 written to the cache + 8,000 read from it.
+    expect(
+      costMicroUsd('claude-sonnet-5-5', {
+        promptTokens: 10_000,
+        completionTokens: 0,
+        cacheWriteTokens: 1_000,
+        cacheReadTokens: 8_000,
+      }),
+    ).toBe(5_300);
   });
 });

@@ -17,8 +17,12 @@ export interface LlmRequest {
 }
 
 export interface LlmUsage {
+  /** Every input token, cached or not. */
   promptTokens: number;
   completionTokens: number;
+  /** Parts of `promptTokens` that are billed differently. */
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
 }
 
 export interface LlmResult extends LlmUsage {
@@ -26,8 +30,50 @@ export interface LlmResult extends LlmUsage {
   output: unknown;
 }
 
+export interface LlmTool {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}
+
+export interface LlmToolCall {
+  id: string;
+  name: string;
+  /** Null when the model wrote something that isn't JSON. */
+  args: unknown;
+}
+
+export interface LlmToolResult {
+  id: string;
+  text: string;
+  isError: boolean;
+}
+
+export type LlmMessage =
+  | { role: 'user'; text: string }
+  /** `LlmTurn.raw`, unchanged: providers reject edited history. */
+  | { role: 'assistant'; raw: unknown }
+  | { role: 'tools'; results: LlmToolResult[] };
+
+export interface LlmConversation {
+  model: string;
+  system: string;
+  tools: readonly LlmTool[];
+  messages: readonly LlmMessage[];
+}
+
+export interface LlmTurn extends LlmUsage {
+  text: string;
+  /** Empty when the model is done. */
+  calls: LlmToolCall[];
+  raw: unknown;
+}
+
 export interface LlmClient {
+  /** One question, one JSON answer. */
   generate(request: LlmRequest): Promise<LlmResult>;
+  /** One turn of an agent with tools. The caller runs the loop. */
+  converse(conversation: LlmConversation): Promise<LlmTurn>;
 }
 
 export type LlmOutputProblem = 'refused' | 'truncated' | 'invalid' | 'timeout';
@@ -44,9 +90,9 @@ export class LlmOutputError extends Error {
 }
 
 /** A timed-out call reports no usage; assume the most it can have cost. */
-export function timeoutError(request: LlmRequest): LlmOutputError {
+export function timeoutError(request: LlmRequest | LlmConversation): LlmOutputError {
   return new LlmOutputError('timeout', {
-    promptTokens: Math.ceil((request.system.length + request.user.length) / 4),
+    promptTokens: Math.ceil(JSON.stringify(request).length / 4),
     completionTokens: MAX_OUTPUT_TOKENS,
   });
 }
@@ -57,6 +103,14 @@ export function parseJsonOutput(text: string, usage: LlmUsage): LlmResult {
   } catch {
     throw new LlmOutputError('invalid', usage);
   }
+}
+
+/** Compatible and official APIs check tool schemas; ours come from any spec. */
+export function toolsRejected(): NonRetryableJobError {
+  return new NonRetryableJobError(
+    'LLM_REJECTED_TOOLS',
+    'The AI provider rejected this project’s tool list. Try a toolset with fewer tools.',
+  );
 }
 
 /**

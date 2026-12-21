@@ -30,6 +30,7 @@ describe('AI suggestions (S15)', () => {
     expect(workspaceSettingsSchema.parse({})).toEqual({
       requireMfa: false,
       aiEnrichment: false,
+      aiLiveEvals: false,
     });
     expect(
       updateWorkspaceSchema.parse({ version: 1, settings: { aiEnrichment: true } })

@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ProjectsModule } from '../projects/projects.module';
 import { WorkspacesModule } from '../workspaces/workspaces.module';
-import { AuthResolver } from './auth-resolver.service';
 import { OAuthConnectionService } from './oauth/oauth-connection.service';
 import { OAuthCoreModule } from './oauth/oauth-core.module';
 import {
@@ -18,8 +17,8 @@ import { UpstreamAuthService } from './upstream-auth.service';
     OAuthProfileController,
     OAuthCallbackController,
   ],
-  providers: [UpstreamAuthService, AuthResolver, OAuthConnectionService],
-  // S09 resolves credentials for calls; tool detail shows which applies.
-  exports: [AuthResolver],
+  providers: [UpstreamAuthService, OAuthConnectionService],
+  // `AuthResolver`: tool detail shows which credential applies.
+  exports: [OAuthCoreModule],
 })
 export class UpstreamAuthModule {}
